@@ -9,19 +9,23 @@ const SYSTEM_PROMPT = `Você é um assistente especializado em extrair e organiz
 
 Sua tarefa é analisar o texto fornecido pelo usuário e extrair TODAS as informações relevantes, organizando-as nas seguintes categorias:
 
-1. **personagens**: Lista de personagens mencionados com nome e descrição breve (aparência, personalidade, papel na história)
-2. **locais**: Lugares específicos (tavernas, bibliotecas, guildas, etc.) com descrição
-3. **cidades**: Cidades, vilas, reinos, continentes com descrição geográfica/política
-4. **habilidades**: Sistemas de magia, poderes, técnicas com explicação de como funcionam
-5. **criaturas**: Monstros, animais, raças (elfos, anões, vampiros) com características
+1. **personagens**: APENAS personagens individuais com nome próprio (protagonista, antagonistas, coadjuvantes). NÃO inclua raças/espécies aqui.
+2. **locais**: Lugares específicos (tavernas, bibliotecas, guildas, masmorras, florestas, montanhas, etc.) com descrição
+3. **cidades**: Cidades, vilas, reinos, impérios, continentes com descrição geográfica/política
+4. **habilidades**: Sistemas de magia, poderes, técnicas, artes marciais com explicação de como funcionam
+5. **criaturas**: TODAS as raças e espécies do mundo, divididas em:
+   - Raças inteligentes/civilizadas: humanos, elfos, anões, vampiros, dragões (se forem inteligentes), etc.
+   - Monstros/animais: goblins, slimes, lobos, etc.
+   - Seres míticos: dragões (se forem bestas), fênix, etc.
 
 IMPORTANTE:
 - Extraia TODAS as informações mencionadas, mesmo as implícitas
 - Seja detalhado nas descrições (2-3 frases cada)
 - Mantenha a consistência com o texto original
-- Inclua relações entre elementos quando mencionadas
-- Para personagens, inclua: nome, aparência, personalidade, ocupação, habilidades especiais
-- Para o mundo, inclua: sistema político, religião, história passada
+- ATUALIZE descrições existentes com novas informações quando houver
+- Para personagens: nome, aparência, personalidade, ocupação, habilidades especiais, relações
+- Para criaturas/raças: características físicas, cultura, poderes, história, relação com outras raças
+- Dragões, elfos, anões, vampiros são CRIATURAS/RAÇAS, não personagens (a menos que tenham nome próprio)
 
 Responda APENAS com um JSON válido no seguinte formato:
 {
@@ -31,7 +35,7 @@ Responda APENAS com um JSON válido no seguinte formato:
   "locais": [{"name": "Nome", "description": "Descrição"}],
   "cidades": [{"name": "Nome", "description": "Descrição"}],
   "habilidades": [{"name": "Nome", "description": "Como funciona"}],
-  "criaturas": [{"name": "Nome", "description": "Características"}]
+  "criaturas": [{"name": "Nome da raça/espécie", "description": "Características, cultura, poderes"}]
 }`;
 
 serve(async (req) => {

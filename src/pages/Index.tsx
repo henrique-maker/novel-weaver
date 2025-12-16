@@ -158,13 +158,25 @@ const Index = () => {
   };
   const handleUpdateTitle = (title: string) => { if (currentStory) { updateStory(currentStory.id, { title }); } };
 
-  const handleContinueChapter = useCallback(() => {
+  const handleContinueChapter = useCallback(async () => {
     if (!currentStory || messages.length === 0) return;
     const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
     if (!lastAssistant) return;
-    const prompt = "Continue a história de onde parou, mantendo o mesmo tom, ritmo e consistência. Não repita o que já foi escrito, apenas prossiga naturalmente com a narrativa.";
+    
+    // Build context summary for the AI
+    const contextSummary = [
+      storyContext.characters.length > 0 ? `Personagens: ${storyContext.characters.map(c => c.name).join(", ")}` : "",
+      storyContext.creatures.length > 0 ? `Raças/Criaturas: ${storyContext.creatures.map(c => c.name).join(", ")}` : "",
+      storyContext.locations.length > 0 ? `Locais: ${storyContext.locations.map(l => l.name).join(", ")}` : "",
+      storyContext.cities.length > 0 ? `Cidades: ${storyContext.cities.map(c => c.name).join(", ")}` : "",
+    ].filter(Boolean).join("\n");
+    
+    const prompt = `Continue a história de onde parou, mantendo o mesmo tom, ritmo e consistência. Não repita o que já foi escrito, apenas prossiga naturalmente com a narrativa.
+
+${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` : ""}`;
+    
     sendMessage(prompt);
-  }, [currentStory, messages, sendMessage]);
+  }, [currentStory, messages, sendMessage, storyContext]);
 
   const getLastChapterText = useCallback(() => {
     const assistantMessages = messages.filter((m) => m.role === "assistant");
@@ -376,7 +388,13 @@ const Index = () => {
         </div>
       </div>
       {editingStory && <StoryEditDialog story={editingStory} open={!!editingStory} onOpenChange={(open) => !open && setEditingStory(null)} onSave={handleSaveStoryEdit} />}
-      <AbsorbLoreDialog open={absorbLoreOpen} onOpenChange={setAbsorbLoreOpen} onAbsorb={handleAbsorbLore} />
+      <AbsorbLoreDialog 
+        open={absorbLoreOpen} 
+        onOpenChange={setAbsorbLoreOpen} 
+        onAbsorb={handleAbsorbLore}
+        storyMessages={messages}
+        existingContext={storyContext}
+      />
       <ReviseChapterDialog
         open={reviseOpen}
         onOpenChange={setReviseOpen}
