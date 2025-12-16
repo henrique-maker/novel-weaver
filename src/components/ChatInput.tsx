@@ -49,9 +49,9 @@ export function ChatInput({ onSend, isLoading, placeholder }: ChatInputProps) {
           placeholder={placeholder || "Descreva sua cena, personagem ou acontecimento..."}
           disabled={isLoading}
           className={cn(
-            "min-h-[52px] max-h-[200px] resize-none border-0 bg-transparent",
+            "min-h-[100px] max-h-[300px] resize-none border-0 bg-transparent",
             "focus-visible:ring-0 focus-visible:ring-offset-0",
-            "placeholder:text-muted-foreground/60 text-foreground",
+            "placeholder:text-muted-foreground/60 text-foreground text-base",
             "scrollbar-thin"
           )}
           rows={1}
