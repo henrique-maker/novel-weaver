@@ -1,0 +1,176 @@
+import { useState, useCallback, useRef } from "react";
+import { toast } from "@/hooks/use-toast";
+import { Message, StoryContext } from "@/hooks/useChat";
+import { PipelineStage } from "@/components/GenerationPipeline";
+
+const PIPELINE_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-pipeline`;
+
+interface UsePipelineOptions {
+  storyContext?: StoryContext;
+  previousMessages?: Message[];
+  maxTokens?: number;
+  onStageChange?: (stage: PipelineStage, log: string) => void;
+  onComplete?: (result: { plan: string; draft: string; finalText: string }) => void;
+}
+
+export function useGenerationPipeline() {
+  const [isRunning, setIsRunning] = useState(false);
+  const [currentStage, setCurrentStage] = useState<PipelineStage>("idle");
+  const [logs, setLogs] = useState<string[]>([]);
+  const [plan, setPlan] = useState<string>("");
+  const [draft, setDraft] = useState<string>("");
+  const [finalText, setFinalText] = useState<string>("");
+  const abortRef = useRef<AbortController | null>(null);
+
+  const addLog = useCallback((log: string) => {
+    const timestamp = new Date().toLocaleTimeString();
+    setLogs((prev) => [...prev, `[${timestamp}] ${log}`]);
+  }, []);
+
+  const runPipeline = useCallback(async (
+    userMessage: string,
+    options: UsePipelineOptions = {}
+  ) => {
+    if (isRunning) return;
+
+    setIsRunning(true);
+    setCurrentStage("planning");
+    setLogs([]);
+    setPlan("");
+    setDraft("");
+    setFinalText("");
+    addLog("Iniciando pipeline de geração...");
+
+    abortRef.current = new AbortController();
+
+    try {
+      const resp = await fetch(PIPELINE_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+        },
+        body: JSON.stringify({
+          userMessage,
+          storyContext: options.storyContext,
+          previousMessages: options.previousMessages,
+          maxTokens: options.maxTokens || 4000,
+        }),
+        signal: abortRef.current.signal,
+      });
+
+      if (!resp.ok) {
+        const data = await resp.json().catch(() => ({}));
+        throw new Error(data.error || "Erro no pipeline");
+      }
+
+      if (!resp.body) throw new Error("Sem resposta do servidor");
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+
+        let idx;
+        while ((idx = buffer.indexOf("\n\n")) !== -1) {
+          const chunk = buffer.slice(0, idx);
+          buffer = buffer.slice(idx + 2);
+
+          if (!chunk.startsWith("data: ")) continue;
+          const json = chunk.slice(6).trim();
+          if (json === "[DONE]") break;
+
+          try {
+            const event = JSON.parse(json);
+
+            if (event.stage === "planning") {
+              setCurrentStage("planning");
+              if (event.status === "started") addLog(event.message || "Planejando...");
+              if (event.status === "completed" && event.result) {
+                setPlan(event.result);
+                addLog("✓ Plano criado");
+                options.onStageChange?.("planning", event.result);
+              }
+            } else if (event.stage === "writing") {
+              setCurrentStage("writing");
+              if (event.status === "started") addLog(event.message || "Escrevendo...");
+              if (event.status === "completed" && event.result) {
+                setDraft(event.result);
+                addLog("✓ Rascunho escrito");
+                options.onStageChange?.("writing", event.result);
+              }
+            } else if (event.stage === "reviewing") {
+              setCurrentStage("reviewing");
+              if (event.status === "started") addLog(event.message || "Revisando...");
+              if (event.status === "completed" && event.result) {
+                setFinalText(event.result);
+                addLog("✓ Revisão concluída");
+                options.onStageChange?.("reviewing", event.result);
+              }
+            } else if (event.stage === "finalizing") {
+              setCurrentStage("finalizing");
+              addLog(event.message || "Finalizando...");
+            } else if (event.stage === "done") {
+              setCurrentStage("done");
+              addLog("✓ Pipeline completo!");
+              options.onComplete?.({
+                plan: event.plan || plan,
+                draft: event.draft || draft,
+                finalText: event.finalText || finalText,
+              });
+            } else if (event.stage === "error") {
+              throw new Error(event.message || "Erro no pipeline");
+            }
+          } catch (parseError) {
+            // Ignore parse errors for incomplete chunks
+          }
+        }
+      }
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") {
+        console.error("Pipeline error:", e);
+        toast({
+          variant: "destructive",
+          title: "Erro no pipeline",
+          description: (e as Error).message,
+        });
+        addLog(`❌ Erro: ${(e as Error).message}`);
+      }
+    } finally {
+      setIsRunning(false);
+      setTimeout(() => setCurrentStage("idle"), 2000);
+    }
+  }, [isRunning, addLog, plan, draft, finalText]);
+
+  const cancel = useCallback(() => {
+    abortRef.current?.abort();
+    setIsRunning(false);
+    setCurrentStage("idle");
+    addLog("Pipeline cancelado");
+  }, [addLog]);
+
+  const reset = useCallback(() => {
+    setCurrentStage("idle");
+    setLogs([]);
+    setPlan("");
+    setDraft("");
+    setFinalText("");
+  }, []);
+
+  return {
+    isRunning,
+    currentStage,
+    logs,
+    plan,
+    draft,
+    finalText,
+    runPipeline,
+    cancel,
+    reset,
+  };
+}
