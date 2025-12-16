@@ -91,7 +91,7 @@ export function SettingsPanel({
         <Slider
           value={[maxTokens]}
           min={500}
-          max={6000}
+          max={12000}
           step={500}
           onValueChange={([v]) => onMaxTokensChange(v)}
           className="w-full"
@@ -100,6 +100,9 @@ export function SettingsPanel({
           <span>~{approxPages} páginas</span>
           <span>{maxTokens} tokens</span>
         </div>
+        <p className="text-xs text-muted-foreground mt-1">
+          Valores maiores = textos mais longos e detalhados
+        </p>
       </div>
     </div>
   );
