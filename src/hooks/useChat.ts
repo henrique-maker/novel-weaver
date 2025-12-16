@@ -19,12 +19,31 @@ interface UseChatOptions {
   initialMessages?: Message[];
   storyContext?: StoryContext;
   onMessagesChange?: (messages: Message[]) => void;
+  updateInterval?: number; // ms between UI updates (default 60)
+  maxTokens?: number;      // max tokens for response (default 4000)
 }
 
-export function useChat({ initialMessages = [], storyContext, onMessagesChange }: UseChatOptions = {}) {
+export function useChat({
+  initialMessages = [],
+  storyContext,
+  onMessagesChange,
+  updateInterval = 60,
+  maxTokens = 4000,
+}: UseChatOptions = {}) {
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [isLoading, setIsLoading] = useState(false);
   const messagesRef = useRef(messages);
+  const updateIntervalRef = useRef(updateInterval);
+  const maxTokensRef = useRef(maxTokens);
+
+  // Keep refs in sync
+  useEffect(() => {
+    updateIntervalRef.current = updateInterval;
+  }, [updateInterval]);
+
+  useEffect(() => {
+    maxTokensRef.current = maxTokens;
+  }, [maxTokens]);
   const storyContextRef = useRef(storyContext);
 
   // Sync refs
@@ -58,9 +77,11 @@ export function useChat({ initialMessages = [], storyContext, onMessagesChange }
 
     let assistantSoFar = "";
     let pendingChunks = "";
-    let rafId: number | null = null;
+    let updateTimeoutId: ReturnType<typeof setTimeout> | null = null;
     let lastUpdateTime = 0;
-    const UPDATE_INTERVAL = 50; // Batch updates every 50ms for smooth rendering
+
+    // Use the interval from ref (can be "slow", "normal", "fast" mapped to ms)
+    const getInterval = () => updateIntervalRef.current;
 
     const flushUpdate = () => {
       if (pendingChunks) {
@@ -77,18 +98,22 @@ export function useChat({ initialMessages = [], storyContext, onMessagesChange }
           return [...prev, { role: "assistant", content: finalContent }];
         });
       }
-      rafId = null;
+      updateTimeoutId = null;
     };
 
     const upsertAssistant = (nextChunk: string) => {
       pendingChunks += nextChunk;
       const now = Date.now();
+      const interval = getInterval();
       
-      // Throttle updates to avoid overwhelming mobile rendering
-      if (now - lastUpdateTime >= UPDATE_INTERVAL) {
+      // Throttle updates using setTimeout for consistent timing (better than rAF for typing effect)
+      if (now - lastUpdateTime >= interval) {
         lastUpdateTime = now;
-        if (rafId) cancelAnimationFrame(rafId);
-        rafId = requestAnimationFrame(flushUpdate);
+        if (updateTimeoutId) clearTimeout(updateTimeoutId);
+        updateTimeoutId = setTimeout(flushUpdate, 0);
+      } else if (!updateTimeoutId) {
+        // Schedule next update
+        updateTimeoutId = setTimeout(flushUpdate, interval - (now - lastUpdateTime));
       }
     };
 
@@ -102,6 +127,7 @@ export function useChat({ initialMessages = [], storyContext, onMessagesChange }
         body: JSON.stringify({ 
           messages: currentMessages,
           storyContext: storyContextRef.current,
+          maxTokens: maxTokensRef.current,
         }),
       });
 
@@ -167,7 +193,7 @@ export function useChat({ initialMessages = [], storyContext, onMessagesChange }
         }
       }
       // Final flush of any pending chunks
-      if (rafId) cancelAnimationFrame(rafId);
+      if (updateTimeoutId) clearTimeout(updateTimeoutId);
       flushUpdate();
     } catch (e) {
       console.error("Chat error:", e);

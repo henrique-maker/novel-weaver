@@ -111,7 +111,7 @@ serve(async (req) => {
   }
 
   try {
-    const { messages, storyContext } = await req.json();
+    const { messages, storyContext, maxTokens = 4000 } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     
     if (!LOVABLE_API_KEY) {
@@ -122,8 +122,12 @@ serve(async (req) => {
     const contextSummary = storyContext ? buildContextSummary(storyContext) : "";
     const enhancedSystemPrompt = SYSTEM_PROMPT + contextSummary;
 
+    // Clamp tokens to a safe range
+    const safeMaxTokens = Math.min(6000, Math.max(500, maxTokens));
+
     console.log("Sending request to Lovable AI with", messages.length, "messages");
     console.log("Story context:", storyContext ? "provided" : "none");
+    console.log("Max tokens:", safeMaxTokens);
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -138,7 +142,7 @@ serve(async (req) => {
           ...messages,
         ],
         stream: true,
-        max_tokens: 4000, // ~2-3 páginas de texto por resposta
+        max_tokens: safeMaxTokens,
       }),
     });
 

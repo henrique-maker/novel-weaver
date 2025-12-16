@@ -1,0 +1,56 @@
+import { useState, useCallback, useEffect } from "react";
+
+export type TypingSpeed = "slow" | "normal" | "fast";
+
+interface Settings {
+  typingSpeed: TypingSpeed;
+  maxTokens: number; // 500-6000
+}
+
+const STORAGE_KEY = "light-novel-settings";
+
+const SPEED_INTERVALS: Record<TypingSpeed, number> = {
+  slow: 120,    // 120ms between updates
+  normal: 60,   // 60ms between updates
+  fast: 30,     // 30ms between updates
+};
+
+const DEFAULT_SETTINGS: Settings = {
+  typingSpeed: "normal",
+  maxTokens: 4000,
+};
+
+export function useSettings() {
+  const [settings, setSettingsState] = useState<Settings>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved ? { ...DEFAULT_SETTINGS, ...JSON.parse(saved) } : DEFAULT_SETTINGS;
+    } catch {
+      return DEFAULT_SETTINGS;
+    }
+  });
+
+  // Persist to localStorage
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  }, [settings]);
+
+  const setTypingSpeed = useCallback((speed: TypingSpeed) => {
+    setSettingsState((prev) => ({ ...prev, typingSpeed: speed }));
+  }, []);
+
+  const setMaxTokens = useCallback((tokens: number) => {
+    setSettingsState((prev) => ({ ...prev, maxTokens: Math.min(6000, Math.max(500, tokens)) }));
+  }, []);
+
+  const getUpdateInterval = useCallback(() => {
+    return SPEED_INTERVALS[settings.typingSpeed];
+  }, [settings.typingSpeed]);
+
+  return {
+    settings,
+    setTypingSpeed,
+    setMaxTokens,
+    getUpdateInterval,
+  };
+}

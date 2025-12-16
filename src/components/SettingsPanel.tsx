@@ -1,0 +1,79 @@
+import { TypingSpeed } from "@/hooks/useSettings";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+interface SettingsPanelProps {
+  typingSpeed: TypingSpeed;
+  maxTokens: number;
+  onTypingSpeedChange: (speed: TypingSpeed) => void;
+  onMaxTokensChange: (tokens: number) => void;
+}
+
+const speeds: { value: TypingSpeed; label: string }[] = [
+  { value: "slow", label: "Lento" },
+  { value: "normal", label: "Normal" },
+  { value: "fast", label: "Rápido" },
+];
+
+export function SettingsPanel({
+  typingSpeed,
+  maxTokens,
+  onTypingSpeedChange,
+  onMaxTokensChange,
+}: SettingsPanelProps) {
+  // Convert tokens to approximate pages (1 page ≈ 500 words ≈ 700 tokens)
+  const approxPages = (maxTokens / 1400).toFixed(1);
+
+  return (
+    <div className="space-y-6 p-4 bg-card/50 rounded-lg border border-border">
+      {/* Typing Speed */}
+      <div className="space-y-3">
+        <Label className="text-sm font-medium text-foreground">
+          Velocidade de digitação
+        </Label>
+        <div className="flex gap-2">
+          {speeds.map((s) => (
+            <Button
+              key={s.value}
+              variant={typingSpeed === s.value ? "default" : "outline"}
+              size="sm"
+              onClick={() => onTypingSpeedChange(s.value)}
+              className={cn(
+                "flex-1",
+                typingSpeed === s.value && "bg-primary text-primary-foreground"
+              )}
+            >
+              {s.label}
+            </Button>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {typingSpeed === "slow" && "Mais estável, ideal para celular"}
+          {typingSpeed === "normal" && "Equilíbrio entre fluidez e estabilidade"}
+          {typingSpeed === "fast" && "Mais rápido, pode oscilar em dispositivos fracos"}
+        </p>
+      </div>
+
+      {/* Max Tokens (Text Length) */}
+      <div className="space-y-3">
+        <Label className="text-sm font-medium text-foreground">
+          Tamanho máximo por resposta
+        </Label>
+        <Slider
+          value={[maxTokens]}
+          min={500}
+          max={6000}
+          step={500}
+          onValueChange={([v]) => onMaxTokensChange(v)}
+          className="w-full"
+        />
+        <div className="flex justify-between text-xs text-muted-foreground">
+          <span>~{approxPages} páginas</span>
+          <span>{maxTokens} tokens</span>
+        </div>
+      </div>
+    </div>
+  );
+}

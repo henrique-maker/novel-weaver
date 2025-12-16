@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useCallback } from "react";
 import { useChat, Message, StoryContext } from "@/hooks/useChat";
 import { useStories, Story } from "@/hooks/useStories";
 import { useAuth } from "@/hooks/useAuth";
+import { useSettings } from "@/hooks/useSettings";
 import { ChatMessage } from "@/components/ChatMessage";
 import { ChatInput } from "@/components/ChatInput";
 import { ChatHeader } from "@/components/ChatHeader";
@@ -12,52 +13,15 @@ import { StoryEditDialog } from "@/components/StoryEditDialog";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Loader2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { StoryContextData } from "@/components/StoryContextSection";
 
-// Simple entity extraction from narrative text
-function extractEntities(messages: Message[]) {
-  const text = messages
-    .filter((m) => m.role === "assistant")
-    .map((m) => m.content)
-    .join(" ");
-
-  // Extract potential character names (capitalized words that appear multiple times)
-  const namePattern = /\b([A-ZÁÉÍÓÚÂÊÎÔÛÃÕÇ][a-záéíóúâêîôûãõç]+)\b/g;
-  const names = text.match(namePattern) || [];
-  const nameCounts: Record<string, number> = {};
-  names.forEach((name) => {
-    if (name.length > 2) {
-      nameCounts[name] = (nameCounts[name] || 0) + 1;
-    }
-  });
-  const characters = Object.entries(nameCounts)
-    .filter(([_, count]) => count >= 2)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 10)
-    .map(([name]) => name);
-
-  // Extract scenarios (locations mentioned with keywords)
-  const locationKeywords = [
-    "vila", "cidade", "floresta", "castelo", "reino", "academia", "escola",
-    "torre", "templo", "caverna", "montanha", "rio", "lago", "mar", "praia",
-    "taverna", "casa", "mansão", "palácio", "rua", "praça", "mercado"
-  ];
-  const scenarios: string[] = [];
-  locationKeywords.forEach((keyword) => {
-    const pattern = new RegExp(`(a|o|na|no|da|do|uma|um)?\\s?${keyword}\\s+([A-ZÁÉÍÓÚÂÊÎÔÛÃÕÇ][a-záéíóúâêîôûãõç]+)?`, "gi");
-    const matches = text.match(pattern) || [];
-    matches.forEach((match) => {
-      const cleaned = match.trim();
-      if (cleaned.length > 3 && !scenarios.includes(cleaned)) {
-        scenarios.push(cleaned);
-      }
-    });
-  });
-
-  return {
-    characters: [...new Set(characters)],
-    scenarios: [...new Set(scenarios)].slice(0, 8),
-  };
-}
+const EMPTY_CONTEXT: StoryContextData = {
+  characters: [],
+  locations: [],
+  cities: [],
+  abilities: [],
+  creatures: [],
+};
 
 const Index = () => {
   const { user, loading: authLoading } = useAuth();
@@ -72,18 +36,22 @@ const Index = () => {
     setCurrentStory,
   } = useStories();
 
-  const [characters, setCharacters] = useState<string[]>([]);
-  const [scenarios, setScenarios] = useState<string[]>([]);
+  const { settings, setTypingSpeed, setMaxTokens, getUpdateInterval } = useSettings();
+
+  const [storyContext, setStoryContext] = useState<StoryContextData>(EMPTY_CONTEXT);
   const [editingStory, setEditingStory] = useState<Story | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const prevMessageCountRef = useRef(0);
 
-  // Build story context for AI
-  const storyContext: StoryContext | undefined = currentStory
+  // Build story context for AI (convert our StoryContextData to the AI format)
+  const aiStoryContext: StoryContext | undefined = currentStory
     ? {
         summary: currentStory.summary || undefined,
-        characters: currentStory.characters,
-        scenarios: currentStory.scenarios,
+        characters: storyContext.characters.map((c) => c.name),
+        scenarios: [
+          ...storyContext.locations.map((l) => l.name),
+          ...storyContext.cities.map((c) => c.name),
+        ],
         tags: currentStory.tags,
       }
     : undefined;
@@ -92,18 +60,9 @@ const Index = () => {
     (messages: Message[]) => {
       if (!currentStory) return;
 
-      // Extract entities
-      const entities = extractEntities(messages);
-      setCharacters(entities.characters);
-      setScenarios(entities.scenarios);
-
       // Debounced save
       const timeout = setTimeout(() => {
-        updateStory(currentStory.id, {
-          messages,
-          characters: entities.characters,
-          scenarios: entities.scenarios,
-        });
+        updateStory(currentStory.id, { messages });
       }, 1000);
 
       return () => clearTimeout(timeout);
@@ -113,20 +72,21 @@ const Index = () => {
 
   const { messages, isLoading, sendMessage, clearMessages, setMessages } = useChat({
     initialMessages: currentStory?.messages || [],
-    storyContext,
+    storyContext: aiStoryContext,
     onMessagesChange: handleMessagesChange,
+    updateInterval: getUpdateInterval(),
+    maxTokens: settings.maxTokens,
   });
 
   // Load story messages when currentStory changes
   useEffect(() => {
     if (currentStory) {
       setMessages(currentStory.messages);
-      setCharacters(currentStory.characters);
-      setScenarios(currentStory.scenarios);
+      // Reset context when switching stories (for now; could persist later)
+      setStoryContext(EMPTY_CONTEXT);
     } else {
       setMessages([]);
-      setCharacters([]);
-      setScenarios([]);
+      setStoryContext(EMPTY_CONTEXT);
     }
   }, [currentStory?.id]);
 
@@ -196,6 +156,11 @@ const Index = () => {
     }
   };
 
+  const handleContextChange = useCallback((ctx: StoryContextData) => {
+    setStoryContext(ctx);
+    // Could also persist to DB here if needed
+  }, []);
+
   // Loading state
   if (authLoading) {
     return (
@@ -216,13 +181,17 @@ const Index = () => {
         <AppSidebar
           stories={stories}
           currentStory={currentStory}
-          characters={characters}
-          scenarios={scenarios}
+          storyContext={storyContext}
           loadingStories={storiesLoading}
           onCreateStory={handleCreateStory}
           onLoadStory={loadStory}
           onDeleteStory={deleteStory}
           onEditStory={handleEditStory}
+          onContextChange={handleContextChange}
+          typingSpeed={settings.typingSpeed}
+          maxTokens={settings.maxTokens}
+          onTypingSpeedChange={setTypingSpeed}
+          onMaxTokensChange={setMaxTokens}
         />
 
         <div className="flex-1 flex flex-col min-w-0">
