@@ -1,10 +1,12 @@
 import { useState, useCallback, useEffect } from "react";
 
 export type TypingSpeed = "slow" | "normal" | "fast";
+export type DisplayMode = "streaming" | "buffered"; // buffered = show all at once
 
 interface Settings {
   typingSpeed: TypingSpeed;
   maxTokens: number; // 500-6000
+  displayMode: DisplayMode;
 }
 
 const STORAGE_KEY = "light-novel-settings";
@@ -18,6 +20,7 @@ const SPEED_INTERVALS: Record<TypingSpeed, number> = {
 const DEFAULT_SETTINGS: Settings = {
   typingSpeed: "normal",
   maxTokens: 4000,
+  displayMode: "buffered", // Default to buffered to avoid mobile jitter
 };
 
 export function useSettings() {
@@ -43,6 +46,10 @@ export function useSettings() {
     setSettingsState((prev) => ({ ...prev, maxTokens: Math.min(6000, Math.max(500, tokens)) }));
   }, []);
 
+  const setDisplayMode = useCallback((mode: DisplayMode) => {
+    setSettingsState((prev) => ({ ...prev, displayMode: mode }));
+  }, []);
+
   const getUpdateInterval = useCallback(() => {
     return SPEED_INTERVALS[settings.typingSpeed];
   }, [settings.typingSpeed]);
@@ -51,6 +58,7 @@ export function useSettings() {
     settings,
     setTypingSpeed,
     setMaxTokens,
+    setDisplayMode,
     getUpdateInterval,
   };
 }

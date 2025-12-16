@@ -1,14 +1,17 @@
-import { TypingSpeed } from "@/hooks/useSettings";
+import { TypingSpeed, DisplayMode } from "@/hooks/useSettings";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
 interface SettingsPanelProps {
   typingSpeed: TypingSpeed;
   maxTokens: number;
+  displayMode: DisplayMode;
   onTypingSpeedChange: (speed: TypingSpeed) => void;
   onMaxTokensChange: (tokens: number) => void;
+  onDisplayModeChange: (mode: DisplayMode) => void;
 }
 
 const speeds: { value: TypingSpeed; label: string }[] = [
@@ -20,43 +23,67 @@ const speeds: { value: TypingSpeed; label: string }[] = [
 export function SettingsPanel({
   typingSpeed,
   maxTokens,
+  displayMode,
   onTypingSpeedChange,
   onMaxTokensChange,
+  onDisplayModeChange,
 }: SettingsPanelProps) {
-  // Convert tokens to approximate pages (1 page ≈ 500 words ≈ 700 tokens)
   const approxPages = (maxTokens / 1400).toFixed(1);
 
   return (
     <div className="space-y-6 p-4 bg-card/50 rounded-lg border border-border">
-      {/* Typing Speed */}
+      {/* Display Mode */}
       <div className="space-y-3">
         <Label className="text-sm font-medium text-foreground">
-          Velocidade de digitação
+          Modo de exibição
         </Label>
-        <div className="flex gap-2">
-          {speeds.map((s) => (
-            <Button
-              key={s.value}
-              variant={typingSpeed === s.value ? "default" : "outline"}
-              size="sm"
-              onClick={() => onTypingSpeedChange(s.value)}
-              className={cn(
-                "flex-1",
-                typingSpeed === s.value && "bg-primary text-primary-foreground"
-              )}
-            >
-              {s.label}
-            </Button>
-          ))}
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm">Exibir texto completo</p>
+            <p className="text-xs text-muted-foreground">
+              {displayMode === "buffered" 
+                ? "Texto aparece apenas quando pronto (recomendado)" 
+                : "Texto aparece enquanto é gerado"}
+            </p>
+          </div>
+          <Switch
+            checked={displayMode === "buffered"}
+            onCheckedChange={(checked) => onDisplayModeChange(checked ? "buffered" : "streaming")}
+          />
         </div>
-        <p className="text-xs text-muted-foreground">
-          {typingSpeed === "slow" && "Mais estável, ideal para celular"}
-          {typingSpeed === "normal" && "Equilíbrio entre fluidez e estabilidade"}
-          {typingSpeed === "fast" && "Mais rápido, pode oscilar em dispositivos fracos"}
-        </p>
       </div>
 
-      {/* Max Tokens (Text Length) */}
+      {/* Typing Speed - Only relevant if streaming */}
+      {displayMode === "streaming" && (
+        <div className="space-y-3">
+          <Label className="text-sm font-medium text-foreground">
+            Velocidade de digitação
+          </Label>
+          <div className="flex gap-2">
+            {speeds.map((s) => (
+              <Button
+                key={s.value}
+                variant={typingSpeed === s.value ? "default" : "outline"}
+                size="sm"
+                onClick={() => onTypingSpeedChange(s.value)}
+                className={cn(
+                  "flex-1",
+                  typingSpeed === s.value && "bg-primary text-primary-foreground"
+                )}
+              >
+                {s.label}
+              </Button>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {typingSpeed === "slow" && "Mais estável, ideal para celular"}
+            {typingSpeed === "normal" && "Equilíbrio entre fluidez e estabilidade"}
+            {typingSpeed === "fast" && "Mais rápido, pode oscilar em dispositivos fracos"}
+          </p>
+        </div>
+      )}
+
+      {/* Max Tokens */}
       <div className="space-y-3">
         <Label className="text-sm font-medium text-foreground">
           Tamanho máximo por resposta
