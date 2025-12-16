@@ -11,9 +11,12 @@ import { AppSidebar } from "@/components/AppSidebar";
 import { AuthForm } from "@/components/AuthForm";
 import { StoryEditDialog } from "@/components/StoryEditDialog";
 import { AbsorbLoreDialog } from "@/components/AbsorbLoreDialog";
+import { ReviseChapterDialog } from "@/components/ReviseChapterDialog";
+import { TimelineView, TimelineEvent } from "@/components/TimelineView";
 import { GenerationStatusBar } from "@/components/GenerationStatusBar";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Loader2, FastForward } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { StoryContextData, ContextItem } from "@/components/StoryContextSection";
 
@@ -33,6 +36,9 @@ const Index = () => {
   const [storyContext, setStoryContext] = useState<StoryContextData>(EMPTY_CONTEXT);
   const [editingStory, setEditingStory] = useState<Story | null>(null);
   const [absorbLoreOpen, setAbsorbLoreOpen] = useState(false);
+  const [reviseOpen, setReviseOpen] = useState(false);
+  const [timelineOpen, setTimelineOpen] = useState(false);
+  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const prevMessageCountRef = useRef(0);
 
@@ -97,6 +103,20 @@ const Index = () => {
     if (editingStory) { updateStory(editingStory.id, updates); toast({ title: "História atualizada" }); }
   };
   const handleUpdateTitle = (title: string) => { if (currentStory) { updateStory(currentStory.id, { title }); } };
+
+  const handleContinueChapter = useCallback(() => {
+    if (!currentStory || messages.length === 0) return;
+    const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+    if (!lastAssistant) return;
+    const prompt = "Continue a história de onde parou, mantendo o mesmo tom, ritmo e consistência. Não repita o que já foi escrito, apenas prossiga naturalmente com a narrativa.";
+    sendMessage(prompt);
+  }, [currentStory, messages, sendMessage]);
+
+  const getLastChapterText = useCallback(() => {
+    const assistantMessages = messages.filter((m) => m.role === "assistant");
+    if (assistantMessages.length === 0) return "";
+    return assistantMessages[assistantMessages.length - 1].content;
+  }, [messages]);
 
   const handleContextChange = useCallback((ctx: StoryContextData) => {
     setStoryContext(ctx);
@@ -218,6 +238,7 @@ const Index = () => {
           stories={stories} currentStory={currentStory} storyContext={storyContext} loadingStories={storiesLoading}
           onCreateStory={handleCreateStory} onLoadStory={loadStory} onDeleteStory={deleteStory} onEditStory={handleEditStory}
           onContextChange={handleContextChange} onAbsorbLore={() => setAbsorbLoreOpen(true)}
+          onReviseChapter={() => setReviseOpen(true)} onOpenTimeline={() => setTimelineOpen(true)}
           typingSpeed={settings.typingSpeed} maxTokens={settings.maxTokens} displayMode={settings.displayMode}
           onTypingSpeedChange={setTypingSpeed} onMaxTokensChange={setMaxTokens} onDisplayModeChange={setDisplayMode}
         />
@@ -246,13 +267,43 @@ const Index = () => {
                 label="Montando o trecho completo…"
                 details={`Atualizando contexto: ${storyContext.characters.length} personagens, ${storyContext.locations.length} locais, ${storyContext.cities.length} cidades, ${storyContext.abilities.length} habilidades, ${storyContext.creatures.length} monstros`}
               />
-              <ChatInput onSend={handleSendMessage} isLoading={isLoading} placeholder={messages.length === 0 ? "Descreva o início da sua história..." : "Continue a narrativa..."} />
+              <div className="flex gap-2">
+                <div className="flex-1">
+                  <ChatInput onSend={handleSendMessage} isLoading={isLoading} placeholder={messages.length === 0 ? "Descreva o início da sua história..." : "Continue a narrativa..."} />
+                </div>
+                {messages.length > 0 && !isLoading && (
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={handleContinueChapter}
+                    title="Continuar capítulo"
+                    className="h-12 w-12 shrink-0"
+                  >
+                    <FastForward className="w-5 h-5" />
+                  </Button>
+                )}
+              </div>
             </div>
           </footer>
         </div>
       </div>
       {editingStory && <StoryEditDialog story={editingStory} open={!!editingStory} onOpenChange={(open) => !open && setEditingStory(null)} onSave={handleSaveStoryEdit} />}
       <AbsorbLoreDialog open={absorbLoreOpen} onOpenChange={setAbsorbLoreOpen} onAbsorb={handleAbsorbLore} />
+      <ReviseChapterDialog
+        open={reviseOpen}
+        onOpenChange={setReviseOpen}
+        initialText={getLastChapterText()}
+        storyContext={{
+          characters: storyContext.characters.map((c) => c.name),
+          locations: storyContext.locations.map((l) => l.name),
+        }}
+      />
+      <TimelineView
+        open={timelineOpen}
+        onOpenChange={setTimelineOpen}
+        events={timelineEvents}
+        onChange={setTimelineEvents}
+      />
     </SidebarProvider>
   );
 };
