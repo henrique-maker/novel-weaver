@@ -138,6 +138,7 @@ serve(async (req) => {
           ...messages,
         ],
         stream: true,
+        max_tokens: 4000, // ~2-3 páginas de texto por resposta
       }),
     });
 

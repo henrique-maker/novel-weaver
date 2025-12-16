@@ -57,18 +57,39 @@ export function useChat({ initialMessages = [], storyContext, onMessagesChange }
     setIsLoading(true);
 
     let assistantSoFar = "";
+    let pendingChunks = "";
+    let rafId: number | null = null;
+    let lastUpdateTime = 0;
+    const UPDATE_INTERVAL = 50; // Batch updates every 50ms for smooth rendering
+
+    const flushUpdate = () => {
+      if (pendingChunks) {
+        assistantSoFar += pendingChunks;
+        pendingChunks = "";
+        const finalContent = assistantSoFar;
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          if (last?.role === "assistant") {
+            return prev.map((m, i) =>
+              i === prev.length - 1 ? { ...m, content: finalContent } : m
+            );
+          }
+          return [...prev, { role: "assistant", content: finalContent }];
+        });
+      }
+      rafId = null;
+    };
 
     const upsertAssistant = (nextChunk: string) => {
-      assistantSoFar += nextChunk;
-      setMessages((prev) => {
-        const last = prev[prev.length - 1];
-        if (last?.role === "assistant") {
-          return prev.map((m, i) =>
-            i === prev.length - 1 ? { ...m, content: assistantSoFar } : m
-          );
-        }
-        return [...prev, { role: "assistant", content: assistantSoFar }];
-      });
+      pendingChunks += nextChunk;
+      const now = Date.now();
+      
+      // Throttle updates to avoid overwhelming mobile rendering
+      if (now - lastUpdateTime >= UPDATE_INTERVAL) {
+        lastUpdateTime = now;
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(flushUpdate);
+      }
     };
 
     try {
@@ -145,6 +166,9 @@ export function useChat({ initialMessages = [], storyContext, onMessagesChange }
           }
         }
       }
+      // Final flush of any pending chunks
+      if (rafId) cancelAnimationFrame(rafId);
+      flushUpdate();
     } catch (e) {
       console.error("Chat error:", e);
       toast({
