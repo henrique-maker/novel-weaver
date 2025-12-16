@@ -5,37 +5,29 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const SYSTEM_PROMPT = `Você é um assistente especializado em extrair e organizar informações de worldbuilding para Light Novels.
+const SYSTEM_PROMPT = `Você é um assistente que extrai informações de worldbuilding de forma CONCISA.
 
-Sua tarefa é analisar o texto fornecido pelo usuário e extrair TODAS as informações relevantes, organizando-as nas seguintes categorias:
+Analise o texto e extraia informações nas categorias:
+1. **personagens**: APENAS personagens com nome próprio (não raças)
+2. **locais**: Lugares específicos (tavernas, guildas, masmorras)
+3. **cidades**: Cidades, vilas, reinos
+4. **habilidades**: Sistemas de magia, poderes, técnicas
+5. **criaturas**: Raças inteligentes (humanos, elfos, vampiros, dragões) E monstros
 
-1. **personagens**: APENAS personagens individuais com nome próprio (protagonista, antagonistas, coadjuvantes). NÃO inclua raças/espécies aqui.
-2. **locais**: Lugares específicos (tavernas, bibliotecas, guildas, masmorras, florestas, montanhas, etc.) com descrição
-3. **cidades**: Cidades, vilas, reinos, impérios, continentes com descrição geográfica/política
-4. **habilidades**: Sistemas de magia, poderes, técnicas, artes marciais com explicação de como funcionam
-5. **criaturas**: TODAS as raças e espécies do mundo, divididas em:
-   - Raças inteligentes/civilizadas: humanos, elfos, anões, vampiros, dragões (se forem inteligentes), etc.
-   - Monstros/animais: goblins, slimes, lobos, etc.
-   - Seres míticos: dragões (se forem bestas), fênix, etc.
+REGRAS:
+- Descrições curtas: máximo 1-2 frases
+- Extraia apenas o essencial
+- Dragões, elfos, vampiros = criaturas, não personagens
 
-IMPORTANTE:
-- Extraia TODAS as informações mencionadas, mesmo as implícitas
-- Seja detalhado nas descrições (2-3 frases cada)
-- Mantenha a consistência com o texto original
-- ATUALIZE descrições existentes com novas informações quando houver
-- Para personagens: nome, aparência, personalidade, ocupação, habilidades especiais, relações
-- Para criaturas/raças: características físicas, cultura, poderes, história, relação com outras raças
-- Dragões, elfos, anões, vampiros são CRIATURAS/RAÇAS, não personagens (a menos que tenham nome próprio)
-
-Responda APENAS com um JSON válido no seguinte formato:
+Responda APENAS com JSON válido:
 {
-  "summary": "Resumo geral do mundo e da história em 3-5 parágrafos",
-  "tags": ["gênero1", "gênero2"],
-  "personagens": [{"name": "Nome", "description": "Descrição detalhada"}],
-  "locais": [{"name": "Nome", "description": "Descrição"}],
-  "cidades": [{"name": "Nome", "description": "Descrição"}],
-  "habilidades": [{"name": "Nome", "description": "Como funciona"}],
-  "criaturas": [{"name": "Nome da raça/espécie", "description": "Características, cultura, poderes"}]
+  "summary": "Resumo em 2-3 frases",
+  "tags": ["tag1", "tag2"],
+  "personagens": [{"name": "Nome", "description": "Descrição curta"}],
+  "locais": [{"name": "Nome", "description": "Descrição curta"}],
+  "cidades": [{"name": "Nome", "description": "Descrição curta"}],
+  "habilidades": [{"name": "Nome", "description": "Descrição curta"}],
+  "criaturas": [{"name": "Nome", "description": "Descrição curta"}]
 }`;
 
 serve(async (req) => {
@@ -70,9 +62,9 @@ serve(async (req) => {
         model: "google/gemini-2.5-flash",
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: `Analise o seguinte texto de worldbuilding e extraia todas as informações:\n\n${loreText}` },
+          { role: "user", content: `Extraia informações deste texto (seja conciso):\n\n${loreText.slice(0, 8000)}` },
         ],
-        max_tokens: 8000,
+        max_tokens: 4000,
       }),
     });
 
@@ -108,17 +100,41 @@ serve(async (req) => {
       // Find JSON in the response (might be wrapped in markdown code blocks)
       const jsonMatch = content.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
-        parsedLore = JSON.parse(jsonMatch[0]);
+        let jsonStr = jsonMatch[0];
+        
+        // Try to repair truncated JSON
+        if (!jsonStr.endsWith("}")) {
+          // Count open brackets to determine what's missing
+          const openBrackets = (jsonStr.match(/\[/g) || []).length;
+          const closeBrackets = (jsonStr.match(/\]/g) || []).length;
+          const openBraces = (jsonStr.match(/\{/g) || []).length;
+          const closeBraces = (jsonStr.match(/\}/g) || []).length;
+          
+          // Try to close truncated strings and arrays
+          if (jsonStr.match(/"[^"]*$/)) {
+            jsonStr += '"';
+          }
+          jsonStr += "]".repeat(Math.max(0, openBrackets - closeBrackets));
+          jsonStr += "}".repeat(Math.max(0, openBraces - closeBraces));
+        }
+        
+        parsedLore = JSON.parse(jsonStr);
       } else {
         throw new Error("No JSON found in response");
       }
     } catch (parseError) {
       console.error("Failed to parse lore JSON:", parseError);
+      // Return partial data if possible
       return new Response(JSON.stringify({ 
-        error: "Falha ao processar resposta. Tente novamente.",
-        rawContent: content.substring(0, 1000),
+        summary: "",
+        tags: [],
+        personagens: [],
+        locais: [],
+        cidades: [],
+        habilidades: [],
+        criaturas: [],
+        _warning: "Resposta truncada, dados podem estar incompletos"
       }), {
-        status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
