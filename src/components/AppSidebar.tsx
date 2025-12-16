@@ -29,43 +29,58 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
   BookOpen,
   Plus,
-  User,
-  MapPin,
   FileText,
   Trash2,
   LogOut,
   Loader2,
   Settings,
-  Tag,
+  Sliders,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { StoryContextSection, StoryContextData } from "@/components/StoryContextSection";
+import { SettingsPanel } from "@/components/SettingsPanel";
+import { TypingSpeed } from "@/hooks/useSettings";
 
 interface AppSidebarProps {
   stories: Story[];
   currentStory: Story | null;
-  characters: string[];
-  scenarios: string[];
+  storyContext: StoryContextData;
   loadingStories: boolean;
   onCreateStory: () => void;
   onLoadStory: (story: Story) => void;
   onDeleteStory: (id: string) => void;
   onEditStory: (story: Story) => void;
+  onContextChange: (context: StoryContextData) => void;
+  // Settings
+  typingSpeed: TypingSpeed;
+  maxTokens: number;
+  onTypingSpeedChange: (speed: TypingSpeed) => void;
+  onMaxTokensChange: (tokens: number) => void;
 }
 
 export function AppSidebar({
   stories,
   currentStory,
-  characters,
-  scenarios,
+  storyContext,
   loadingStories,
   onCreateStory,
   onLoadStory,
   onDeleteStory,
   onEditStory,
+  onContextChange,
+  typingSpeed,
+  maxTokens,
+  onTypingSpeedChange,
+  onMaxTokensChange,
 }: AppSidebarProps) {
   const { user, signOut } = useAuth();
   const { state } = useSidebar();
@@ -92,6 +107,28 @@ export function AppSidebar({
       </SidebarHeader>
 
       <SidebarContent className="px-2">
+        {/* Settings */}
+        {!collapsed && (
+          <SidebarGroup>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="ghost" className="w-full justify-start gap-2 text-sm">
+                  <Sliders className="w-4 h-4" />
+                  Configurações
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80" side="right" align="start">
+                <SettingsPanel
+                  typingSpeed={typingSpeed}
+                  maxTokens={maxTokens}
+                  onTypingSpeedChange={onTypingSpeedChange}
+                  onMaxTokensChange={onMaxTokensChange}
+                />
+              </PopoverContent>
+            </Popover>
+          </SidebarGroup>
+        )}
+
         {/* Current Story Context */}
         {currentStory && !collapsed && (
           <SidebarGroup>
@@ -133,63 +170,12 @@ export function AppSidebar({
                 </div>
               )}
 
-              {/* Characters */}
-              <div className="mb-4">
-                <div className="flex items-center gap-2 px-2 py-1.5 text-sm text-sidebar-foreground">
-                  <User className="w-4 h-4 text-primary" />
-                  <span className="font-medium">Personagens</span>
-                  <span className="ml-auto text-xs text-muted-foreground">
-                    {characters.length}
-                  </span>
-                </div>
-                <ScrollArea className="h-24">
-                  {characters.length > 0 ? (
-                    <div className="space-y-1 px-2">
-                      {characters.map((char, i) => (
-                        <div
-                          key={i}
-                          className="text-xs py-1 px-2 rounded bg-muted/50 text-muted-foreground"
-                        >
-                          {char}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-muted-foreground/60 px-2">
-                      Nenhum personagem detectado ainda
-                    </p>
-                  )}
-                </ScrollArea>
-              </div>
-
-              {/* Scenarios */}
-              <div>
-                <div className="flex items-center gap-2 px-2 py-1.5 text-sm text-sidebar-foreground">
-                  <MapPin className="w-4 h-4 text-accent" />
-                  <span className="font-medium">Cenários</span>
-                  <span className="ml-auto text-xs text-muted-foreground">
-                    {scenarios.length}
-                  </span>
-                </div>
-                <ScrollArea className="h-24">
-                  {scenarios.length > 0 ? (
-                    <div className="space-y-1 px-2">
-                      {scenarios.map((scenario, i) => (
-                        <div
-                          key={i}
-                          className="text-xs py-1 px-2 rounded bg-muted/50 text-muted-foreground"
-                        >
-                          {scenario}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-muted-foreground/60 px-2">
-                      Nenhum cenário detectado ainda
-                    </p>
-                  )}
-                </ScrollArea>
-              </div>
+              {/* Expandable Context Sections */}
+              <StoryContextSection
+                context={storyContext}
+                onChange={onContextChange}
+                collapsed={collapsed}
+              />
             </SidebarGroupContent>
           </SidebarGroup>
         )}
