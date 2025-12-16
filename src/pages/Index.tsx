@@ -1,13 +1,119 @@
-import { useRef, useEffect } from "react";
-import { useChat } from "@/hooks/useChat";
+import { useRef, useEffect, useState, useCallback } from "react";
+import { useChat, Message } from "@/hooks/useChat";
+import { useStories, Story } from "@/hooks/useStories";
+import { useAuth } from "@/hooks/useAuth";
 import { ChatMessage } from "@/components/ChatMessage";
 import { ChatInput } from "@/components/ChatInput";
 import { ChatHeader } from "@/components/ChatHeader";
 import { WelcomeScreen } from "@/components/WelcomeScreen";
+import { AppSidebar } from "@/components/AppSidebar";
+import { AuthForm } from "@/components/AuthForm";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { Loader2 } from "lucide-react";
+
+// Simple entity extraction from narrative text
+function extractEntities(messages: Message[]) {
+  const text = messages
+    .filter((m) => m.role === "assistant")
+    .map((m) => m.content)
+    .join(" ");
+
+  // Extract potential character names (capitalized words that appear multiple times)
+  const namePattern = /\b([A-ZÁÉÍÓÚÂÊÎÔÛÃÕÇ][a-záéíóúâêîôûãõç]+)\b/g;
+  const names = text.match(namePattern) || [];
+  const nameCounts: Record<string, number> = {};
+  names.forEach((name) => {
+    if (name.length > 2) {
+      nameCounts[name] = (nameCounts[name] || 0) + 1;
+    }
+  });
+  const characters = Object.entries(nameCounts)
+    .filter(([_, count]) => count >= 2)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10)
+    .map(([name]) => name);
+
+  // Extract scenarios (locations mentioned with keywords)
+  const locationKeywords = [
+    "vila", "cidade", "floresta", "castelo", "reino", "academia", "escola",
+    "torre", "templo", "caverna", "montanha", "rio", "lago", "mar", "praia",
+    "taverna", "casa", "mansão", "palácio", "rua", "praça", "mercado"
+  ];
+  const scenarios: string[] = [];
+  locationKeywords.forEach((keyword) => {
+    const pattern = new RegExp(`(a|o|na|no|da|do|uma|um)?\\s?${keyword}\\s+([A-ZÁÉÍÓÚÂÊÎÔÛÃÕÇ][a-záéíóúâêîôûãõç]+)?`, "gi");
+    const matches = text.match(pattern) || [];
+    matches.forEach((match) => {
+      const cleaned = match.trim();
+      if (cleaned.length > 3 && !scenarios.includes(cleaned)) {
+        scenarios.push(cleaned);
+      }
+    });
+  });
+
+  return {
+    characters: [...new Set(characters)],
+    scenarios: [...new Set(scenarios)].slice(0, 8),
+  };
+}
 
 const Index = () => {
-  const { messages, isLoading, sendMessage, clearMessages } = useChat();
+  const { user, loading: authLoading } = useAuth();
+  const {
+    stories,
+    currentStory,
+    loading: storiesLoading,
+    createStory,
+    updateStory,
+    deleteStory,
+    loadStory,
+    setCurrentStory,
+  } = useStories();
+
+  const [characters, setCharacters] = useState<string[]>([]);
+  const [scenarios, setScenarios] = useState<string[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const handleMessagesChange = useCallback(
+    (messages: Message[]) => {
+      if (!currentStory) return;
+
+      // Extract entities
+      const entities = extractEntities(messages);
+      setCharacters(entities.characters);
+      setScenarios(entities.scenarios);
+
+      // Debounced save
+      const timeout = setTimeout(() => {
+        updateStory(currentStory.id, {
+          messages,
+          characters: entities.characters,
+          scenarios: entities.scenarios,
+        });
+      }, 1000);
+
+      return () => clearTimeout(timeout);
+    },
+    [currentStory, updateStory]
+  );
+
+  const { messages, isLoading, sendMessage, clearMessages, setMessages } = useChat({
+    initialMessages: currentStory?.messages || [],
+    onMessagesChange: handleMessagesChange,
+  });
+
+  // Load story messages when currentStory changes
+  useEffect(() => {
+    if (currentStory) {
+      setMessages(currentStory.messages);
+      setCharacters(currentStory.characters);
+      setScenarios(currentStory.scenarios);
+    } else {
+      setMessages([]);
+      setCharacters([]);
+      setScenarios([]);
+    }
+  }, [currentStory?.id]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -17,47 +123,105 @@ const Index = () => {
     scrollToBottom();
   }, [messages]);
 
+  const handleCreateStory = async () => {
+    await createStory();
+  };
+
+  const handleClearStory = () => {
+    clearMessages();
+    setCurrentStory(null);
+  };
+
+  const handleSendMessage = async (input: string) => {
+    // Auto-create story if none exists
+    if (!currentStory) {
+      const newStory = await createStory(input.slice(0, 50) + (input.length > 50 ? "..." : ""));
+      if (newStory) {
+        // Small delay to ensure story is set
+        setTimeout(() => sendMessage(input), 100);
+      }
+    } else {
+      sendMessage(input);
+    }
+  };
+
+  // Loading state
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  // Auth gate
+  if (!user) {
+    return <AuthForm />;
+  }
+
   return (
-    <div className="flex flex-col h-screen bg-background">
-      <ChatHeader messageCount={messages.length} onClear={clearMessages} />
+    <SidebarProvider>
+      <div className="flex min-h-screen w-full bg-background">
+        <AppSidebar
+          stories={stories}
+          currentStory={currentStory}
+          characters={characters}
+          scenarios={scenarios}
+          loadingStories={storiesLoading}
+          onCreateStory={handleCreateStory}
+          onLoadStory={loadStory}
+          onDeleteStory={deleteStory}
+        />
 
-      <main className="flex-1 overflow-y-auto">
-        <div className="max-w-4xl mx-auto">
-          {messages.length === 0 ? (
-            <WelcomeScreen onSelectSuggestion={sendMessage} />
-          ) : (
-            <div className="py-6 space-y-6">
-              {messages.map((message, index) => (
-                <ChatMessage
-                  key={index}
-                  message={message}
-                  isStreaming={
-                    isLoading &&
-                    index === messages.length - 1 &&
-                    message.role === "assistant"
-                  }
-                />
-              ))}
-              <div ref={messagesEndRef} />
+        <div className="flex-1 flex flex-col min-w-0">
+          <header className="sticky top-0 z-10 flex items-center gap-2 px-4 py-3 bg-background/80 backdrop-blur-md border-b border-border">
+            <SidebarTrigger />
+            <ChatHeader
+              messageCount={messages.length}
+              onClear={handleClearStory}
+              storyTitle={currentStory?.title}
+            />
+          </header>
+
+          <main className="flex-1 overflow-y-auto">
+            <div className="max-w-4xl mx-auto">
+              {messages.length === 0 ? (
+                <WelcomeScreen onSelectSuggestion={handleSendMessage} />
+              ) : (
+                <div className="py-6 space-y-6">
+                  {messages.map((message, index) => (
+                    <ChatMessage
+                      key={index}
+                      message={message}
+                      isStreaming={
+                        isLoading &&
+                        index === messages.length - 1 &&
+                        message.role === "assistant"
+                      }
+                    />
+                  ))}
+                  <div ref={messagesEndRef} />
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </main>
+          </main>
 
-      <footer className="sticky bottom-0 bg-gradient-to-t from-background via-background to-transparent pt-6 pb-4 px-4">
-        <div className="max-w-3xl mx-auto">
-          <ChatInput
-            onSend={sendMessage}
-            isLoading={isLoading}
-            placeholder={
-              messages.length === 0
-                ? "Descreva o início da sua história..."
-                : "Continue a narrativa, adicione personagens ou eventos..."
-            }
-          />
+          <footer className="sticky bottom-0 bg-gradient-to-t from-background via-background to-transparent pt-6 pb-4 px-4">
+            <div className="max-w-3xl mx-auto">
+              <ChatInput
+                onSend={handleSendMessage}
+                isLoading={isLoading}
+                placeholder={
+                  messages.length === 0
+                    ? "Descreva o início da sua história..."
+                    : "Continue a narrativa, adicione personagens ou eventos..."
+                }
+              />
+            </div>
+          </footer>
         </div>
-      </footer>
-    </div>
+      </div>
+    </SidebarProvider>
   );
 };
 
