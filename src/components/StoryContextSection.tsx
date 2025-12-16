@@ -73,6 +73,9 @@ export function StoryContextSection({
   } | null>(null);
   const [addingTo, setAddingTo] = useState<SectionKey | null>(null);
   const [newItem, setNewItem] = useState<ContextItem>({ name: "", description: "" });
+  const [viewAllSection, setViewAllSection] = useState<SectionKey | null>(null);
+
+  const PREVIEW_LIMIT = 5; // Show only first 5 items in collapsed view
 
   const toggleSection = (key: SectionKey) => {
     setExpandedSections((prev) =>
@@ -128,14 +131,14 @@ export function StoryContextSection({
               />
             </CollapsibleTrigger>
             <CollapsibleContent>
-              <ScrollArea className="max-h-32">
-                <div className="space-y-1 px-2 py-1">
-                  {items.length === 0 ? (
-                    <p className="text-xs text-muted-foreground/60 py-1">
-                      Nenhum item ainda
-                    </p>
-                  ) : (
-                    items.map((item, i) => (
+              <div className="space-y-1 px-2 py-1">
+                {items.length === 0 ? (
+                  <p className="text-xs text-muted-foreground/60 py-1">
+                    Nenhum item ainda
+                  </p>
+                ) : (
+                  <>
+                    {items.slice(0, PREVIEW_LIMIT).map((item, i) => (
                       <div
                         key={i}
                         className="group flex items-center gap-2 text-xs py-1 px-2 rounded bg-muted/50 text-muted-foreground cursor-pointer hover:bg-muted"
@@ -156,10 +159,20 @@ export function StoryContextSection({
                           <Trash2 className="w-3 h-3 text-destructive" />
                         </Button>
                       </div>
-                    ))
-                  )}
-                </div>
-              </ScrollArea>
+                    ))}
+                    {items.length > PREVIEW_LIMIT && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="w-full text-xs text-primary hover:text-primary"
+                        onClick={() => setViewAllSection(section.key)}
+                      >
+                        Ver todos ({items.length} itens)
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
               <Button
                 variant="ghost"
                 size="sm"
@@ -241,6 +254,78 @@ export function StoryContextSection({
               Salvar
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+      {/* View All Dialog */}
+      <Dialog open={!!viewAllSection} onOpenChange={(open) => !open && setViewAllSection(null)}>
+        <DialogContent className="bg-card border-border max-h-[80vh]">
+          <DialogHeader>
+            <DialogTitle className="font-serif flex items-center gap-2">
+              {viewAllSection && (
+                <>
+                  {(() => {
+                    const sec = sections.find((s) => s.key === viewAllSection);
+                    if (!sec) return null;
+                    const Icon = sec.icon;
+                    return <Icon className={cn("w-5 h-5", sec.color)} />;
+                  })()}
+                  {sections.find((s) => s.key === viewAllSection)?.label}
+                  <span className="text-sm font-normal text-muted-foreground">
+                    ({viewAllSection ? context[viewAllSection].length : 0} itens)
+                  </span>
+                </>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+          <ScrollArea className="max-h-[60vh] pr-4">
+            <div className="space-y-2">
+              {viewAllSection &&
+                context[viewAllSection].map((item, i) => (
+                  <div
+                    key={i}
+                    className="group flex items-center gap-2 text-sm py-2 px-3 rounded bg-muted/50 text-foreground cursor-pointer hover:bg-muted"
+                    onClick={() => {
+                      setEditingItem({ section: viewAllSection, index: i, item });
+                      setViewAllSection(null);
+                    }}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{item.name}</p>
+                      {item.description && (
+                        <p className="text-xs text-muted-foreground truncate">
+                          {item.description}
+                        </p>
+                      )}
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 opacity-0 group-hover:opacity-100 shrink-0"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteItem(viewAllSection, i);
+                      }}
+                    >
+                      <Trash2 className="w-4 h-4 text-destructive" />
+                    </Button>
+                  </div>
+                ))}
+            </div>
+          </ScrollArea>
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full mt-2"
+            onClick={() => {
+              if (viewAllSection) {
+                setAddingTo(viewAllSection);
+                setViewAllSection(null);
+              }
+            }}
+          >
+            <Plus className="w-4 h-4 mr-2" />
+            Adicionar novo
+          </Button>
         </DialogContent>
       </Dialog>
     </div>
