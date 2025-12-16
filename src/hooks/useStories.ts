@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import { Message } from "@/hooks/useChat";
+import { StoryContextData, ContextItem } from "@/components/StoryContextSection";
 
 export interface Story {
   id: string;
@@ -14,6 +15,12 @@ export interface Story {
   summary: string | null;
   created_at: string;
   updated_at: string;
+  // New context fields
+  context_characters: ContextItem[];
+  context_locations: ContextItem[];
+  context_cities: ContextItem[];
+  context_abilities: ContextItem[];
+  context_creatures: ContextItem[];
 }
 
 export function useStories() {
@@ -43,6 +50,11 @@ export function useStories() {
         characters: (Array.isArray(s.characters) ? s.characters : []) as string[],
         scenarios: (Array.isArray(s.scenarios) ? s.scenarios : []) as string[],
         tags: (Array.isArray(s.tags) ? s.tags : []) as string[],
+        context_characters: (Array.isArray(s.context_characters) ? s.context_characters : []) as unknown as ContextItem[],
+        context_locations: (Array.isArray(s.context_locations) ? s.context_locations : []) as unknown as ContextItem[],
+        context_cities: (Array.isArray(s.context_cities) ? s.context_cities : []) as unknown as ContextItem[],
+        context_abilities: (Array.isArray(s.context_abilities) ? s.context_abilities : []) as unknown as ContextItem[],
+        context_creatures: (Array.isArray(s.context_creatures) ? s.context_creatures : []) as unknown as ContextItem[],
       }));
       
       setStories(parsed);
@@ -70,6 +82,11 @@ export function useStories() {
           characters: [],
           scenarios: [],
           tags: [],
+          context_characters: [],
+          context_locations: [],
+          context_cities: [],
+          context_abilities: [],
+          context_creatures: [],
         })
         .select()
         .single();
@@ -83,6 +100,11 @@ export function useStories() {
         scenarios: [],
         tags: data.tags || [],
         summary: data.summary,
+        context_characters: [],
+        context_locations: [],
+        context_cities: [],
+        context_abilities: [],
+        context_creatures: [],
       };
       
       setStories((prev) => [newStory, ...prev]);
@@ -98,14 +120,17 @@ export function useStories() {
 
   const updateStory = useCallback(async (
     storyId: string,
-    updates: Partial<Pick<Story, "title" | "messages" | "characters" | "scenarios" | "tags" | "summary">>
+    updates: Partial<Pick<Story, "title" | "messages" | "characters" | "scenarios" | "tags" | "summary" | "context_characters" | "context_locations" | "context_cities" | "context_abilities" | "context_creatures">>
   ) => {
     if (!user) return;
 
     try {
+      // Cast context arrays to unknown for Supabase compatibility
+      const dbUpdates: Record<string, unknown> = { ...updates };
+      
       const { error } = await supabase
         .from("stories")
-        .update(updates)
+        .update(dbUpdates)
         .eq("id", storyId);
 
       if (error) throw error;

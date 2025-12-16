@@ -48,7 +48,7 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { StoryContextSection, StoryContextData } from "@/components/StoryContextSection";
 import { SettingsPanel } from "@/components/SettingsPanel";
-import { TypingSpeed } from "@/hooks/useSettings";
+import { TypingSpeed, DisplayMode } from "@/hooks/useSettings";
 
 interface AppSidebarProps {
   stories: Story[];
@@ -60,11 +60,14 @@ interface AppSidebarProps {
   onDeleteStory: (id: string) => void;
   onEditStory: (story: Story) => void;
   onContextChange: (context: StoryContextData) => void;
+  onAbsorbLore: () => void;
   // Settings
   typingSpeed: TypingSpeed;
   maxTokens: number;
+  displayMode: DisplayMode;
   onTypingSpeedChange: (speed: TypingSpeed) => void;
   onMaxTokensChange: (tokens: number) => void;
+  onDisplayModeChange: (mode: DisplayMode) => void;
 }
 
 export function AppSidebar({
@@ -77,10 +80,13 @@ export function AppSidebar({
   onDeleteStory,
   onEditStory,
   onContextChange,
+  onAbsorbLore,
   typingSpeed,
   maxTokens,
+  displayMode,
   onTypingSpeedChange,
   onMaxTokensChange,
+  onDisplayModeChange,
 }: AppSidebarProps) {
   const { user, signOut } = useAuth();
   const { state } = useSidebar();
@@ -121,11 +127,30 @@ export function AppSidebar({
                 <SettingsPanel
                   typingSpeed={typingSpeed}
                   maxTokens={maxTokens}
+                  displayMode={displayMode}
                   onTypingSpeedChange={onTypingSpeedChange}
                   onMaxTokensChange={onMaxTokensChange}
+                  onDisplayModeChange={onDisplayModeChange}
                 />
               </PopoverContent>
             </Popover>
+          </SidebarGroup>
+        )}
+
+        {/* Absorb Lore Button */}
+        {currentStory && !collapsed && (
+          <SidebarGroup>
+            <Button
+              variant="outline"
+              className="w-full justify-start gap-2 text-sm border-primary/30 hover:bg-primary/10"
+              onClick={onAbsorbLore}
+            >
+              <BookOpen className="w-4 h-4 text-primary" />
+              Absorver Lore
+            </Button>
+            <p className="text-xs text-muted-foreground mt-1 px-1">
+              Cole um texto grande para extrair personagens, locais, etc.
+            </p>
           </SidebarGroup>
         )}
 
