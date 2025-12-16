@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState, useCallback } from "react";
-import { useChat, Message } from "@/hooks/useChat";
+import { useChat, Message, StoryContext } from "@/hooks/useChat";
 import { useStories, Story } from "@/hooks/useStories";
 import { useAuth } from "@/hooks/useAuth";
 import { ChatMessage } from "@/components/ChatMessage";
@@ -8,8 +8,10 @@ import { ChatHeader } from "@/components/ChatHeader";
 import { WelcomeScreen } from "@/components/WelcomeScreen";
 import { AppSidebar } from "@/components/AppSidebar";
 import { AuthForm } from "@/components/AuthForm";
+import { StoryEditDialog } from "@/components/StoryEditDialog";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Loader2 } from "lucide-react";
+import { toast } from "@/hooks/use-toast";
 
 // Simple entity extraction from narrative text
 function extractEntities(messages: Message[]) {
@@ -72,7 +74,18 @@ const Index = () => {
 
   const [characters, setCharacters] = useState<string[]>([]);
   const [scenarios, setScenarios] = useState<string[]>([]);
+  const [editingStory, setEditingStory] = useState<Story | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Build story context for AI
+  const storyContext: StoryContext | undefined = currentStory
+    ? {
+        summary: currentStory.summary || undefined,
+        characters: currentStory.characters,
+        scenarios: currentStory.scenarios,
+        tags: currentStory.tags,
+      }
+    : undefined;
 
   const handleMessagesChange = useCallback(
     (messages: Message[]) => {
@@ -99,6 +112,7 @@ const Index = () => {
 
   const { messages, isLoading, sendMessage, clearMessages, setMessages } = useChat({
     initialMessages: currentStory?.messages || [],
+    storyContext,
     onMessagesChange: handleMessagesChange,
   });
 
@@ -145,6 +159,23 @@ const Index = () => {
     }
   };
 
+  const handleEditStory = (story: Story) => {
+    setEditingStory(story);
+  };
+
+  const handleSaveStoryEdit = (updates: { title: string; tags: string[]; summary: string | null }) => {
+    if (editingStory) {
+      updateStory(editingStory.id, updates);
+      toast({ title: "História atualizada" });
+    }
+  };
+
+  const handleUpdateTitle = (title: string) => {
+    if (currentStory) {
+      updateStory(currentStory.id, { title });
+    }
+  };
+
   // Loading state
   if (authLoading) {
     return (
@@ -171,6 +202,7 @@ const Index = () => {
           onCreateStory={handleCreateStory}
           onLoadStory={loadStory}
           onDeleteStory={deleteStory}
+          onEditStory={handleEditStory}
         />
 
         <div className="flex-1 flex flex-col min-w-0">
@@ -180,6 +212,7 @@ const Index = () => {
               messageCount={messages.length}
               onClear={handleClearStory}
               storyTitle={currentStory?.title}
+              onUpdateTitle={handleUpdateTitle}
             />
           </header>
 
@@ -221,6 +254,16 @@ const Index = () => {
           </footer>
         </div>
       </div>
+
+      {/* Edit Story Dialog */}
+      {editingStory && (
+        <StoryEditDialog
+          story={editingStory}
+          open={!!editingStory}
+          onOpenChange={(open) => !open && setEditingStory(null)}
+          onSave={handleSaveStoryEdit}
+        />
+      )}
     </SidebarProvider>
   );
 };

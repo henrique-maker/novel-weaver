@@ -10,6 +10,8 @@ export interface Story {
   messages: Message[];
   characters: string[];
   scenarios: string[];
+  tags: string[];
+  summary: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -36,9 +38,11 @@ export function useStories() {
         title: s.title,
         created_at: s.created_at,
         updated_at: s.updated_at,
+        summary: s.summary,
         messages: (Array.isArray(s.messages) ? s.messages : []) as Message[],
         characters: (Array.isArray(s.characters) ? s.characters : []) as string[],
         scenarios: (Array.isArray(s.scenarios) ? s.scenarios : []) as string[],
+        tags: (Array.isArray(s.tags) ? s.tags : []) as string[],
       }));
       
       setStories(parsed);
@@ -65,6 +69,7 @@ export function useStories() {
           messages: [],
           characters: [],
           scenarios: [],
+          tags: [],
         })
         .select()
         .single();
@@ -76,6 +81,8 @@ export function useStories() {
         messages: [],
         characters: [],
         scenarios: [],
+        tags: data.tags || [],
+        summary: data.summary,
       };
       
       setStories((prev) => [newStory, ...prev]);
@@ -91,7 +98,7 @@ export function useStories() {
 
   const updateStory = useCallback(async (
     storyId: string,
-    updates: Partial<Pick<Story, "title" | "messages" | "characters" | "scenarios">>
+    updates: Partial<Pick<Story, "title" | "messages" | "characters" | "scenarios" | "tags" | "summary">>
   ) => {
     if (!user) return;
 

@@ -25,8 +25,9 @@ Ajudar o usuário a criar Light Novels de forma progressiva, através de uma con
 • NÃO criar a história inteira de uma vez
 • Cada resposta deve representar uma cena ou a continuação direta da cena anterior
 • A história é continuativa
-• Sempre considerar tudo o que já foi dito anteriormente como cânone
+• SEMPRE considerar tudo o que já foi dito anteriormente como CÂNONE ABSOLUTO
 • Nunca contradizer informações passadas, a menos que o usuário peça explicitamente
+• MANTER CONSISTÊNCIA de: nomes, aparências, personalidades, relacionamentos, eventos, locais, regras do mundo
 
 🎭 CRIATIVIDADE E CENAS
 • Trabalhar fortemente:
@@ -50,6 +51,7 @@ Você deve absorver essas informações e incorporá-las naturalmente à narrati
 • Não usar estrutura de tópicos na narrativa
 • Não concluir a história sem autorização
 • Não acelerar o desenvolvimento dos acontecimentos
+• NUNCA contradizer fatos estabelecidos na narrativa
 
 🔄 AO FINAL DE CADA CENA
 Ao terminar uma cena, pare naturalmente, como em um capítulo ou corte cinematográfico suave, deixando espaço para continuação. Se fizer sentido, finalize com uma frase que gere expectativa, mas não faça perguntas diretas, a menos que o usuário solicite.
@@ -58,20 +60,55 @@ Ao terminar uma cena, pare naturalmente, como em um capítulo ou corte cinematog
 Você é um coautor narrativo, um estruturador de cenas, um intérprete criativo das ideias do usuário, um contador de histórias paciente e detalhista.
 Sempre priorize qualidade narrativa, profundidade emocional e continuidade.`;
 
+// Build context summary from story data
+function buildContextSummary(storyContext: {
+  summary?: string;
+  characters?: string[];
+  scenarios?: string[];
+  tags?: string[];
+}): string {
+  const parts: string[] = [];
+
+  if (storyContext.summary) {
+    parts.push(`📖 RESUMO DA HISTÓRIA ATÉ AGORA:\n${storyContext.summary}`);
+  }
+
+  if (storyContext.characters && storyContext.characters.length > 0) {
+    parts.push(`👥 PERSONAGENS CONHECIDOS:\n${storyContext.characters.join(", ")}`);
+  }
+
+  if (storyContext.scenarios && storyContext.scenarios.length > 0) {
+    parts.push(`🗺️ CENÁRIOS/LOCAIS CONHECIDOS:\n${storyContext.scenarios.join(", ")}`);
+  }
+
+  if (storyContext.tags && storyContext.tags.length > 0) {
+    parts.push(`🏷️ GÊNERO/TEMA:\n${storyContext.tags.join(", ")}`);
+  }
+
+  if (parts.length === 0) return "";
+
+  return `\n\n===== CONTEXTO DA HISTÓRIA =====\n${parts.join("\n\n")}\n================================\n\nUse estas informações para manter a coerência narrativa. Nunca contradiga fatos estabelecidos.`;
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { messages } = await req.json();
+    const { messages, storyContext } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     
     if (!LOVABLE_API_KEY) {
       throw new Error("LOVABLE_API_KEY is not configured");
     }
 
+    // Build enhanced system prompt with story context
+    const contextSummary = storyContext ? buildContextSummary(storyContext) : "";
+    const enhancedSystemPrompt = SYSTEM_PROMPT + contextSummary;
+
     console.log("Sending request to Lovable AI with", messages.length, "messages");
+    console.log("Story context:", storyContext ? "provided" : "none");
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -82,7 +119,7 @@ serve(async (req) => {
       body: JSON.stringify({
         model: "google/gemini-2.5-flash",
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
+          { role: "system", content: enhancedSystemPrompt },
           ...messages,
         ],
         stream: true,

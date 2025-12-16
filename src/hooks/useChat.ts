@@ -6,22 +6,35 @@ export type Message = {
   content: string;
 };
 
+export interface StoryContext {
+  summary?: string;
+  characters?: string[];
+  scenarios?: string[];
+  tags?: string[];
+}
+
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/light-novel-chat`;
 
 interface UseChatOptions {
   initialMessages?: Message[];
+  storyContext?: StoryContext;
   onMessagesChange?: (messages: Message[]) => void;
 }
 
-export function useChat({ initialMessages = [], onMessagesChange }: UseChatOptions = {}) {
+export function useChat({ initialMessages = [], storyContext, onMessagesChange }: UseChatOptions = {}) {
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [isLoading, setIsLoading] = useState(false);
   const messagesRef = useRef(messages);
+  const storyContextRef = useRef(storyContext);
 
-  // Sync messages ref
+  // Sync refs
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
+
+  useEffect(() => {
+    storyContextRef.current = storyContext;
+  }, [storyContext]);
 
   // Notify parent of changes
   useEffect(() => {
@@ -65,7 +78,10 @@ export function useChat({ initialMessages = [], onMessagesChange }: UseChatOptio
           "Content-Type": "application/json",
           Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
         },
-        body: JSON.stringify({ messages: currentMessages }),
+        body: JSON.stringify({ 
+          messages: currentMessages,
+          storyContext: storyContextRef.current,
+        }),
       });
 
       if (!resp.ok) {

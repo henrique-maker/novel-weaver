@@ -21,6 +21,8 @@ export type Database = {
           id: string
           messages: Json
           scenarios: Json
+          summary: string | null
+          tags: string[]
           title: string
           updated_at: string
           user_id: string
@@ -31,6 +33,8 @@ export type Database = {
           id?: string
           messages?: Json
           scenarios?: Json
+          summary?: string | null
+          tags?: string[]
           title?: string
           updated_at?: string
           user_id: string
@@ -41,6 +45,8 @@ export type Database = {
           id?: string
           messages?: Json
           scenarios?: Json
+          summary?: string | null
+          tags?: string[]
           title?: string
           updated_at?: string
           user_id?: string

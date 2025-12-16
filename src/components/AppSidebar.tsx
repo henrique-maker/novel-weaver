@@ -2,8 +2,8 @@ import { useState } from "react";
 import { Story } from "@/hooks/useStories";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
 import {
   Sidebar,
   SidebarContent,
@@ -15,7 +15,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarFooter,
-  SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
 import {
@@ -38,8 +37,8 @@ import {
   Trash2,
   LogOut,
   Loader2,
-  PanelLeftClose,
-  PanelLeft,
+  Settings,
+  Tag,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
@@ -54,6 +53,7 @@ interface AppSidebarProps {
   onCreateStory: () => void;
   onLoadStory: (story: Story) => void;
   onDeleteStory: (id: string) => void;
+  onEditStory: (story: Story) => void;
 }
 
 export function AppSidebar({
@@ -65,6 +65,7 @@ export function AppSidebar({
   onCreateStory,
   onLoadStory,
   onDeleteStory,
+  onEditStory,
 }: AppSidebarProps) {
   const { user, signOut } = useAuth();
   const { state } = useSidebar();
@@ -93,11 +94,45 @@ export function AppSidebar({
       <SidebarContent className="px-2">
         {/* Current Story Context */}
         {currentStory && !collapsed && (
-        <SidebarGroup>
-            <SidebarGroupLabel className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-              Contexto da História
+          <SidebarGroup>
+            <SidebarGroupLabel className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center justify-between">
+              <span>Contexto da História</span>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6"
+                onClick={() => onEditStory(currentStory)}
+              >
+                <Settings className="w-3 h-3" />
+              </Button>
             </SidebarGroupLabel>
             <SidebarGroupContent>
+              {/* Tags */}
+              {currentStory.tags && currentStory.tags.length > 0 && (
+                <div className="mb-3 px-2">
+                  <div className="flex flex-wrap gap-1">
+                    {currentStory.tags.map((tag, i) => (
+                      <Badge
+                        key={i}
+                        variant="secondary"
+                        className="text-[10px] bg-primary/20 text-primary"
+                      >
+                        {tag}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Summary */}
+              {currentStory.summary && (
+                <div className="mb-3 px-2">
+                  <p className="text-xs text-muted-foreground/80 italic line-clamp-3">
+                    {currentStory.summary}
+                  </p>
+                </div>
+              )}
+
               {/* Characters */}
               <div className="mb-4">
                 <div className="flex items-center gap-2 px-2 py-1.5 text-sm text-sidebar-foreground">
@@ -197,41 +232,61 @@ export function AppSidebar({
                         <>
                           <div className="flex-1 min-w-0">
                             <p className="text-sm truncate">{story.title}</p>
-                            <p className="text-xs text-muted-foreground">
-                              {format(new Date(story.updated_at), "d MMM", { locale: ptBR })}
-                            </p>
+                            <div className="flex items-center gap-1">
+                              <p className="text-xs text-muted-foreground">
+                                {format(new Date(story.updated_at), "d MMM", { locale: ptBR })}
+                              </p>
+                              {story.tags && story.tags.length > 0 && (
+                                <span className="text-xs text-muted-foreground/50">
+                                  • {story.tags.length} tags
+                                </span>
+                              )}
+                            </div>
                           </div>
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-6 w-6 opacity-0 group-hover:opacity-100"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <Trash2 className="w-3 h-3 text-destructive" />
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent className="bg-card border-border">
-                              <AlertDialogHeader>
-                                <AlertDialogTitle className="font-serif">
-                                  Excluir história?
-                                </AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  "{story.title}" será excluída permanentemente.
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                <AlertDialogAction
-                                  onClick={() => onDeleteStory(story.id)}
-                                  className="bg-destructive text-destructive-foreground"
+                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onEditStory(story);
+                              }}
+                            >
+                              <Settings className="w-3 h-3" />
+                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-6 w-6"
+                                  onClick={(e) => e.stopPropagation()}
                                 >
-                                  Excluir
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
+                                  <Trash2 className="w-3 h-3 text-destructive" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent className="bg-card border-border">
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle className="font-serif">
+                                    Excluir história?
+                                  </AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    "{story.title}" será excluída permanentemente.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => onDeleteStory(story.id)}
+                                    className="bg-destructive text-destructive-foreground"
+                                  >
+                                    Excluir
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
                         </>
                       )}
                     </SidebarMenuButton>
