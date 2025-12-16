@@ -120,14 +120,24 @@ serve(async (req) => {
 
     // Build enhanced system prompt with story context
     const contextSummary = storyContext ? buildContextSummary(storyContext) : "";
-    const enhancedSystemPrompt = SYSTEM_PROMPT + contextSummary;
+    
+    // Calculate approximate pages and add length instruction
+    const safeMaxTokens = Math.min(16000, Math.max(500, maxTokens));
+    const approxPages = (safeMaxTokens / 1400).toFixed(1);
+    
+    const lengthInstruction = `\n\n📏 EXTENSÃO OBRIGATÓRIA PARA ESTA RESPOSTA:
+• Você DEVE escrever aproximadamente ${approxPages} páginas de texto (${safeMaxTokens} tokens)
+• NÃO termine antes de atingir essa extensão
+• Se a cena acabar antes, continue desenvolvendo: adicione descrições do ambiente, pensamentos internos do protagonista, detalhes sensoriais, ou inicie uma nova cena natural
+• Divida em parágrafos de 3-5 linhas para melhor leitura
+• Use TODO o espaço disponível para criar uma narrativa rica e detalhada
+• Quanto mais você escrever, mais ritmado e imersivo será o worldbuilding`;
 
-    // Clamp tokens to a safe range
-    const safeMaxTokens = Math.min(6000, Math.max(500, maxTokens));
+    const enhancedSystemPrompt = SYSTEM_PROMPT + contextSummary + lengthInstruction;
 
     console.log("Sending request to Lovable AI with", messages.length, "messages");
     console.log("Story context:", storyContext ? "provided" : "none");
-    console.log("Max tokens:", safeMaxTokens);
+    console.log("Max tokens:", safeMaxTokens, "approx pages:", approxPages);
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",

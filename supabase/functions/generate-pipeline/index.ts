@@ -18,7 +18,9 @@ O plano deve incluir:
 Responda APENAS com o plano estruturado, sem escrever a história ainda.
 Seja conciso mas completo (máximo 300 palavras).`;
 
-const WRITE_PROMPT = `Você é um escritor de Light Novels para adultos, especializado em narrativa imersiva em primeira pessoa.
+const getWritePrompt = (maxTokens: number) => {
+  const approxPages = (maxTokens / 1400).toFixed(1);
+  return `Você é um escritor de Light Novels para adultos, especializado em narrativa imersiva em primeira pessoa.
 
 ⚔️ LIBERDADE CRIATIVA TOTAL
 • Histórias de AÇÃO exigem cenas de combate brutais e viscerais
@@ -27,11 +29,18 @@ const WRITE_PROMPT = `Você é um escritor de Light Novels para adultos, especia
 
 ✍️ ESTILO
 • Narrativa SEMPRE em primeira pessoa
-• Cenas longas e detalhadas (mínimo 2 páginas)
+• Cenas longas e detalhadas
 • Ritmo equilibrado: descrição, ações, pensamentos, diálogos
+
+📏 EXTENSÃO OBRIGATÓRIA:
+• Você DEVE escrever aproximadamente ${approxPages} páginas (${maxTokens} tokens)
+• NÃO termine antes de atingir essa extensão
+• Se a cena acabar antes, continue: descrições, pensamentos internos, detalhes sensoriais
+• Use TODO o espaço para criar narrativa rica e detalhada
 
 Agora, ESCREVA o trecho baseado no plano fornecido.
 Mantenha consistência com o contexto da história.`;
+};
 
 const REVIEW_PROMPT = `Você é um editor de Light Novels. Revise o texto abaixo:
 
@@ -120,8 +129,9 @@ serve(async (req) => {
 
           // Stage 2: Writing
           sendEvent("writing", { status: "started", message: "Escrevendo o trecho..." });
-          const writePrompt = `PLANO DO CAPÍTULO:\n${plan}\n\nPEDIDO ORIGINAL:\n${userMessage}${contextStr}${historyStr}\n\nAgora escreva o trecho seguindo o plano.`;
-          const draft = await callAI(LOVABLE_API_KEY, WRITE_PROMPT, writePrompt, maxTokens);
+          const safeMaxTokens = Math.min(16000, Math.max(500, maxTokens));
+          const writePrompt = `PLANO DO CAPÍTULO:\n${plan}\n\nPEDIDO ORIGINAL:\n${userMessage}${contextStr}${historyStr}\n\nAgora escreva o trecho seguindo o plano. LEMBRE-SE: escreva pelo menos ${(safeMaxTokens / 1400).toFixed(1)} páginas!`;
+          const draft = await callAI(LOVABLE_API_KEY, getWritePrompt(safeMaxTokens), writePrompt, safeMaxTokens);
           sendEvent("writing", { status: "completed", result: draft });
 
           // Stage 3: Review
