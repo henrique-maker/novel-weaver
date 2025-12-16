@@ -17,6 +17,11 @@ export type Database = {
       stories: {
         Row: {
           characters: Json
+          context_abilities: Json
+          context_characters: Json
+          context_cities: Json
+          context_creatures: Json
+          context_locations: Json
           created_at: string
           id: string
           messages: Json
@@ -29,6 +34,11 @@ export type Database = {
         }
         Insert: {
           characters?: Json
+          context_abilities?: Json
+          context_characters?: Json
+          context_cities?: Json
+          context_creatures?: Json
+          context_locations?: Json
           created_at?: string
           id?: string
           messages?: Json
@@ -41,6 +51,11 @@ export type Database = {
         }
         Update: {
           characters?: Json
+          context_abilities?: Json
+          context_characters?: Json
+          context_cities?: Json
+          context_creatures?: Json
+          context_locations?: Json
           created_at?: string
           id?: string
           messages?: Json
