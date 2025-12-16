@@ -76,6 +76,7 @@ const Index = () => {
   const [scenarios, setScenarios] = useState<string[]>([]);
   const [editingStory, setEditingStory] = useState<Story | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const prevMessageCountRef = useRef(0);
 
   // Build story context for AI
   const storyContext: StoryContext | undefined = currentStory
@@ -129,13 +130,32 @@ const Index = () => {
     }
   }, [currentStory?.id]);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
+  const scrollToBottom = useCallback(
+    (behavior: ScrollBehavior) => {
+      messagesEndRef.current?.scrollIntoView({ behavior });
+    },
+    []
+  );
 
+  // IMPORTANT: avoid repeated "smooth" scroll during streaming (causes mobile jitter)
   useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+    const currentCount = messages.length;
+    const prevCount = prevMessageCountRef.current;
+    const isNewMessage = currentCount !== prevCount;
+
+    // keep in sync
+    prevMessageCountRef.current = currentCount;
+
+    if (currentCount === 0) return;
+
+    if (isNewMessage) {
+      // Smooth scroll only when a new message is appended and we're not streaming.
+      scrollToBottom(isLoading ? "auto" : "smooth");
+      return;
+    }
+
+    // Do nothing on content updates; streaming updates shouldn't trigger re-scrolling.
+  }, [messages.length, isLoading, scrollToBottom]);
 
   const handleCreateStory = async () => {
     await createStory();
