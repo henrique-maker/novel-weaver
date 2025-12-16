@@ -6,5 +6,5 @@ verify_jwt = false
 [functions.absorb-lore]
 verify_jwt = false
 
-[functions.light-novel-chat]
+[functions.revise-chapter]
 verify_jwt = false

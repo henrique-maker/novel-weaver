@@ -42,6 +42,8 @@ import {
   Loader2,
   Settings,
   Sliders,
+  Wand2,
+  Clock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
@@ -61,6 +63,8 @@ interface AppSidebarProps {
   onEditStory: (story: Story) => void;
   onContextChange: (context: StoryContextData) => void;
   onAbsorbLore: () => void;
+  onReviseChapter: () => void;
+  onOpenTimeline: () => void;
   // Settings
   typingSpeed: TypingSpeed;
   maxTokens: number;
@@ -81,6 +85,8 @@ export function AppSidebar({
   onEditStory,
   onContextChange,
   onAbsorbLore,
+  onReviseChapter,
+  onOpenTimeline,
   typingSpeed,
   maxTokens,
   displayMode,
@@ -139,7 +145,7 @@ export function AppSidebar({
 
         {/* Absorb Lore Button */}
         {currentStory && !collapsed && (
-          <SidebarGroup>
+          <SidebarGroup className="space-y-2">
             <Button
               variant="outline"
               className="w-full justify-start gap-2 text-sm border-primary/30 hover:bg-primary/10"
@@ -148,9 +154,22 @@ export function AppSidebar({
               <BookOpen className="w-4 h-4 text-primary" />
               Absorver Lore
             </Button>
-            <p className="text-xs text-muted-foreground mt-1 px-1">
-              Cole um texto grande para extrair personagens, locais, etc.
-            </p>
+            <Button
+              variant="outline"
+              className="w-full justify-start gap-2 text-sm border-accent/30 hover:bg-accent/10"
+              onClick={onReviseChapter}
+            >
+              <Wand2 className="w-4 h-4 text-accent" />
+              Revisar Capítulo
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full justify-start gap-2 text-sm border-blue-400/30 hover:bg-blue-400/10"
+              onClick={onOpenTimeline}
+            >
+              <Clock className="w-4 h-4 text-blue-400" />
+              Linha do Tempo
+            </Button>
           </SidebarGroup>
         )}
 
