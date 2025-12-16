@@ -11,10 +11,11 @@ import { AppSidebar } from "@/components/AppSidebar";
 import { AuthForm } from "@/components/AuthForm";
 import { StoryEditDialog } from "@/components/StoryEditDialog";
 import { AbsorbLoreDialog } from "@/components/AbsorbLoreDialog";
+import { GenerationStatusBar } from "@/components/GenerationStatusBar";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Loader2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { StoryContextData } from "@/components/StoryContextSection";
+import { StoryContextData, ContextItem } from "@/components/StoryContextSection";
 
 const EMPTY_CONTEXT: StoryContextData = {
   characters: [],
@@ -35,6 +36,10 @@ const Index = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const prevMessageCountRef = useRef(0);
 
+  const wasLoadingRef = useRef(false);
+  const pendingContextPersistRef = useRef<StoryContextData | null>(null);
+  const lastAbsorbAtRef = useRef<number>(0);
+
   const aiStoryContext: StoryContext | undefined = currentStory
     ? { summary: currentStory.summary || undefined, characters: storyContext.characters.map((c) => c.name), scenarios: [...storyContext.locations.map((l) => l.name), ...storyContext.cities.map((c) => c.name)], tags: currentStory.tags }
     : undefined;
@@ -45,7 +50,7 @@ const Index = () => {
     return () => clearTimeout(timeout);
   }, [currentStory, updateStory]);
 
-  const { messages, isLoading, sendMessage, clearMessages, setMessages } = useChat({
+  const { messages, isLoading, stream, sendMessage, clearMessages, setMessages } = useChat({
     initialMessages: currentStory?.messages || [],
     storyContext: aiStoryContext,
     onMessagesChange: handleMessagesChange,
@@ -106,6 +111,18 @@ const Index = () => {
     }
   }, [currentStory, updateStory]);
 
+  const mergeByName = useCallback((base: ContextItem[], incoming: ContextItem[]) => {
+    const map = new Map<string, ContextItem>();
+    for (const item of base) map.set(item.name.trim().toLowerCase(), item);
+    for (const item of incoming) {
+      const key = item.name.trim().toLowerCase();
+      if (!key) continue;
+      const prev = map.get(key);
+      map.set(key, prev ? { ...prev, description: prev.description || item.description } : item);
+    }
+    return Array.from(map.values());
+  }, []);
+
   const handleAbsorbLore = useCallback((ctx: StoryContextData, summary: string, tags: string[]) => {
     setStoryContext(ctx);
     if (currentStory) {
@@ -121,6 +138,75 @@ const Index = () => {
       toast({ title: "Lore absorvido!", description: `${ctx.characters.length} personagens, ${ctx.locations.length} locais extraídos` });
     }
   }, [currentStory, updateStory]);
+
+  // Enquanto estiver em modo "texto completo", vamos:
+  // 1) mostrar progresso e
+  // 2) atualizar o contexto em "quase tempo real" (sem gravar no banco a cada passo)
+  useEffect(() => {
+    if (!currentStory) return;
+    if (!isLoading) return;
+    if (settings.displayMode !== "buffered") return;
+
+    const now = Date.now();
+    const minIntervalMs = 2500;
+    if (now - lastAbsorbAtRef.current < minIntervalMs) return;
+    if ((stream.draft || "").length < 400) return;
+
+    lastAbsorbAtRef.current = now;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const resp = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/absorb-lore`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+          },
+          body: JSON.stringify({ loreText: stream.draft }),
+        });
+        if (!resp.ok) return;
+        const data = await resp.json().catch(() => null);
+        if (!data || cancelled) return;
+
+        const next: StoryContextData = {
+          characters: mergeByName(storyContext.characters, (data.personagens || []) as ContextItem[]),
+          locations: mergeByName(storyContext.locations, (data.locais || []) as ContextItem[]),
+          cities: mergeByName(storyContext.cities, (data.cidades || []) as ContextItem[]),
+          abilities: mergeByName(storyContext.abilities, (data.habilidades || []) as ContextItem[]),
+          creatures: mergeByName(storyContext.creatures, (data.criaturas || []) as ContextItem[]),
+        };
+
+        setStoryContext(next);
+        pendingContextPersistRef.current = next;
+      } catch {
+        // silencioso: é só enriquecimento visual durante geração
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentStory?.id, isLoading, settings.displayMode, stream.draft, storyContext, mergeByName]);
+
+  // Ao terminar a geração, persistimos o contexto final (uma única vez)
+  useEffect(() => {
+    const wasLoading = wasLoadingRef.current;
+    wasLoadingRef.current = isLoading;
+
+    if (!currentStory) return;
+    if (wasLoading && !isLoading && pendingContextPersistRef.current) {
+      const ctx = pendingContextPersistRef.current;
+      pendingContextPersistRef.current = null;
+      updateStory(currentStory.id, {
+        context_characters: ctx.characters,
+        context_locations: ctx.locations,
+        context_cities: ctx.cities,
+        context_abilities: ctx.abilities,
+        context_creatures: ctx.creatures,
+      });
+    }
+  }, [isLoading, currentStory?.id, updateStory]);
 
   if (authLoading) { return <div className="min-h-screen flex items-center justify-center bg-background"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>; }
   if (!user) { return <AuthForm />; }
@@ -153,7 +239,13 @@ const Index = () => {
             </div>
           </main>
           <footer className="sticky bottom-0 bg-gradient-to-t from-background via-background to-transparent pt-6 pb-4 px-4">
-            <div className="max-w-3xl mx-auto">
+            <div className="max-w-3xl mx-auto space-y-3">
+              <GenerationStatusBar
+                active={isLoading && settings.displayMode === "buffered"}
+                progress={stream.progress}
+                label="Montando o trecho completo…"
+                details={`Atualizando contexto: ${storyContext.characters.length} personagens, ${storyContext.locations.length} locais, ${storyContext.cities.length} cidades, ${storyContext.abilities.length} habilidades, ${storyContext.creatures.length} monstros`}
+              />
               <ChatInput onSend={handleSendMessage} isLoading={isLoading} placeholder={messages.length === 0 ? "Descreva o início da sua história..." : "Continue a narrativa..."} />
             </div>
           </footer>

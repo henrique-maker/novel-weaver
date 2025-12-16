@@ -23,6 +23,11 @@ interface UseChatOptions {
   maxTokens?: number;      // max tokens for response (default 4000)
 }
 
+type StreamState = {
+  draft: string;
+  progress: number; // 0-100 (estimated)
+};
+
 export function useChat({
   initialMessages = [],
   storyContext,
@@ -32,9 +37,14 @@ export function useChat({
 }: UseChatOptions = {}) {
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [isLoading, setIsLoading] = useState(false);
+  const [stream, setStream] = useState<StreamState>({ draft: "", progress: 0 });
+
   const messagesRef = useRef(messages);
   const updateIntervalRef = useRef(updateInterval);
   const maxTokensRef = useRef(maxTokens);
+
+  const draftRef = useRef("");
+  const streamUpdateTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Keep refs in sync
   useEffect(() => {
@@ -75,6 +85,10 @@ export function useChat({
     setMessages(currentMessages);
     setIsLoading(true);
 
+    // Reset stream state for this run
+    draftRef.current = "";
+    setStream({ draft: "", progress: 0 });
+
     let assistantSoFar = "";
     let pendingChunks = "";
     let updateTimeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -82,6 +96,18 @@ export function useChat({
 
     // Use the interval from ref (can be "slow", "normal", "fast" mapped to ms)
     const getInterval = () => updateIntervalRef.current;
+
+    const scheduleStreamUpdate = () => {
+      if (streamUpdateTimeoutRef.current) return;
+      streamUpdateTimeoutRef.current = setTimeout(() => {
+        streamUpdateTimeoutRef.current = null;
+        const draft = draftRef.current;
+        const estimatedTokens = Math.max(1, Math.round(draft.length / 4));
+        const maxT = Math.max(1, maxTokensRef.current || 1);
+        const progress = Math.min(95, (estimatedTokens / maxT) * 100);
+        setStream({ draft, progress });
+      }, 200);
+    };
 
     const flushUpdate = () => {
       if (pendingChunks) {
@@ -103,9 +129,12 @@ export function useChat({
 
     const upsertAssistant = (nextChunk: string) => {
       pendingChunks += nextChunk;
+      draftRef.current += nextChunk;
+      scheduleStreamUpdate();
+
       const now = Date.now();
       const interval = getInterval();
-      
+
       // Throttle updates using setTimeout for consistent timing (better than rAF for typing effect)
       if (now - lastUpdateTime >= interval) {
         lastUpdateTime = now;
@@ -195,6 +224,14 @@ export function useChat({
       // Final flush of any pending chunks
       if (updateTimeoutId) clearTimeout(updateTimeoutId);
       flushUpdate();
+
+      // Mark stream as complete
+      if (streamUpdateTimeoutRef.current) {
+        clearTimeout(streamUpdateTimeoutRef.current);
+        streamUpdateTimeoutRef.current = null;
+      }
+      setStream({ draft: draftRef.current, progress: 100 });
+      setTimeout(() => setStream({ draft: "", progress: 0 }), 300);
     } catch (e) {
       console.error("Chat error:", e);
       toast({
@@ -216,5 +253,5 @@ export function useChat({
     setMessages(msgs);
   }, []);
 
-  return { messages, isLoading, sendMessage, clearMessages, setMessages: setMessagesExternal };
+  return { messages, isLoading, stream, sendMessage, clearMessages, setMessages: setMessagesExternal };
 }
