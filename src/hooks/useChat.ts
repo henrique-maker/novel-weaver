@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { toast } from "@/hooks/use-toast";
 
 export type Message = {
@@ -8,15 +8,39 @@ export type Message = {
 
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/light-novel-chat`;
 
-export function useChat() {
-  const [messages, setMessages] = useState<Message[]>([]);
+interface UseChatOptions {
+  initialMessages?: Message[];
+  onMessagesChange?: (messages: Message[]) => void;
+}
+
+export function useChat({ initialMessages = [], onMessagesChange }: UseChatOptions = {}) {
+  const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [isLoading, setIsLoading] = useState(false);
+  const messagesRef = useRef(messages);
+
+  // Sync messages ref
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  // Notify parent of changes
+  useEffect(() => {
+    onMessagesChange?.(messages);
+  }, [messages, onMessagesChange]);
+
+  // Load initial messages when they change externally
+  useEffect(() => {
+    if (initialMessages.length > 0) {
+      setMessages(initialMessages);
+    }
+  }, [initialMessages]);
 
   const sendMessage = useCallback(async (input: string) => {
     if (!input.trim() || isLoading) return;
 
     const userMsg: Message = { role: "user", content: input };
-    setMessages((prev) => [...prev, userMsg]);
+    const currentMessages = [...messagesRef.current, userMsg];
+    setMessages(currentMessages);
     setIsLoading(true);
 
     let assistantSoFar = "";
@@ -41,7 +65,7 @@ export function useChat() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
         },
-        body: JSON.stringify({ messages: [...messages, userMsg] }),
+        body: JSON.stringify({ messages: currentMessages }),
       });
 
       if (!resp.ok) {
@@ -112,16 +136,19 @@ export function useChat() {
         title: "Erro",
         description: e instanceof Error ? e.message : "Não foi possível enviar a mensagem",
       });
-      // Remove the user message if there was an error
       setMessages((prev) => prev.slice(0, -1));
     } finally {
       setIsLoading(false);
     }
-  }, [messages, isLoading]);
+  }, [isLoading]);
 
   const clearMessages = useCallback(() => {
     setMessages([]);
   }, []);
 
-  return { messages, isLoading, sendMessage, clearMessages };
+  const setMessagesExternal = useCallback((msgs: Message[]) => {
+    setMessages(msgs);
+  }, []);
+
+  return { messages, isLoading, sendMessage, clearMessages, setMessages: setMessagesExternal };
 }
