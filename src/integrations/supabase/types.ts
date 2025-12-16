@@ -28,6 +28,7 @@ export type Database = {
           scenarios: Json
           summary: string | null
           tags: string[]
+          timeline_events: Json
           title: string
           updated_at: string
           user_id: string
@@ -45,6 +46,7 @@ export type Database = {
           scenarios?: Json
           summary?: string | null
           tags?: string[]
+          timeline_events?: Json
           title?: string
           updated_at?: string
           user_id: string
@@ -62,6 +64,7 @@ export type Database = {
           scenarios?: Json
           summary?: string | null
           tags?: string[]
+          timeline_events?: Json
           title?: string
           updated_at?: string
           user_id?: string

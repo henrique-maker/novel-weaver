@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import { Message } from "@/hooks/useChat";
 import { StoryContextData, ContextItem } from "@/components/StoryContextSection";
+import { TimelineEvent } from "@/components/TimelineView";
 
 export interface Story {
   id: string;
@@ -21,6 +22,7 @@ export interface Story {
   context_cities: ContextItem[];
   context_abilities: ContextItem[];
   context_creatures: ContextItem[];
+  timeline_events: TimelineEvent[];
 }
 
 export function useStories() {
@@ -55,6 +57,7 @@ export function useStories() {
         context_cities: (Array.isArray(s.context_cities) ? s.context_cities : []) as unknown as ContextItem[],
         context_abilities: (Array.isArray(s.context_abilities) ? s.context_abilities : []) as unknown as ContextItem[],
         context_creatures: (Array.isArray(s.context_creatures) ? s.context_creatures : []) as unknown as ContextItem[],
+        timeline_events: (Array.isArray(s.timeline_events) ? s.timeline_events : []) as unknown as TimelineEvent[],
       }));
       
       setStories(parsed);
@@ -87,6 +90,7 @@ export function useStories() {
           context_cities: [],
           context_abilities: [],
           context_creatures: [],
+          timeline_events: [],
         })
         .select()
         .single();
@@ -105,6 +109,7 @@ export function useStories() {
         context_cities: [],
         context_abilities: [],
         context_creatures: [],
+        timeline_events: [],
       };
       
       setStories((prev) => [newStory, ...prev]);
@@ -120,7 +125,7 @@ export function useStories() {
 
   const updateStory = useCallback(async (
     storyId: string,
-    updates: Partial<Pick<Story, "title" | "messages" | "characters" | "scenarios" | "tags" | "summary" | "context_characters" | "context_locations" | "context_cities" | "context_abilities" | "context_creatures">>
+    updates: Partial<Pick<Story, "title" | "messages" | "characters" | "scenarios" | "tags" | "summary" | "context_characters" | "context_locations" | "context_cities" | "context_abilities" | "context_creatures" | "timeline_events">>
   ) => {
     if (!user) return;
 

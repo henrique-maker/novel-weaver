@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.revise-chapter]
 verify_jwt = false
+
+[functions.generate-pipeline]
+verify_jwt = false

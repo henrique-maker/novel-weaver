@@ -3,6 +3,7 @@ import { useChat, Message, StoryContext } from "@/hooks/useChat";
 import { useStories, Story } from "@/hooks/useStories";
 import { useAuth } from "@/hooks/useAuth";
 import { useSettings } from "@/hooks/useSettings";
+import { useGenerationPipeline } from "@/hooks/useGenerationPipeline";
 import { ChatMessage } from "@/components/ChatMessage";
 import { ChatInput } from "@/components/ChatInput";
 import { ChatHeader } from "@/components/ChatHeader";
@@ -14,9 +15,12 @@ import { AbsorbLoreDialog } from "@/components/AbsorbLoreDialog";
 import { ReviseChapterDialog } from "@/components/ReviseChapterDialog";
 import { TimelineView, TimelineEvent } from "@/components/TimelineView";
 import { GenerationStatusBar } from "@/components/GenerationStatusBar";
+import { GenerationPipeline } from "@/components/GenerationPipeline";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
-import { Loader2, FastForward } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Loader2, FastForward, Sparkles } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { StoryContextData, ContextItem } from "@/components/StoryContextSection";
 
@@ -32,6 +36,7 @@ const Index = () => {
   const { user, loading: authLoading } = useAuth();
   const { stories, currentStory, loading: storiesLoading, createStory, updateStory, deleteStory, loadStory, setCurrentStory } = useStories();
   const { settings, setTypingSpeed, setMaxTokens, setDisplayMode, getUpdateInterval } = useSettings();
+  const pipeline = useGenerationPipeline();
 
   const [storyContext, setStoryContext] = useState<StoryContextData>(EMPTY_CONTEXT);
   const [editingStory, setEditingStory] = useState<Story | null>(null);
@@ -39,6 +44,8 @@ const Index = () => {
   const [reviseOpen, setReviseOpen] = useState(false);
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
+  const [usePipeline, setUsePipeline] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const prevMessageCountRef = useRef(0);
 
@@ -74,11 +81,23 @@ const Index = () => {
         abilities: currentStory.context_abilities || [],
         creatures: currentStory.context_creatures || [],
       });
+      setTimelineEvents(currentStory.timeline_events || []);
     } else {
       setMessages([]);
       setStoryContext(EMPTY_CONTEXT);
+      setTimelineEvents([]);
     }
   }, [currentStory?.id]);
+
+  // Timer for pipeline elapsed seconds
+  useEffect(() => {
+    if (!pipeline.isRunning) {
+      setElapsedSeconds(0);
+      return;
+    }
+    const interval = setInterval(() => setElapsedSeconds((s) => s + 1), 1000);
+    return () => clearInterval(interval);
+  }, [pipeline.isRunning]);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior) => { messagesEndRef.current?.scrollIntoView({ behavior }); }, []);
 
@@ -92,12 +111,47 @@ const Index = () => {
 
   const handleCreateStory = async () => { await createStory(); };
   const handleClearStory = () => { clearMessages(); setCurrentStory(null); };
+  
   const handleSendMessage = async (input: string) => {
     if (!currentStory) {
       const newStory = await createStory(input.slice(0, 50) + (input.length > 50 ? "..." : ""));
-      if (newStory) { setTimeout(() => sendMessage(input), 100); }
-    } else { sendMessage(input); }
+      if (newStory) { 
+        setTimeout(() => {
+          if (usePipeline) {
+            handlePipelineSend(input);
+          } else {
+            sendMessage(input);
+          }
+        }, 100); 
+      }
+    } else if (usePipeline) {
+      handlePipelineSend(input);
+    } else {
+      sendMessage(input);
+    }
   };
+
+  const handlePipelineSend = useCallback(async (input: string) => {
+    if (!currentStory) return;
+    
+    // Add user message immediately
+    const userMsg: Message = { role: "user", content: input };
+    const newMessages = [...messages, userMsg];
+    setMessages(newMessages);
+    
+    pipeline.runPipeline(input, {
+      storyContext: aiStoryContext,
+      previousMessages: messages,
+      maxTokens: settings.maxTokens,
+      onComplete: (result) => {
+        // Add assistant message with final text
+        const assistantMsg: Message = { role: "assistant", content: result.finalText };
+        setMessages([...newMessages, assistantMsg]);
+        toast({ title: "Capítulo gerado!", description: "Pipeline completo com plano, escrita e revisão." });
+      },
+    });
+  }, [currentStory, aiStoryContext, messages, settings.maxTokens, pipeline, setMessages]);
+
   const handleEditStory = (story: Story) => { setEditingStory(story); };
   const handleSaveStoryEdit = (updates: { title: string; tags: string[]; summary: string | null }) => {
     if (editingStory) { updateStory(editingStory.id, updates); toast({ title: "História atualizada" }); }
@@ -156,6 +210,13 @@ const Index = () => {
         context_creatures: ctx.creatures,
       });
       toast({ title: "Lore absorvido!", description: `${ctx.characters.length} personagens, ${ctx.locations.length} locais extraídos` });
+    }
+  }, [currentStory, updateStory]);
+
+  const handleTimelineChange = useCallback((events: TimelineEvent[]) => {
+    setTimelineEvents(events);
+    if (currentStory) {
+      updateStory(currentStory.id, { timeline_events: events });
     }
   }, [currentStory, updateStory]);
 
@@ -261,17 +322,44 @@ const Index = () => {
           </main>
           <footer className="sticky bottom-0 bg-gradient-to-t from-background via-background to-transparent pt-6 pb-4 px-4">
             <div className="max-w-3xl mx-auto space-y-3">
-              <GenerationStatusBar
-                active={isLoading && settings.displayMode === "buffered"}
-                progress={stream.progress}
-                label="Montando o trecho completo…"
-                details={`Atualizando contexto: ${storyContext.characters.length} personagens, ${storyContext.locations.length} locais, ${storyContext.cities.length} cidades, ${storyContext.abilities.length} habilidades, ${storyContext.creatures.length} monstros`}
-              />
+              {/* Pipeline status */}
+              {pipeline.isRunning && (
+                <GenerationPipeline
+                  currentStage={pipeline.currentStage}
+                  logs={pipeline.logs}
+                  elapsedSeconds={elapsedSeconds}
+                />
+              )}
+
+              {/* Regular streaming status */}
+              {!pipeline.isRunning && (
+                <GenerationStatusBar
+                  active={isLoading && settings.displayMode === "buffered"}
+                  progress={stream.progress}
+                  label="Montando o trecho completo…"
+                  details={`Atualizando contexto: ${storyContext.characters.length} personagens, ${storyContext.locations.length} locais, ${storyContext.cities.length} cidades, ${storyContext.abilities.length} habilidades, ${storyContext.creatures.length} monstros`}
+                />
+              )}
+
+              {/* Pipeline toggle */}
+              <div className="flex items-center justify-end gap-2 text-xs">
+                <Switch
+                  id="pipeline-mode"
+                  checked={usePipeline}
+                  onCheckedChange={setUsePipeline}
+                  disabled={isLoading || pipeline.isRunning}
+                />
+                <Label htmlFor="pipeline-mode" className="text-muted-foreground flex items-center gap-1 cursor-pointer">
+                  <Sparkles className="w-3 h-3" />
+                  Modo Pipeline (planejar → escrever → revisar)
+                </Label>
+              </div>
+
               <div className="flex gap-2">
                 <div className="flex-1">
-                  <ChatInput onSend={handleSendMessage} isLoading={isLoading} placeholder={messages.length === 0 ? "Descreva o início da sua história..." : "Continue a narrativa..."} />
+                  <ChatInput onSend={handleSendMessage} isLoading={isLoading || pipeline.isRunning} placeholder={messages.length === 0 ? "Descreva o início da sua história..." : "Continue a narrativa..."} />
                 </div>
-                {messages.length > 0 && !isLoading && (
+                {messages.length > 0 && !isLoading && !pipeline.isRunning && (
                   <Button
                     variant="outline"
                     size="icon"
@@ -302,7 +390,7 @@ const Index = () => {
         open={timelineOpen}
         onOpenChange={setTimelineOpen}
         events={timelineEvents}
-        onChange={setTimelineEvents}
+        onChange={handleTimelineChange}
       />
     </SidebarProvider>
   );
