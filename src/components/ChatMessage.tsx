@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { cn } from "@/lib/utils";
 import { Message } from "@/hooks/useChat";
 import { BookOpen, User } from "lucide-react";
@@ -7,7 +8,7 @@ interface ChatMessageProps {
   isStreaming?: boolean;
 }
 
-export function ChatMessage({ message, isStreaming }: ChatMessageProps) {
+export const ChatMessage = memo(function ChatMessage({ message, isStreaming }: ChatMessageProps) {
   const isUser = message.role === "user";
 
   return (
@@ -30,6 +31,10 @@ export function ChatMessage({ message, isStreaming }: ChatMessageProps) {
             ? "user-message text-foreground"
             : "assistant-message"
         )}
+        style={{ 
+          willChange: isStreaming ? "contents" : "auto",
+          contain: "layout style"
+        }}
       >
         {isUser ? (
           <p className="text-sm md:text-base leading-relaxed">{message.content}</p>
@@ -50,4 +55,4 @@ export function ChatMessage({ message, isStreaming }: ChatMessageProps) {
       )}
     </div>
   );
-}
+});
