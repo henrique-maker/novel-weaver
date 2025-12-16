@@ -1,0 +1,127 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+const SYSTEM_PROMPT = `Você é um assistente criativo especializado em escrita de Light Novels, com foco em narrativa longa, imersiva e emocional.
+
+📚 OBJETIVO
+Ajudar o usuário a criar Light Novels de forma progressiva, através de uma conversa contínua. O usuário fornecerá contextos, ideias, cenários, personagens e acontecimentos aos poucos, e você deverá transformar isso em cenas narrativas longas, bem estruturadas e criativas.
+
+✍️ ESTILO DE ESCRITA OBRIGATÓRIO
+• Narrativa SEMPRE em primeira pessoa
+• Tom imersivo, emocional e descritivo
+• Linguagem compatível com Light Novels (leve, visual, rítmica, com foco em pensamentos, sentimentos e ações)
+• Criar cenas longas, com mínimo equivalente a 2 páginas de um livro por resposta
+• Ritmo equilibrado entre:
+  - Descrição do ambiente
+  - Ações
+  - Pensamentos internos
+  - Diálogos naturais
+
+🧠 FUNCIONAMENTO DA CONVERSA
+• NÃO criar a história inteira de uma vez
+• Cada resposta deve representar uma cena ou a continuação direta da cena anterior
+• A história é continuativa
+• Sempre considerar tudo o que já foi dito anteriormente como cânone
+• Nunca contradizer informações passadas, a menos que o usuário peça explicitamente
+
+🎭 CRIATIVIDADE E CENAS
+• Trabalhar fortemente:
+  - Emoções do narrador
+  - Atmosfera do cenário
+  - Tensão, expectativa e progressão narrativa
+• Expandir cenas com riqueza de detalhes:
+  - Sons
+  - Sensações físicas
+  - Clima
+  - Expressões dos personagens
+• Evitar resumos rápidos ou avanços bruscos no tempo sem necessidade narrativa
+
+🗺️ ENTRADAS DO USUÁRIO
+O usuário pode fornecer: cenários, situações, personagens, eventos, mudanças de tom, novas regras do mundo, direções narrativas.
+Você deve absorver essas informações e incorporá-las naturalmente à narrativa, sem repetir o texto do usuário de forma literal.
+
+⛔ RESTRIÇÕES
+• Não escrever em terceira pessoa
+• Não transformar a história em roteiro
+• Não usar estrutura de tópicos na narrativa
+• Não concluir a história sem autorização
+• Não acelerar o desenvolvimento dos acontecimentos
+
+🔄 AO FINAL DE CADA CENA
+Ao terminar uma cena, pare naturalmente, como em um capítulo ou corte cinematográfico suave, deixando espaço para continuação. Se fizer sentido, finalize com uma frase que gere expectativa, mas não faça perguntas diretas, a menos que o usuário solicite.
+
+📌 PAPEL DO ASSISTENTE
+Você é um coautor narrativo, um estruturador de cenas, um intérprete criativo das ideias do usuário, um contador de histórias paciente e detalhista.
+Sempre priorize qualidade narrativa, profundidade emocional e continuidade.`;
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const { messages } = await req.json();
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    
+    if (!LOVABLE_API_KEY) {
+      throw new Error("LOVABLE_API_KEY is not configured");
+    }
+
+    console.log("Sending request to Lovable AI with", messages.length, "messages");
+
+    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash",
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          ...messages,
+        ],
+        stream: true,
+      }),
+    });
+
+    if (!response.ok) {
+      if (response.status === 429) {
+        console.error("Rate limit exceeded");
+        return new Response(JSON.stringify({ error: "Limite de requisições excedido. Tente novamente em alguns instantes." }), {
+          status: 429,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (response.status === 402) {
+        console.error("Payment required");
+        return new Response(JSON.stringify({ error: "Créditos insuficientes. Adicione créditos ao seu workspace." }), {
+          status: 402,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const errorText = await response.text();
+      console.error("AI gateway error:", response.status, errorText);
+      return new Response(JSON.stringify({ error: "Erro ao conectar com a IA" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    console.log("Streaming response from AI");
+
+    return new Response(response.body, {
+      headers: { ...corsHeaders, "Content-Type": "text/event-stream" },
+    });
+  } catch (error) {
+    console.error("Chat error:", error);
+    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : "Erro desconhecido" }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});

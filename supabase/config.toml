@@ -1,0 +1,4 @@
+project_id = "dagqfmmiplmokylxcvun"
+
+[functions.light-novel-chat]
+verify_jwt = false
