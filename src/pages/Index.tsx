@@ -16,6 +16,7 @@ import { ReviseChapterDialog } from "@/components/ReviseChapterDialog";
 import { TimelineView, TimelineEvent } from "@/components/TimelineView";
 import { GenerationStatusBar } from "@/components/GenerationStatusBar";
 import { GenerationPipeline } from "@/components/GenerationPipeline";
+import { PlanPreviewDialog } from "@/components/PlanPreviewDialog";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -131,6 +132,8 @@ const Index = () => {
     }
   };
 
+  const pendingMessagesRef = useRef<Message[]>([]);
+
   const handlePipelineSend = useCallback(async (input: string) => {
     if (!currentStory) return;
     
@@ -138,6 +141,7 @@ const Index = () => {
     const userMsg: Message = { role: "user", content: input };
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
+    pendingMessagesRef.current = newMessages;
     
     pipeline.runPipeline(input, {
       storyContext: aiStoryContext,
@@ -146,11 +150,23 @@ const Index = () => {
       onComplete: (result) => {
         // Add assistant message with final text
         const assistantMsg: Message = { role: "assistant", content: result.finalText };
-        setMessages([...newMessages, assistantMsg]);
+        setMessages([...pendingMessagesRef.current, assistantMsg]);
         toast({ title: "Capítulo gerado!", description: "Pipeline completo com plano, escrita e revisão." });
       },
     });
   }, [currentStory, aiStoryContext, messages, settings.maxTokens, pipeline, setMessages]);
+
+  const handleApprovePlan = useCallback((approvedPlan: string) => {
+    pipeline.approvePlan(approvedPlan);
+  }, [pipeline]);
+
+  const handleCancelPlan = useCallback(() => {
+    pipeline.cancel();
+    // Remove the pending user message
+    if (pendingMessagesRef.current.length > 0) {
+      setMessages(pendingMessagesRef.current.slice(0, -1));
+    }
+  }, [pipeline, setMessages]);
 
   const handleEditStory = (story: Story) => { setEditingStory(story); };
   const handleSaveStoryEdit = (updates: { title: string; tags: string[]; summary: string | null }) => {
@@ -410,6 +426,12 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
         onOpenChange={setTimelineOpen}
         events={timelineEvents}
         onChange={handleTimelineChange}
+      />
+      <PlanPreviewDialog
+        open={pipeline.awaitingApproval}
+        plan={pipeline.plan}
+        onApprove={handleApprovePlan}
+        onCancel={handleCancelPlan}
       />
     </SidebarProvider>
   );

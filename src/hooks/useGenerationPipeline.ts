@@ -11,6 +11,12 @@ interface UsePipelineOptions {
   maxTokens?: number;
   onStageChange?: (stage: PipelineStage, log: string) => void;
   onComplete?: (result: { plan: string; draft: string; finalText: string }) => void;
+  onPlanReady?: (plan: string) => void; // Called when plan is ready for approval
+}
+
+interface PendingPipeline {
+  userMessage: string;
+  options: UsePipelineOptions;
 }
 
 export function useGenerationPipeline() {
@@ -20,27 +26,21 @@ export function useGenerationPipeline() {
   const [plan, setPlan] = useState<string>("");
   const [draft, setDraft] = useState<string>("");
   const [finalText, setFinalText] = useState<string>("");
+  const [awaitingApproval, setAwaitingApproval] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const pendingRef = useRef<PendingPipeline | null>(null);
 
   const addLog = useCallback((log: string) => {
     const timestamp = new Date().toLocaleTimeString();
     setLogs((prev) => [...prev, `[${timestamp}] ${log}`]);
   }, []);
 
-  const runPipeline = useCallback(async (
+  const runPipelineRequest = useCallback(async (
     userMessage: string,
-    options: UsePipelineOptions = {}
+    options: UsePipelineOptions,
+    approvedPlan?: string,
+    skipPlanning?: boolean
   ) => {
-    if (isRunning) return;
-
-    setIsRunning(true);
-    setCurrentStage("planning");
-    setLogs([]);
-    setPlan("");
-    setDraft("");
-    setFinalText("");
-    addLog("Iniciando pipeline de geração...");
-
     abortRef.current = new AbortController();
 
     try {
@@ -55,6 +55,8 @@ export function useGenerationPipeline() {
           storyContext: options.storyContext,
           previousMessages: options.previousMessages,
           maxTokens: options.maxTokens || 4000,
+          approvedPlan,
+          skipPlanning,
         }),
         signal: abortRef.current.signal,
       });
@@ -91,9 +93,16 @@ export function useGenerationPipeline() {
             if (event.stage === "planning") {
               setCurrentStage("planning");
               if (event.status === "started") addLog(event.message || "Planejando...");
+              if (event.status === "awaiting_approval" && event.result) {
+                // Plan ready for approval
+                setPlan(event.result);
+                setAwaitingApproval(true);
+                addLog("✓ Plano criado - aguardando aprovação");
+                options.onPlanReady?.(event.result);
+              }
               if (event.status === "completed" && event.result) {
                 setPlan(event.result);
-                addLog("✓ Plano criado");
+                addLog("✓ Plano aprovado");
                 options.onStageChange?.("planning", event.result);
               }
             } else if (event.stage === "writing") {
@@ -140,17 +149,55 @@ export function useGenerationPipeline() {
           description: (e as Error).message,
         });
         addLog(`❌ Erro: ${(e as Error).message}`);
+        setIsRunning(false);
+        setAwaitingApproval(false);
+        setTimeout(() => setCurrentStage("idle"), 2000);
       }
-    } finally {
-      setIsRunning(false);
-      setTimeout(() => setCurrentStage("idle"), 2000);
     }
-  }, [isRunning, addLog, plan, draft, finalText]);
+  }, [addLog, plan, draft, finalText]);
+
+  const runPipeline = useCallback(async (
+    userMessage: string,
+    options: UsePipelineOptions = {}
+  ) => {
+    if (isRunning) return;
+
+    setIsRunning(true);
+    setCurrentStage("planning");
+    setLogs([]);
+    setPlan("");
+    setDraft("");
+    setFinalText("");
+    setAwaitingApproval(false);
+    addLog("Iniciando pipeline de geração...");
+
+    // Store for resuming after approval
+    pendingRef.current = { userMessage, options };
+
+    await runPipelineRequest(userMessage, options);
+  }, [isRunning, addLog, runPipelineRequest]);
+
+  const approvePlan = useCallback(async (approvedPlan: string) => {
+    if (!pendingRef.current) return;
+
+    setAwaitingApproval(false);
+    setPlan(approvedPlan);
+    addLog("Plano aprovado, continuando...");
+
+    const { userMessage, options } = pendingRef.current;
+    await runPipelineRequest(userMessage, options, approvedPlan, true);
+
+    // Finish after writing/reviewing completes
+    setIsRunning(false);
+    setTimeout(() => setCurrentStage("idle"), 2000);
+  }, [addLog, runPipelineRequest]);
 
   const cancel = useCallback(() => {
     abortRef.current?.abort();
     setIsRunning(false);
     setCurrentStage("idle");
+    setAwaitingApproval(false);
+    pendingRef.current = null;
     addLog("Pipeline cancelado");
   }, [addLog]);
 
@@ -160,6 +207,8 @@ export function useGenerationPipeline() {
     setPlan("");
     setDraft("");
     setFinalText("");
+    setAwaitingApproval(false);
+    pendingRef.current = null;
   }, []);
 
   return {
@@ -169,7 +218,9 @@ export function useGenerationPipeline() {
     plan,
     draft,
     finalText,
+    awaitingApproval,
     runPipeline,
+    approvePlan,
     cancel,
     reset,
   };
