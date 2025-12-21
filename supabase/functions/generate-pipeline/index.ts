@@ -219,8 +219,20 @@ serve(async (req) => {
 
     const stream = new ReadableStream({
       async start(controller) {
+        let closed = false;
+        
+        const closeStream = () => {
+          if (!closed) {
+            closed = true;
+            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+            controller.close();
+          }
+        };
+        
         const sendEvent = (stage: string, data: any) => {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ stage, ...data })}\n\n`));
+          if (!closed) {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ stage, ...data })}\n\n`));
+          }
         };
 
         try {
@@ -243,8 +255,7 @@ serve(async (req) => {
                 result: plan,
                 message: "Plano criado. Aguardando aprovação..." 
               });
-              controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-              controller.close();
+              closeStream();
               return;
             }
           }
@@ -279,15 +290,14 @@ serve(async (req) => {
             message: "Capítulo completo com imersão sensorial!" 
           });
 
-          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          closeStream();
         } catch (error) {
           console.error("Pipeline error:", error);
           sendEvent("error", { 
             status: "error", 
             message: error instanceof Error ? error.message : "Erro desconhecido" 
           });
-        } finally {
-          controller.close();
+          closeStream();
         }
       },
     });
