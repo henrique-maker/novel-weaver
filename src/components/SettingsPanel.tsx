@@ -9,9 +9,11 @@ interface SettingsPanelProps {
   typingSpeed: TypingSpeed;
   maxTokens: number;
   displayMode: DisplayMode;
+  autoApprovePlan: boolean;
   onTypingSpeedChange: (speed: TypingSpeed) => void;
   onMaxTokensChange: (tokens: number) => void;
   onDisplayModeChange: (mode: DisplayMode) => void;
+  onAutoApprovePlanChange: (auto: boolean) => void;
 }
 
 const speeds: { value: TypingSpeed; label: string }[] = [
@@ -24,9 +26,11 @@ export function SettingsPanel({
   typingSpeed,
   maxTokens,
   displayMode,
+  autoApprovePlan,
   onTypingSpeedChange,
   onMaxTokensChange,
   onDisplayModeChange,
+  onAutoApprovePlanChange,
 }: SettingsPanelProps) {
   const approxPages = (maxTokens / 1400).toFixed(1);
 
@@ -49,6 +53,27 @@ export function SettingsPanel({
           <Switch
             checked={displayMode === "buffered"}
             onCheckedChange={(checked) => onDisplayModeChange(checked ? "buffered" : "streaming")}
+          />
+        </div>
+      </div>
+
+      {/* Auto-approve Plan */}
+      <div className="space-y-3">
+        <Label className="text-sm font-medium text-foreground">
+          Pipeline automático
+        </Label>
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm">Pular prévia do plano</p>
+            <p className="text-xs text-muted-foreground">
+              {autoApprovePlan 
+                ? "Plano é aprovado automaticamente" 
+                : "Você revisa e pode editar o plano antes de escrever"}
+            </p>
+          </div>
+          <Switch
+            checked={autoApprovePlan}
+            onCheckedChange={onAutoApprovePlanChange}
           />
         </div>
       </div>

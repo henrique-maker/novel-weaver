@@ -25,6 +25,7 @@ export type Database = {
           created_at: string
           id: string
           messages: Json
+          saved_plans: Json
           scenarios: Json
           summary: string | null
           tags: string[]
@@ -43,6 +44,7 @@ export type Database = {
           created_at?: string
           id?: string
           messages?: Json
+          saved_plans?: Json
           scenarios?: Json
           summary?: string | null
           tags?: string[]
@@ -61,6 +63,7 @@ export type Database = {
           created_at?: string
           id?: string
           messages?: Json
+          saved_plans?: Json
           scenarios?: Json
           summary?: string | null
           tags?: string[]

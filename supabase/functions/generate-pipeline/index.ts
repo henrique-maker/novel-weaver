@@ -106,9 +106,11 @@ serve(async (req) => {
       storyContext, 
       previousMessages, 
       maxTokens = 4000,
-      // New: resume from approved plan
+      // Resume from approved plan
       approvedPlan,
       skipPlanning = false,
+      // Auto-approve mode (no pause for approval)
+      autoApprove = false,
     } = await req.json();
     
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
@@ -142,17 +144,22 @@ serve(async (req) => {
             const planPrompt = `${userMessage}${contextStr}${historyStr}`;
             plan = await callAI(LOVABLE_API_KEY, PLAN_PROMPT, planPrompt, 1000);
             
-            // Send plan for approval and PAUSE
-            sendEvent("planning", { 
-              status: "awaiting_approval", 
-              result: plan,
-              message: "Plano criado. Aguardando aprovação..." 
-            });
-            
-            // Close stream - client will resume with approved plan
-            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-            controller.close();
-            return;
+            if (autoApprove) {
+              // Auto-approve: continue directly without pausing
+              sendEvent("planning", { status: "completed", result: plan, message: "Plano criado (modo automático)" });
+            } else {
+              // Send plan for approval and PAUSE
+              sendEvent("planning", { 
+                status: "awaiting_approval", 
+                result: plan,
+                message: "Plano criado. Aguardando aprovação..." 
+              });
+              
+              // Close stream - client will resume with approved plan
+              controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+              controller.close();
+              return;
+            }
           }
 
           // Stage 2: Writing

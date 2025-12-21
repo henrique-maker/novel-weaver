@@ -9,9 +9,10 @@ interface UsePipelineOptions {
   storyContext?: StoryContext;
   previousMessages?: Message[];
   maxTokens?: number;
+  autoApprove?: boolean;
   onStageChange?: (stage: PipelineStage, log: string) => void;
   onComplete?: (result: { plan: string; draft: string; finalText: string }) => void;
-  onPlanReady?: (plan: string) => void; // Called when plan is ready for approval
+  onPlanReady?: (plan: string) => void;
 }
 
 interface PendingPipeline {
@@ -57,6 +58,7 @@ export function useGenerationPipeline() {
           maxTokens: options.maxTokens || 4000,
           approvedPlan,
           skipPlanning,
+          autoApprove: options.autoApprove || false,
         }),
         signal: abortRef.current.signal,
       });
@@ -71,6 +73,9 @@ export function useGenerationPipeline() {
       const reader = resp.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      let localPlan = "";
+      let localDraft = "";
+      let localFinalText = "";
 
       while (true) {
         const { done, value } = await reader.read();
@@ -94,13 +99,14 @@ export function useGenerationPipeline() {
               setCurrentStage("planning");
               if (event.status === "started") addLog(event.message || "Planejando...");
               if (event.status === "awaiting_approval" && event.result) {
-                // Plan ready for approval
+                localPlan = event.result;
                 setPlan(event.result);
                 setAwaitingApproval(true);
                 addLog("✓ Plano criado - aguardando aprovação");
                 options.onPlanReady?.(event.result);
               }
               if (event.status === "completed" && event.result) {
+                localPlan = event.result;
                 setPlan(event.result);
                 addLog("✓ Plano aprovado");
                 options.onStageChange?.("planning", event.result);
@@ -109,6 +115,7 @@ export function useGenerationPipeline() {
               setCurrentStage("writing");
               if (event.status === "started") addLog(event.message || "Escrevendo...");
               if (event.status === "completed" && event.result) {
+                localDraft = event.result;
                 setDraft(event.result);
                 addLog("✓ Rascunho escrito");
                 options.onStageChange?.("writing", event.result);
@@ -117,6 +124,7 @@ export function useGenerationPipeline() {
               setCurrentStage("reviewing");
               if (event.status === "started") addLog(event.message || "Revisando...");
               if (event.status === "completed" && event.result) {
+                localFinalText = event.result;
                 setFinalText(event.result);
                 addLog("✓ Revisão concluída");
                 options.onStageChange?.("reviewing", event.result);
@@ -128,10 +136,12 @@ export function useGenerationPipeline() {
               setCurrentStage("done");
               addLog("✓ Pipeline completo!");
               options.onComplete?.({
-                plan: event.plan || plan,
-                draft: event.draft || draft,
-                finalText: event.finalText || finalText,
+                plan: event.plan || localPlan,
+                draft: event.draft || localDraft,
+                finalText: event.finalText || localFinalText,
               });
+              setIsRunning(false);
+              setTimeout(() => setCurrentStage("idle"), 2000);
             } else if (event.stage === "error") {
               throw new Error(event.message || "Erro no pipeline");
             }
@@ -154,7 +164,7 @@ export function useGenerationPipeline() {
         setTimeout(() => setCurrentStage("idle"), 2000);
       }
     }
-  }, [addLog, plan, draft, finalText]);
+  }, [addLog]);
 
   const runPipeline = useCallback(async (
     userMessage: string,
@@ -186,10 +196,6 @@ export function useGenerationPipeline() {
 
     const { userMessage, options } = pendingRef.current;
     await runPipelineRequest(userMessage, options, approvedPlan, true);
-
-    // Finish after writing/reviewing completes
-    setIsRunning(false);
-    setTimeout(() => setCurrentStage("idle"), 2000);
   }, [addLog, runPipelineRequest]);
 
   const cancel = useCallback(() => {

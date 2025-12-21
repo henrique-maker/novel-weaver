@@ -36,7 +36,7 @@ const EMPTY_CONTEXT: StoryContextData = {
 const Index = () => {
   const { user, loading: authLoading } = useAuth();
   const { stories, currentStory, loading: storiesLoading, createStory, updateStory, deleteStory, loadStory, setCurrentStory } = useStories();
-  const { settings, setTypingSpeed, setMaxTokens, setDisplayMode, getUpdateInterval } = useSettings();
+  const { settings, setTypingSpeed, setMaxTokens, setDisplayMode, setAutoApprovePlan, getUpdateInterval } = useSettings();
   const pipeline = useGenerationPipeline();
 
   const [storyContext, setStoryContext] = useState<StoryContextData>(EMPTY_CONTEXT);
@@ -147,6 +147,7 @@ const Index = () => {
       storyContext: aiStoryContext,
       previousMessages: messages,
       maxTokens: settings.maxTokens,
+      autoApprove: settings.autoApprovePlan,
       onComplete: (result) => {
         // Add assistant message with final text
         const assistantMsg: Message = { role: "assistant", content: result.finalText };
@@ -154,7 +155,7 @@ const Index = () => {
         toast({ title: "Capítulo gerado!", description: "Pipeline completo com plano, escrita e revisão." });
       },
     });
-  }, [currentStory, aiStoryContext, messages, settings.maxTokens, pipeline, setMessages]);
+  }, [currentStory, aiStoryContext, messages, settings.maxTokens, settings.autoApprovePlan, pipeline, setMessages]);
 
   const handleApprovePlan = useCallback((approvedPlan: string) => {
     pipeline.approvePlan(approvedPlan);
@@ -330,7 +331,9 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
           onContextChange={handleContextChange} onAbsorbLore={() => setAbsorbLoreOpen(true)}
           onReviseChapter={() => setReviseOpen(true)} onOpenTimeline={() => setTimelineOpen(true)}
           typingSpeed={settings.typingSpeed} maxTokens={settings.maxTokens} displayMode={settings.displayMode}
+          autoApprovePlan={settings.autoApprovePlan}
           onTypingSpeedChange={setTypingSpeed} onMaxTokensChange={setMaxTokens} onDisplayModeChange={setDisplayMode}
+          onAutoApprovePlanChange={setAutoApprovePlan}
         />
         <div className="flex-1 flex flex-col min-w-0">
           <header className="sticky top-0 z-10 flex items-center gap-2 px-4 py-3 bg-background/80 backdrop-blur-md border-b border-border">
