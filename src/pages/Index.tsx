@@ -349,14 +349,14 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
             <SidebarTrigger />
             <ChatHeader messageCount={messages.length} onClear={handleClearStory} storyTitle={currentStory?.title} onUpdateTitle={handleUpdateTitle} />
           </header>
-          <main className="flex-1 overflow-y-auto">
-            <div className="max-w-4xl mx-auto">
+          <main className="flex-1 overflow-y-auto scroll-smooth">
+            <div className="max-w-5xl mx-auto px-2 md:px-4">
               {messages.length === 0 ? <WelcomeScreen onSelectSuggestion={handleSendMessage} /> : (
-                <div className="py-6 space-y-6">
+                <div className="py-8 space-y-8">
                   {messages.map((message, index) => (
                     <ChatMessage key={index} message={message} isStreaming={isLoading && index === messages.length - 1 && message.role === "assistant"} />
                   ))}
-                  <div ref={messagesEndRef} />
+                  <div ref={messagesEndRef} className="h-4" />
                 </div>
               )}
             </div>
