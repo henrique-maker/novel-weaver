@@ -7,6 +7,7 @@ interface Settings {
   typingSpeed: TypingSpeed;
   maxTokens: number; // 500-6000
   displayMode: DisplayMode;
+  autoApprovePlan: boolean; // Skip plan preview
 }
 
 const STORAGE_KEY = "light-novel-settings";
@@ -21,6 +22,7 @@ const DEFAULT_SETTINGS: Settings = {
   typingSpeed: "normal",
   maxTokens: 4000,
   displayMode: "buffered", // Default to buffered to avoid mobile jitter
+  autoApprovePlan: false, // Default to showing plan preview
 };
 
 export function useSettings() {
@@ -43,11 +45,15 @@ export function useSettings() {
   }, []);
 
   const setMaxTokens = useCallback((tokens: number) => {
-    setSettingsState((prev) => ({ ...prev, maxTokens: Math.min(6000, Math.max(500, tokens)) }));
+    setSettingsState((prev) => ({ ...prev, maxTokens: Math.min(12000, Math.max(500, tokens)) }));
   }, []);
 
   const setDisplayMode = useCallback((mode: DisplayMode) => {
     setSettingsState((prev) => ({ ...prev, displayMode: mode }));
+  }, []);
+
+  const setAutoApprovePlan = useCallback((auto: boolean) => {
+    setSettingsState((prev) => ({ ...prev, autoApprovePlan: auto }));
   }, []);
 
   const getUpdateInterval = useCallback(() => {
@@ -59,6 +65,7 @@ export function useSettings() {
     setTypingSpeed,
     setMaxTokens,
     setDisplayMode,
+    setAutoApprovePlan,
     getUpdateInterval,
   };
 }

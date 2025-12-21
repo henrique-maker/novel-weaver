@@ -2,18 +2,41 @@ import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Check, Pencil, X, Sparkles } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Check, Pencil, X, Sparkles, BookOpen, Trash2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export interface SavedPlan {
+  id: string;
+  title: string;
+  content: string;
+  createdAt: string;
+}
 
 interface PlanPreviewDialogProps {
   open: boolean;
   plan: string;
+  savedPlans?: SavedPlan[];
   onApprove: (plan: string) => void;
   onCancel: () => void;
+  onSavePlan?: (plan: string, title: string) => void;
+  onDeleteSavedPlan?: (id: string) => void;
 }
 
-export function PlanPreviewDialog({ open, plan, onApprove, onCancel }: PlanPreviewDialogProps) {
+export function PlanPreviewDialog({ 
+  open, 
+  plan, 
+  savedPlans = [],
+  onApprove, 
+  onCancel,
+  onSavePlan,
+  onDeleteSavedPlan,
+}: PlanPreviewDialogProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editedPlan, setEditedPlan] = useState(plan);
+  const [showSaved, setShowSaved] = useState(false);
+  const [saveTitle, setSaveTitle] = useState("");
+  const [showSaveInput, setShowSaveInput] = useState(false);
 
   // Sync edited plan when prop changes
   if (plan !== editedPlan && !isEditing) {
@@ -23,19 +46,36 @@ export function PlanPreviewDialog({ open, plan, onApprove, onCancel }: PlanPrevi
   const handleApprove = () => {
     onApprove(isEditing ? editedPlan : plan);
     setIsEditing(false);
+    setShowSaved(false);
   };
 
   const handleCancel = () => {
     setIsEditing(false);
     setEditedPlan(plan);
+    setShowSaved(false);
     onCancel();
   };
 
   const toggleEdit = () => {
     if (isEditing) {
-      setEditedPlan(plan); // Reset changes
+      setEditedPlan(plan);
     }
     setIsEditing(!isEditing);
+    setShowSaved(false);
+  };
+
+  const handleSelectSavedPlan = (savedPlan: SavedPlan) => {
+    setEditedPlan(savedPlan.content);
+    setIsEditing(true);
+    setShowSaved(false);
+  };
+
+  const handleSave = () => {
+    if (saveTitle.trim() && onSavePlan) {
+      onSavePlan(isEditing ? editedPlan : plan, saveTitle.trim());
+      setSaveTitle("");
+      setShowSaveInput(false);
+    }
   };
 
   return (
@@ -49,7 +89,61 @@ export function PlanPreviewDialog({ open, plan, onApprove, onCancel }: PlanPrevi
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto py-4">
-          {isEditing ? (
+          {showSaved ? (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground mb-4">
+                Selecione um plano salvo para usar como base:
+              </p>
+              {savedPlans.length === 0 ? (
+                <p className="text-sm text-muted-foreground italic text-center py-8">
+                  Nenhum plano salvo ainda.
+                </p>
+              ) : (
+                <ScrollArea className="h-[300px]">
+                  <div className="space-y-2 pr-4">
+                    {savedPlans.map((sp) => (
+                      <div
+                        key={sp.id}
+                        className={cn(
+                          "p-3 rounded-lg border cursor-pointer transition-colors",
+                          "hover:bg-muted/50 hover:border-primary/50"
+                        )}
+                        onClick={() => handleSelectSavedPlan(sp)}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-medium text-sm">{sp.title}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-muted-foreground">
+                              {new Date(sp.createdAt).toLocaleDateString("pt-BR")}
+                            </span>
+                            {onDeleteSavedPlan && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onDeleteSavedPlan(sp.id);
+                                }}
+                              >
+                                <Trash2 className="w-3 h-3 text-destructive" />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                        <p className="text-xs text-muted-foreground line-clamp-2">
+                          {sp.content.slice(0, 150)}...
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </ScrollArea>
+              )}
+              <Button variant="outline" size="sm" onClick={() => setShowSaved(false)} className="w-full">
+                Voltar ao plano atual
+              </Button>
+            </div>
+          ) : isEditing ? (
             <Textarea
               value={editedPlan}
               onChange={(e) => setEditedPlan(e.target.value)}
@@ -63,29 +157,62 @@ export function PlanPreviewDialog({ open, plan, onApprove, onCancel }: PlanPrevi
               </div>
             </div>
           )}
+
+          {/* Save input */}
+          {showSaveInput && onSavePlan && (
+            <div className="mt-4 flex gap-2">
+              <input
+                type="text"
+                value={saveTitle}
+                onChange={(e) => setSaveTitle(e.target.value)}
+                placeholder="Nome do plano..."
+                className="flex-1 px-3 py-2 text-sm rounded-md border bg-background"
+                onKeyDown={(e) => e.key === "Enter" && handleSave()}
+              />
+              <Button size="sm" onClick={handleSave} disabled={!saveTitle.trim()}>
+                Salvar
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setShowSaveInput(false)}>
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+          )}
         </div>
 
-        <DialogFooter className="flex-shrink-0 gap-2 sm:gap-2">
-          <Button variant="ghost" size="sm" onClick={toggleEdit} className="gap-1">
-            {isEditing ? (
-              <>
-                <X className="w-4 h-4" />
-                Cancelar Edição
-              </>
-            ) : (
-              <>
-                <Pencil className="w-4 h-4" />
-                Editar Plano
-              </>
+        <DialogFooter className="flex-shrink-0 gap-2 sm:gap-2 flex-wrap">
+          <div className="flex gap-2">
+            <Button variant="ghost" size="sm" onClick={toggleEdit} className="gap-1">
+              {isEditing ? (
+                <>
+                  <X className="w-4 h-4" />
+                  Cancelar Edição
+                </>
+              ) : (
+                <>
+                  <Pencil className="w-4 h-4" />
+                  Editar
+                </>
+              )}
+            </Button>
+            {savedPlans.length > 0 && !showSaved && (
+              <Button variant="ghost" size="sm" onClick={() => setShowSaved(true)} className="gap-1">
+                <BookOpen className="w-4 h-4" />
+                Planos Salvos ({savedPlans.length})
+              </Button>
             )}
-          </Button>
+            {onSavePlan && !showSaveInput && !showSaved && (
+              <Button variant="ghost" size="sm" onClick={() => setShowSaveInput(true)} className="gap-1">
+                Salvar Plano
+              </Button>
+            )}
+          </div>
           <div className="flex-1" />
           <Button variant="outline" onClick={handleCancel}>
             Cancelar Geração
           </Button>
-          <Button onClick={handleApprove} className="gap-1">
+          <Button onClick={handleApprove} className="gap-1" disabled={showSaved}>
             <Check className="w-4 h-4" />
-            {isEditing ? "Aprovar Edição" : "Continuar com este Plano"}
+            {isEditing ? "Aprovar Edição" : "Continuar"}
           </Button>
         </DialogFooter>
       </DialogContent>
