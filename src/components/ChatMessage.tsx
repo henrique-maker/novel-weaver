@@ -1,8 +1,9 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo, useState, useCallback, useRef, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { Message } from "@/hooks/useChat";
-import { BookOpen, User, RefreshCw, Sparkles, MessageSquare } from "lucide-react";
+import { BookOpen, User, RefreshCw, Sparkles, MessageSquare, Copy, Check, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 interface ChatMessageProps {
   message: Message;
@@ -13,7 +14,6 @@ interface ChatMessageProps {
 
 // Parse content into paragraphs for better reading
 function formatNarrativeContent(content: string): React.ReactNode[] {
-  // Split by double newlines or single newlines that separate paragraphs
   const paragraphs = content
     .split(/\n\n+|\n(?=[A-Z—""])/)
     .map(p => p.trim())
@@ -41,6 +41,13 @@ export const ChatMessage = memo(function ChatMessage({
   const isUser = message.role === "user";
   const [showEditInput, setShowEditInput] = useState(false);
   const [customEdit, setCustomEdit] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [selectedText, setSelectedText] = useState("");
+  const [showSelectionPopup, setShowSelectionPopup] = useState(false);
+  const [popupPosition, setPopupPosition] = useState({ x: 0, y: 0 });
+  const [editingSelection, setEditingSelection] = useState(false);
+  const [selectionEditText, setSelectionEditText] = useState("");
+  const narrativeRef = useRef<HTMLDivElement>(null);
 
   // Memoize formatted content to prevent re-renders
   const formattedContent = useMemo(() => {
@@ -64,6 +71,58 @@ export const ChatMessage = memo(function ChatMessage({
     }
   };
 
+  const handleCopy = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopied(true);
+      toast.success("Texto copiado!");
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Erro ao copiar texto");
+    }
+  }, [message.content]);
+
+  const handleTextSelection = useCallback(() => {
+    const selection = window.getSelection();
+    if (selection && selection.toString().trim().length > 0) {
+      const text = selection.toString().trim();
+      const range = selection.getRangeAt(0);
+      const rect = range.getBoundingClientRect();
+      
+      // Check if selection is within our narrative text
+      if (narrativeRef.current?.contains(range.commonAncestorContainer)) {
+        setSelectedText(text);
+        setPopupPosition({
+          x: rect.left + rect.width / 2,
+          y: rect.top - 10
+        });
+        setShowSelectionPopup(true);
+      }
+    } else {
+      setShowSelectionPopup(false);
+      setSelectedText("");
+    }
+  }, []);
+
+  const handleSelectionEdit = () => {
+    setEditingSelection(true);
+    setShowSelectionPopup(false);
+  };
+
+  const submitSelectionEdit = () => {
+    if (selectionEditText.trim() && selectedText) {
+      onRequestEdit?.(`Altere APENAS este trecho específico: "${selectedText}"\n\nInstrução: ${selectionEditText.trim()}\n\nMantenha todo o resto do texto exatamente igual, apenas modifique o trecho indicado.`);
+      setSelectionEditText("");
+      setEditingSelection(false);
+      setSelectedText("");
+    }
+  };
+
+  useEffect(() => {
+    document.addEventListener("mouseup", handleTextSelection);
+    return () => document.removeEventListener("mouseup", handleTextSelection);
+  }, [handleTextSelection]);
+
   return (
     <div
       className={cn(
@@ -81,17 +140,81 @@ export const ChatMessage = memo(function ChatMessage({
           </div>
         </>
       ) : (
-        <div className="assistant-message">
-        <div className="flex items-center gap-3 mb-4 pb-3 border-b border-border/50">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary/30 to-accent/30 flex items-center justify-center">
-              <BookOpen className="w-4 h-4 text-primary" />
+        <div className="assistant-message relative">
+          {/* Selection Popup */}
+          {showSelectionPopup && (
+            <div 
+              className="fixed z-50 bg-popover border border-border rounded-lg shadow-lg p-1 animate-in fade-in zoom-in-95"
+              style={{ 
+                left: popupPosition.x, 
+                top: popupPosition.y,
+                transform: "translate(-50%, -100%)"
+              }}
+            >
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={handleSelectionEdit}
+                className="h-7 px-2 text-xs"
+              >
+                <Pencil className="w-3 h-3 mr-1" />
+                Editar seleção
+              </Button>
             </div>
-            <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
-              Narrativa
-            </span>
+          )}
+
+          {/* Selection Edit Input */}
+          {editingSelection && (
+            <div className="mb-4 p-3 bg-secondary/30 border border-border rounded-lg">
+              <p className="text-xs text-muted-foreground mb-2">
+                Editando: <span className="italic">"{selectedText.slice(0, 50)}{selectedText.length > 50 ? "..." : ""}"</span>
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={selectionEditText}
+                  onChange={(e) => setSelectionEditText(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && submitSelectionEdit()}
+                  placeholder="O que mudar? Ex: 'Torne mais dramático'"
+                  className="flex-1 h-8 px-3 text-sm bg-background border border-border rounded-lg focus:outline-none focus:ring-1 focus:ring-primary"
+                  autoFocus
+                />
+                <Button size="sm" onClick={submitSelectionEdit} className="h-8">
+                  Aplicar
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant="ghost" 
+                  onClick={() => { setEditingSelection(false); setSelectionEditText(""); setSelectedText(""); }}
+                  className="h-8"
+                >
+                  Cancelar
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between mb-4 pb-3 border-b border-border/50">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary/30 to-accent/30 flex items-center justify-center">
+                <BookOpen className="w-4 h-4 text-primary" />
+              </div>
+              <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                Narrativa
+              </span>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleCopy}
+              className="h-7 px-2 text-muted-foreground hover:text-foreground"
+            >
+              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            </Button>
           </div>
           
           <div 
+            ref={narrativeRef}
             className="narrative-text"
             style={{ 
               willChange: isStreaming ? "contents" : "auto",
