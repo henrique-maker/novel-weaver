@@ -184,13 +184,45 @@ const Index = () => {
   };
   const handleUpdateTitle = (title: string) => { if (currentStory) { updateStory(currentStory.id, { title }); } };
 
-  // Handle edit requests from chat messages
+  // Handle edit requests from chat messages (quick edits - streaming)
   const handleRequestEdit = useCallback((editPrompt: string) => {
     if (!currentStory) return;
-    
-    // Send the edit request as a new message
     sendMessage(editPrompt);
   }, [currentStory, sendMessage]);
+
+  // Handle pipeline edit requests (full rewrite with loading bar)
+  const [isEditingMessage, setIsEditingMessage] = useState(false);
+  const editTargetIndexRef = useRef<number>(-1);
+
+  const handleRequestPipelineEdit = useCallback((editPrompt: string) => {
+    if (!currentStory) return;
+    
+    // Find the last assistant message index
+    const lastAssistantIndex = messages.reduce((acc, m, i) => m.role === "assistant" ? i : acc, -1);
+    if (lastAssistantIndex === -1) return;
+    
+    editTargetIndexRef.current = lastAssistantIndex;
+    setIsEditingMessage(true);
+    
+    pipeline.runPipeline(editPrompt, {
+      storyContext: aiStoryContext,
+      previousMessages: messages.slice(0, lastAssistantIndex), // Messages before the one being edited
+      maxTokens: settings.maxTokens,
+      autoApprove: true, // Auto-approve for edits
+      onComplete: (result) => {
+        // Replace the last assistant message with the edited version
+        const newMessages = [...messages];
+        newMessages[editTargetIndexRef.current] = { 
+          role: "assistant", 
+          content: result.finalText 
+        };
+        setMessages(newMessages);
+        setIsEditingMessage(false);
+        editTargetIndexRef.current = -1;
+        toast({ title: "Texto editado!", description: "O trecho foi reescrito com sucesso." });
+      },
+    });
+  }, [currentStory, aiStoryContext, messages, settings.maxTokens, pipeline, setMessages]);
 
   const handleContinueChapter = useCallback(async () => {
     if (!currentStory || messages.length === 0) return;
@@ -379,7 +411,9 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
                       message={message} 
                       isStreaming={isLoading && index === messages.length - 1 && message.role === "assistant"}
                       onRequestEdit={handleRequestEdit}
-                      showActions={!isLoading && index === messages.length - 1 && message.role === "assistant"}
+                      onRequestPipelineEdit={handleRequestPipelineEdit}
+                      showActions={!isLoading && !pipeline.isRunning && index === messages.length - 1 && message.role === "assistant"}
+                      isEditingViaoPipeline={isEditingMessage && editTargetIndexRef.current === index}
                     />
                   ))}
                   <div ref={messagesEndRef} className="h-4" />
