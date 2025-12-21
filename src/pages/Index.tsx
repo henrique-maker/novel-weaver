@@ -175,8 +175,9 @@ const Index = () => {
 
 ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` : ""}`;
     
-    sendMessage(prompt);
-  }, [currentStory, messages, sendMessage, storyContext]);
+    // Always use pipeline for continue - better quality with plan/write/review
+    handlePipelineSend(prompt);
+  }, [currentStory, messages, handlePipelineSend, storyContext]);
 
   const getLastChapterText = useCallback(() => {
     const assistantMessages = messages.filter((m) => m.role === "assistant");
