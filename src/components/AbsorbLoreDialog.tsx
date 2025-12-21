@@ -256,7 +256,7 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-card border-border max-w-3xl max-h-[90vh] flex flex-col">
+      <DialogContent className="bg-card border-border max-w-3xl h-[85vh] flex flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="font-serif text-xl flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-primary" />
@@ -267,8 +267,8 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
           </DialogDescription>
         </DialogHeader>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
-          <TabsList className="grid w-full grid-cols-2">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <TabsList className="grid w-full grid-cols-2 flex-shrink-0">
             <TabsTrigger value="manual" className="flex items-center gap-2">
               <Plus className="w-4 h-4" />
               Adicionar Texto
@@ -279,9 +279,9 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="manual" className="flex-1 flex flex-col space-y-3 mt-4">
-            <ScrollArea className="flex-1 max-h-[40vh]">
-              <div className="space-y-4 p-1">
+          <TabsContent value="manual" className="flex-1 flex flex-col space-y-3 mt-4 min-h-0 overflow-hidden">
+            <ScrollArea className="flex-1 min-h-0">
+              <div className="space-y-4 p-1 pr-4">
                 {parts.map((part, index) => (
                   <div key={part.id} className="space-y-2">
                     <div className="flex items-center justify-between">

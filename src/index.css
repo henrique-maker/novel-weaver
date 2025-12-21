@@ -240,4 +240,24 @@
       opacity: 0.7;
     }
   }
+
+  /* Focus reading mode */
+  .focus-reading-mode {
+    background: hsl(20 12% 6%);
+  }
+
+  .focus-reading-mode .reader-container {
+    max-width: 38rem;
+  }
+
+  .focus-reading-mode .assistant-message {
+    background: transparent;
+    border-left: none;
+    padding: 1rem 0;
+  }
+
+  .focus-reading-mode .narrative-text {
+    font-size: 1.2rem;
+    line-height: 2.2;
+  }
 }
