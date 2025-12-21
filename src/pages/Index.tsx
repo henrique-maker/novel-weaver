@@ -112,7 +112,13 @@ const Index = () => {
     if (currentCount !== prevCount) { scrollToBottom(isLoading ? "auto" : "smooth"); }
   }, [messages.length, isLoading, scrollToBottom]);
 
-  const handleCreateStory = async () => { await createStory(); };
+  const handleCreateStory = async () => { 
+    // Clear state before creating new story to avoid copying from previous
+    clearMessages();
+    setStoryContext(EMPTY_CONTEXT);
+    setTimelineEvents([]);
+    await createStory(); 
+  };
   const handleClearStory = () => { clearMessages(); setCurrentStory(null); };
   
   const handleSendMessage = async (input: string) => {
