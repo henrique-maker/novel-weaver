@@ -101,7 +101,16 @@ serve(async (req) => {
   const encoder = new TextEncoder();
 
   try {
-    const { userMessage, storyContext, previousMessages, maxTokens = 4000 } = await req.json();
+    const { 
+      userMessage, 
+      storyContext, 
+      previousMessages, 
+      maxTokens = 4000,
+      // New: resume from approved plan
+      approvedPlan,
+      skipPlanning = false,
+    } = await req.json();
+    
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
 
     if (!LOVABLE_API_KEY) {
@@ -121,11 +130,30 @@ serve(async (req) => {
         };
 
         try {
-          // Stage 1: Planning
-          sendEvent("planning", { status: "started", message: "Planejando o capítulo..." });
-          const planPrompt = `${userMessage}${contextStr}${historyStr}`;
-          const plan = await callAI(LOVABLE_API_KEY, PLAN_PROMPT, planPrompt, 1000);
-          sendEvent("planning", { status: "completed", result: plan });
+          let plan: string;
+
+          if (skipPlanning && approvedPlan) {
+            // Resume with user-approved (possibly edited) plan
+            plan = approvedPlan;
+            sendEvent("planning", { status: "completed", result: plan, message: "Usando plano aprovado" });
+          } else {
+            // Stage 1: Planning
+            sendEvent("planning", { status: "started", message: "Planejando o capítulo..." });
+            const planPrompt = `${userMessage}${contextStr}${historyStr}`;
+            plan = await callAI(LOVABLE_API_KEY, PLAN_PROMPT, planPrompt, 1000);
+            
+            // Send plan for approval and PAUSE
+            sendEvent("planning", { 
+              status: "awaiting_approval", 
+              result: plan,
+              message: "Plano criado. Aguardando aprovação..." 
+            });
+            
+            // Close stream - client will resume with approved plan
+            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+            controller.close();
+            return;
+          }
 
           // Stage 2: Writing
           sendEvent("writing", { status: "started", message: "Escrevendo o trecho..." });
