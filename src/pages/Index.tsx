@@ -184,6 +184,14 @@ const Index = () => {
   };
   const handleUpdateTitle = (title: string) => { if (currentStory) { updateStory(currentStory.id, { title }); } };
 
+  // Handle edit requests from chat messages
+  const handleRequestEdit = useCallback((editPrompt: string) => {
+    if (!currentStory) return;
+    
+    // Send the edit request as a new message
+    sendMessage(editPrompt);
+  }, [currentStory, sendMessage]);
+
   const handleContinueChapter = useCallback(async () => {
     if (!currentStory || messages.length === 0) return;
     const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
@@ -366,7 +374,13 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
               {messages.length === 0 ? <WelcomeScreen onSelectSuggestion={handleSendMessage} /> : (
                 <div className="py-8 space-y-8">
                   {messages.map((message, index) => (
-                    <ChatMessage key={index} message={message} isStreaming={isLoading && index === messages.length - 1 && message.role === "assistant"} />
+                    <ChatMessage 
+                      key={index} 
+                      message={message} 
+                      isStreaming={isLoading && index === messages.length - 1 && message.role === "assistant"}
+                      onRequestEdit={handleRequestEdit}
+                      showActions={!isLoading && index === messages.length - 1 && message.role === "assistant"}
+                    />
                   ))}
                   <div ref={messagesEndRef} className="h-4" />
                 </div>
