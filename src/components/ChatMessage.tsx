@@ -9,7 +9,9 @@ interface ChatMessageProps {
   message: Message;
   isStreaming?: boolean;
   onRequestEdit?: (editType: string, context?: string) => void;
+  onRequestPipelineEdit?: (editPrompt: string) => void;
   showActions?: boolean;
+  isEditingViaoPipeline?: boolean;
 }
 
 // Parse content into paragraphs for better reading
@@ -36,7 +38,9 @@ export const ChatMessage = memo(function ChatMessage({
   message, 
   isStreaming, 
   onRequestEdit,
-  showActions = true 
+  onRequestPipelineEdit,
+  showActions = true,
+  isEditingViaoPipeline = false
 }: ChatMessageProps) {
   const isUser = message.role === "user";
   const [showEditInput, setShowEditInput] = useState(false);
@@ -111,7 +115,22 @@ export const ChatMessage = memo(function ChatMessage({
 
   const submitSelectionEdit = () => {
     if (selectionEditText.trim() && selectedText) {
-      onRequestEdit?.(`Altere APENAS este trecho específico: "${selectedText}"\n\nInstrução: ${selectionEditText.trim()}\n\nMantenha todo o resto do texto exatamente igual, apenas modifique o trecho indicado.`);
+      const fullText = message.content;
+      const editPrompt = `Reescreva o texto completo a seguir, fazendo APENAS esta alteração específica:
+
+TEXTO ORIGINAL COMPLETO:
+"""
+${fullText}
+"""
+
+TRECHO A MODIFICAR: "${selectedText}"
+
+INSTRUÇÃO DE EDIÇÃO: ${selectionEditText.trim()}
+
+IMPORTANTE: Retorne o texto COMPLETO reescrito, mantendo tudo igual exceto pelo trecho indicado que deve ser modificado conforme a instrução. Não adicione explicações, apenas o texto final.`;
+
+      // Use pipeline edit for selection edits (full rewrite with loading bar)
+      onRequestPipelineEdit?.(editPrompt);
       setSelectionEditText("");
       setEditingSelection(false);
       setSelectedText("");
