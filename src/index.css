@@ -122,19 +122,69 @@
 }
 
 @layer components {
+  /* Improved narrative text for better reading experience */
   .narrative-text {
-    @apply font-serif text-lg leading-relaxed tracking-wide;
+    @apply font-serif leading-loose;
+    font-size: 1.125rem;
+    line-height: 2;
+    letter-spacing: 0.01em;
     color: hsl(var(--narrative-text));
+    text-align: justify;
+    text-justify: inter-word;
+    hyphens: auto;
+    word-spacing: 0.05em;
+  }
+
+  .narrative-text p,
+  .narrative-text > span {
+    margin-bottom: 1.25rem;
+  }
+
+  /* Detect paragraph breaks and add visual spacing */
+  .narrative-paragraph {
+    text-indent: 2rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .narrative-paragraph:first-of-type {
+    text-indent: 0;
+  }
+
+  /* Chapter/section headers in narrative */
+  .narrative-text strong,
+  .narrative-text b {
+    @apply text-primary font-semibold;
+    display: block;
+    text-align: center;
+    margin: 1.5rem 0;
+    font-size: 1.25rem;
+  }
+
+  /* Dialogue styling */
+  .narrative-text em,
+  .narrative-text i {
+    @apply text-accent-foreground;
+    font-style: italic;
   }
 
   .user-message {
-    @apply rounded-2xl px-5 py-4;
+    @apply rounded-2xl px-6 py-4;
     background: hsl(var(--user-bubble));
+    max-width: 28rem;
   }
 
   .assistant-message {
-    @apply rounded-2xl px-5 py-4;
+    @apply rounded-2xl shadow-sm;
     background: hsl(var(--assistant-bubble));
+    padding: 2rem 2.5rem;
+    border-left: 3px solid hsl(var(--primary) / 0.3);
+  }
+
+  /* Reader mode container */
+  .reader-container {
+    max-width: 42rem;
+    margin: 0 auto;
+    padding: 1rem 0;
   }
 
   .glow-border {
