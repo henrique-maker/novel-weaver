@@ -22,7 +22,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Loader2, FastForward, Sparkles } from "lucide-react";
+import { Loader2, FastForward, Sparkles, Maximize2, Minimize2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { StoryContextData, ContextItem } from "@/components/StoryContextSection";
 
@@ -48,6 +48,7 @@ const Index = () => {
   const [profilesOpen, setProfilesOpen] = useState(false);
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
   const [usePipeline, setUsePipeline] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const prevMessageCountRef = useRef(0);
@@ -332,25 +333,36 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
 
   return (
     <SidebarProvider>
-      <div className="flex min-h-screen w-full bg-background">
-        <AppSidebar
-          stories={stories} currentStory={currentStory} storyContext={storyContext} loadingStories={storiesLoading}
-          onCreateStory={handleCreateStory} onLoadStory={loadStory} onDeleteStory={deleteStory} onEditStory={handleEditStory}
-          onContextChange={handleContextChange} onAbsorbLore={() => setAbsorbLoreOpen(true)}
-          onReviseChapter={() => setReviseOpen(true)} onOpenTimeline={() => setTimelineOpen(true)}
-          onOpenCharacterProfiles={() => setProfilesOpen(true)}
-          typingSpeed={settings.typingSpeed} maxTokens={settings.maxTokens} displayMode={settings.displayMode}
-          autoApprovePlan={settings.autoApprovePlan}
-          onTypingSpeedChange={setTypingSpeed} onMaxTokensChange={setMaxTokens} onDisplayModeChange={setDisplayMode}
-          onAutoApprovePlanChange={setAutoApprovePlan}
-        />
+      <div className={`flex min-h-screen w-full bg-background transition-all duration-300 ${focusMode ? 'focus-reading-mode' : ''}`}>
+        {!focusMode && (
+          <AppSidebar
+            stories={stories} currentStory={currentStory} storyContext={storyContext} loadingStories={storiesLoading}
+            onCreateStory={handleCreateStory} onLoadStory={loadStory} onDeleteStory={deleteStory} onEditStory={handleEditStory}
+            onContextChange={handleContextChange} onAbsorbLore={() => setAbsorbLoreOpen(true)}
+            onReviseChapter={() => setReviseOpen(true)} onOpenTimeline={() => setTimelineOpen(true)}
+            onOpenCharacterProfiles={() => setProfilesOpen(true)}
+            typingSpeed={settings.typingSpeed} maxTokens={settings.maxTokens} displayMode={settings.displayMode}
+            autoApprovePlan={settings.autoApprovePlan}
+            onTypingSpeedChange={setTypingSpeed} onMaxTokensChange={setMaxTokens} onDisplayModeChange={setDisplayMode}
+            onAutoApprovePlanChange={setAutoApprovePlan}
+          />
+        )}
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="sticky top-0 z-10 flex items-center gap-2 px-4 py-3 bg-background/80 backdrop-blur-md border-b border-border">
-            <SidebarTrigger />
+          <header className={`sticky top-0 z-10 flex items-center gap-2 px-4 py-3 bg-background/80 backdrop-blur-md border-b border-border ${focusMode ? 'justify-center' : ''}`}>
+            {!focusMode && <SidebarTrigger />}
             <ChatHeader messageCount={messages.length} onClear={handleClearStory} storyTitle={currentStory?.title} onUpdateTitle={handleUpdateTitle} />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setFocusMode(!focusMode)}
+              className="ml-auto"
+              title={focusMode ? "Sair do modo leitura" : "Modo leitura focada"}
+            >
+              {focusMode ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            </Button>
           </header>
           <main className="flex-1 overflow-y-auto scroll-smooth">
-            <div className="max-w-5xl mx-auto px-2 md:px-4">
+            <div className={`mx-auto px-2 md:px-4 transition-all duration-300 ${focusMode ? 'max-w-3xl' : 'max-w-5xl'}`}>
               {messages.length === 0 ? <WelcomeScreen onSelectSuggestion={handleSendMessage} /> : (
                 <div className="py-8 space-y-8">
                   {messages.map((message, index) => (
