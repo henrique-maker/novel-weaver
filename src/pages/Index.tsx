@@ -17,6 +17,7 @@ import { TimelineView, TimelineEvent } from "@/components/TimelineView";
 import { GenerationStatusBar } from "@/components/GenerationStatusBar";
 import { GenerationPipeline } from "@/components/GenerationPipeline";
 import { PlanPreviewDialog } from "@/components/PlanPreviewDialog";
+import { CharacterProfilesDialog, CharacterProfile } from "@/components/CharacterProfilesDialog";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -44,6 +45,7 @@ const Index = () => {
   const [absorbLoreOpen, setAbsorbLoreOpen] = useState(false);
   const [reviseOpen, setReviseOpen] = useState(false);
   const [timelineOpen, setTimelineOpen] = useState(false);
+  const [profilesOpen, setProfilesOpen] = useState(false);
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
   const [usePipeline, setUsePipeline] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -330,6 +332,7 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
           onCreateStory={handleCreateStory} onLoadStory={loadStory} onDeleteStory={deleteStory} onEditStory={handleEditStory}
           onContextChange={handleContextChange} onAbsorbLore={() => setAbsorbLoreOpen(true)}
           onReviseChapter={() => setReviseOpen(true)} onOpenTimeline={() => setTimelineOpen(true)}
+          onOpenCharacterProfiles={() => setProfilesOpen(true)}
           typingSpeed={settings.typingSpeed} maxTokens={settings.maxTokens} displayMode={settings.displayMode}
           autoApprovePlan={settings.autoApprovePlan}
           onTypingSpeedChange={setTypingSpeed} onMaxTokensChange={setMaxTokens} onDisplayModeChange={setDisplayMode}
@@ -435,6 +438,12 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
         plan={pipeline.plan}
         onApprove={handleApprovePlan}
         onCancel={handleCancelPlan}
+      />
+      <CharacterProfilesDialog
+        open={profilesOpen}
+        onOpenChange={setProfilesOpen}
+        profiles={currentStory?.character_profiles || []}
+        onChange={(profiles) => currentStory && updateStory(currentStory.id, { character_profiles: profiles } as any)}
       />
     </SidebarProvider>
   );

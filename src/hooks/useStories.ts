@@ -5,6 +5,7 @@ import { toast } from "@/hooks/use-toast";
 import { Message } from "@/hooks/useChat";
 import { StoryContextData, ContextItem } from "@/components/StoryContextSection";
 import { TimelineEvent } from "@/components/TimelineView";
+import { CharacterProfile } from "@/components/CharacterProfilesDialog";
 
 export interface Story {
   id: string;
@@ -16,13 +17,14 @@ export interface Story {
   summary: string | null;
   created_at: string;
   updated_at: string;
-  // New context fields
+  // Context fields
   context_characters: ContextItem[];
   context_locations: ContextItem[];
   context_cities: ContextItem[];
   context_abilities: ContextItem[];
   context_creatures: ContextItem[];
   timeline_events: TimelineEvent[];
+  character_profiles: CharacterProfile[];
 }
 
 export function useStories() {
@@ -58,6 +60,7 @@ export function useStories() {
         context_abilities: (Array.isArray(s.context_abilities) ? s.context_abilities : []) as unknown as ContextItem[],
         context_creatures: (Array.isArray(s.context_creatures) ? s.context_creatures : []) as unknown as ContextItem[],
         timeline_events: (Array.isArray(s.timeline_events) ? s.timeline_events : []) as unknown as TimelineEvent[],
+        character_profiles: (Array.isArray((s as any).character_profiles) ? (s as any).character_profiles : []) as CharacterProfile[],
       }));
       
       setStories(parsed);
@@ -110,6 +113,7 @@ export function useStories() {
         context_abilities: [],
         context_creatures: [],
         timeline_events: [],
+        character_profiles: [],
       };
       
       setStories((prev) => [newStory, ...prev]);

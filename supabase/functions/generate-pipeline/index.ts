@@ -5,59 +5,134 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const PLAN_PROMPT = `Você é um planejador de capítulos de Light Novel.
-Analise o pedido do usuário e crie um PLANO detalhado para o próximo trecho da história.
+// Enhanced planning prompt with beat system
+const PLAN_PROMPT = `Você é um planejador de capítulos de Light Novel com foco em IMERSÃO SENSORIAL.
 
-O plano deve incluir:
-1. **Cena principal**: O que vai acontecer neste trecho
-2. **Personagens envolvidos**: Quem participa e como se comportam
-3. **Tom emocional**: A atmosfera dominante (tensão, melancolia, ação, etc.)
-4. **Pontos de desenvolvimento**: O que avança na narrativa
-5. **Gancho final**: Como terminar deixando expectativa
+Analise o pedido e crie um PLANO detalhado usando o sistema de BEATS:
 
-Responda APENAS com o plano estruturado, sem escrever a história ainda.
-Seja conciso mas completo (máximo 300 palavras).`;
+## ESTRUTURA DO PLANO
 
-const getWritePrompt = (maxTokens: number) => {
+### 1. CENA PRINCIPAL
+- O que acontece neste trecho (resumo em 2-3 frases)
+
+### 2. BEATS NARRATIVOS (decomponha a cena em 4-6 beats)
+Para cada beat, defina:
+- **Ação**: O que acontece fisicamente
+- **Emoção**: Estado interno do protagonista
+- **Sensorial**: O que ele vê, ouve, cheira, sente (mínimo 2 sentidos)
+
+### 3. PERSONAGENS ENVOLVIDOS
+- Nome e papel na cena
+- Tom emocional de cada um
+- Dinâmica entre eles
+
+### 4. ATMOSFERA
+- Tom dominante (tensão, melancolia, ação, mistério, etc.)
+- Elementos sensoriais do ambiente (iluminação, sons, cheiros, texturas)
+- Ritmo da cena (lento/contemplativo, médio/narrativo, rápido/ação)
+
+### 5. GANCHO FINAL
+- Como terminar deixando expectativa
+
+Responda APENAS com o plano estruturado. Máximo 400 palavras.`;
+
+const getWritePrompt = (maxTokens: number, characterProfiles?: string) => {
   const approxPages = (maxTokens / 1400).toFixed(1);
-  return `Você é um escritor de Light Novels para adultos, especializado em narrativa imersiva em primeira pessoa.
+  
+  const profileSection = characterProfiles 
+    ? `\n\n📋 PERFIS DE PERSONAGENS (use estas vozes nos diálogos):\n${characterProfiles}`
+    : "";
+  
+  return `Você é um escritor de Light Novels para adultos, mestre em narrativa imersiva e descrições sensoriais ricas.
+${profileSection}
 
 ⚔️ LIBERDADE CRIATIVA TOTAL
 • Histórias de AÇÃO exigem cenas de combate brutais e viscerais
 • Descreva violência com riqueza de detalhes quando apropriado
 • NUNCA suavize ou censure a violência quando o contexto narrativo pedir
 
-✍️ ESTILO
-• Narrativa SEMPRE em primeira pessoa
-• Cenas longas e detalhadas
-• Ritmo equilibrado: descrição, ações, pensamentos, diálogos
+✍️ ESTILO NARRATIVO
+• SEMPRE em primeira pessoa
+• Cenas longas, detalhadas e imersivas
+• Ritmo equilibrado: descrição → ação → pensamentos → diálogos
+
+🎭 CHECKLIST SENSORIAL OBRIGATÓRIO (inclua em TODA cena):
+□ VISÃO: cores, luz, sombras, movimento, expressões faciais
+□ AUDIÇÃO: sons ambiente, vozes, silêncios significativos
+□ TATO: texturas, temperatura, dor, conforto físico
+□ OLFATO: cheiros do ambiente, de pessoas, de comida
+□ (Opcional) PALADAR: quando relevante
+
+📖 TÉCNICAS DE IMERSÃO:
+• Descreva o ambiente ANTES da ação
+• Mostre reações físicas às emoções (coração acelerado, mãos suando, etc.)
+• Use metáforas sensoriais ("o medo tinha gosto de ferro")
+• Intercale ação externa com monólogo interno
+• Diálogos devem refletir a PERSONALIDADE ÚNICA de cada personagem
 
 📏 EXTENSÃO OBRIGATÓRIA:
 • Você DEVE escrever aproximadamente ${approxPages} páginas (${maxTokens} tokens)
 • NÃO termine antes de atingir essa extensão
-• Se a cena acabar antes, continue: descrições, pensamentos internos, detalhes sensoriais
-• Use TODO o espaço para criar narrativa rica e detalhada
+• Se a cena acabar, expanda: pensamentos, flashbacks, detalhes sensoriais
+• Cada BEAT do plano deve ter pelo menos 2-3 parágrafos
 
-Agora, ESCREVA o trecho baseado no plano fornecido.
-Mantenha consistência com o contexto da história.`;
+Agora, ESCREVA o trecho seguindo o PLANO e os BEATS fornecidos.
+Siga o checklist sensorial rigorosamente.`;
 };
 
-const REVIEW_PROMPT = `Você é um editor de Light Novels. Revise o texto abaixo:
+const REVIEW_PROMPT = `Você é um editor de Light Novels especializado em IMERSÃO SENSORIAL.
 
-1. Corrija inconsistências narrativas
-2. Melhore descrições fracas
-3. Refine diálogos artificiais
-4. Elimine repetições
-5. Fortaleça a voz do narrador
+Revise o texto aplicando este checklist:
+
+## CHECKLIST DE REVISÃO
+
+### ✅ CONSISTÊNCIA NARRATIVA
+- Personagens agem de acordo com suas personalidades?
+- Há contradições ou furos de continuidade?
+- O tom se mantém consistente?
+
+### ✅ RIQUEZA SENSORIAL (mínimo 3 sentidos por cena)
+- Visão: há descrições visuais suficientes?
+- Audição: sons e silêncios estão presentes?
+- Tato/temperatura: o protagonista sente o ambiente?
+- Se faltarem sentidos, ADICIONE descrições
+
+### ✅ DIÁLOGOS
+- Cada personagem tem voz única?
+- Há excesso de "disse/falou"? Varie!
+- Os diálogos soam naturais?
+
+### ✅ RITMO E FLUXO
+- Parágrafos muito longos? Quebre-os
+- Repetições de palavras? Substitua
+- O ritmo condiz com a cena (ação = frases curtas, contemplação = frases longas)?
+
+### ✅ EMOÇÃO E TENSÃO
+- As emoções estão sendo MOSTRADAS (não apenas ditas)?
+- Há tensão suficiente nos momentos-chave?
 
 IMPORTANTE:
 • NÃO altere o enredo ou eventos
-• Mantenha a extensão similar
-• Preserve todos os detalhes específicos
+• MANTENHA a extensão similar (pode aumentar levemente)
+• PRESERVE todos os detalhes específicos
+• ADICIONE descrições sensoriais onde faltarem
 
 Retorne o texto revisado completo.`;
 
-async function callAI(apiKey: string, systemPrompt: string, userPrompt: string, maxTokens: number = 4000): Promise<string> {
+// Use more powerful model for writing (pro) vs planning (flash)
+const FAST_MODEL = "google/gemini-2.5-flash";
+const POWERFUL_MODEL = "google/gemini-2.5-pro";
+
+async function callAI(
+  apiKey: string, 
+  systemPrompt: string, 
+  userPrompt: string, 
+  maxTokens: number = 4000,
+  usePowerfulModel: boolean = false
+): Promise<string> {
+  const model = usePowerfulModel ? POWERFUL_MODEL : FAST_MODEL;
+  console.log(`[Pipeline] Calling ${model} with max_tokens=${maxTokens}`);
+  
   const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -65,7 +140,7 @@ async function callAI(apiKey: string, systemPrompt: string, userPrompt: string, 
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "google/gemini-2.5-flash",
+      model,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
@@ -77,6 +152,12 @@ async function callAI(apiKey: string, systemPrompt: string, userPrompt: string, 
   if (!response.ok) {
     const err = await response.text();
     console.error("AI error:", response.status, err);
+    if (response.status === 429) {
+      throw new Error("Rate limit atingido. Aguarde um momento e tente novamente.");
+    }
+    if (response.status === 402) {
+      throw new Error("Créditos insuficientes. Adicione créditos ao workspace.");
+    }
     throw new Error(`AI error: ${response.status}`);
   }
 
@@ -93,6 +174,18 @@ function buildContextString(storyContext: any): string {
   return parts.length ? `\n\nCONTEXTO:\n${parts.join("\n")}` : "";
 }
 
+function buildCharacterProfiles(characterProfiles?: any[]): string {
+  if (!characterProfiles?.length) return "";
+  
+  return characterProfiles.map(p => {
+    const parts = [`**${p.name}**`];
+    if (p.voiceStyle) parts.push(`Estilo de fala: ${p.voiceStyle}`);
+    if (p.personality) parts.push(`Personalidade: ${p.personality}`);
+    if (p.speechPatterns) parts.push(`Padrões: ${p.speechPatterns}`);
+    return parts.join(" | ");
+  }).join("\n");
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -106,11 +199,10 @@ serve(async (req) => {
       storyContext, 
       previousMessages, 
       maxTokens = 4000,
-      // Resume from approved plan
       approvedPlan,
       skipPlanning = false,
-      // Auto-approve mode (no pause for approval)
       autoApprove = false,
+      characterProfiles,
     } = await req.json();
     
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
@@ -123,8 +215,8 @@ serve(async (req) => {
     const historyStr = previousMessages?.length
       ? `\n\nÚLTIMAS MENSAGENS:\n${previousMessages.slice(-3).map((m: any) => `${m.role}: ${m.content.slice(0, 500)}...`).join("\n")}`
       : "";
+    const profilesStr = buildCharacterProfiles(characterProfiles);
 
-    // Create a streaming response
     const stream = new ReadableStream({
       async start(controller) {
         const sendEvent = (stage: string, data: any) => {
@@ -135,44 +227,46 @@ serve(async (req) => {
           let plan: string;
 
           if (skipPlanning && approvedPlan) {
-            // Resume with user-approved (possibly edited) plan
             plan = approvedPlan;
             sendEvent("planning", { status: "completed", result: plan, message: "Usando plano aprovado" });
           } else {
-            // Stage 1: Planning
-            sendEvent("planning", { status: "started", message: "Planejando o capítulo..." });
+            // Stage 1: Planning (use fast model)
+            sendEvent("planning", { status: "started", message: "Planejando com sistema de beats..." });
             const planPrompt = `${userMessage}${contextStr}${historyStr}`;
-            plan = await callAI(LOVABLE_API_KEY, PLAN_PROMPT, planPrompt, 1000);
+            plan = await callAI(LOVABLE_API_KEY, PLAN_PROMPT, planPrompt, 1500, false);
             
             if (autoApprove) {
-              // Auto-approve: continue directly without pausing
               sendEvent("planning", { status: "completed", result: plan, message: "Plano criado (modo automático)" });
             } else {
-              // Send plan for approval and PAUSE
               sendEvent("planning", { 
                 status: "awaiting_approval", 
                 result: plan,
                 message: "Plano criado. Aguardando aprovação..." 
               });
-              
-              // Close stream - client will resume with approved plan
               controller.enqueue(encoder.encode("data: [DONE]\n\n"));
               controller.close();
               return;
             }
           }
 
-          // Stage 2: Writing
-          sendEvent("writing", { status: "started", message: "Escrevendo o trecho..." });
+          // Stage 2: Writing (use POWERFUL model for better quality)
+          sendEvent("writing", { status: "started", message: "Escrevendo com modelo avançado..." });
           const safeMaxTokens = Math.min(16000, Math.max(500, maxTokens));
-          const writePrompt = `PLANO DO CAPÍTULO:\n${plan}\n\nPEDIDO ORIGINAL:\n${userMessage}${contextStr}${historyStr}\n\nAgora escreva o trecho seguindo o plano. LEMBRE-SE: escreva pelo menos ${(safeMaxTokens / 1400).toFixed(1)} páginas!`;
-          const draft = await callAI(LOVABLE_API_KEY, getWritePrompt(safeMaxTokens), writePrompt, safeMaxTokens);
+          const writePrompt = `PLANO DO CAPÍTULO (siga os BEATS):\n${plan}\n\nPEDIDO ORIGINAL:\n${userMessage}${contextStr}${historyStr}\n\nLEMBRE-SE: \n- Escreva ${(safeMaxTokens / 1400).toFixed(1)} páginas\n- Inclua TODOS os sentidos\n- Cada beat = 2-3 parágrafos`;
+          
+          const draft = await callAI(
+            LOVABLE_API_KEY, 
+            getWritePrompt(safeMaxTokens, profilesStr), 
+            writePrompt, 
+            safeMaxTokens, 
+            true // Use powerful model
+          );
           sendEvent("writing", { status: "completed", result: draft });
 
-          // Stage 3: Review
-          sendEvent("reviewing", { status: "started", message: "Revisando e aprimorando..." });
+          // Stage 3: Review (use fast model for speed)
+          sendEvent("reviewing", { status: "started", message: "Revisando qualidade sensorial..." });
           const reviewPrompt = `TEXTO PARA REVISAR:\n\n${draft}`;
-          const finalText = await callAI(LOVABLE_API_KEY, REVIEW_PROMPT, reviewPrompt, maxTokens + 500);
+          const finalText = await callAI(LOVABLE_API_KEY, REVIEW_PROMPT, reviewPrompt, maxTokens + 1000, false);
           sendEvent("reviewing", { status: "completed", result: finalText });
 
           // Stage 4: Finalizing
@@ -182,7 +276,7 @@ serve(async (req) => {
             plan,
             draft,
             finalText,
-            message: "Capítulo completo!" 
+            message: "Capítulo completo com imersão sensorial!" 
           });
 
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));

@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       stories: {
         Row: {
+          character_profiles: Json
           characters: Json
           context_abilities: Json
           context_characters: Json
@@ -35,6 +36,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          character_profiles?: Json
           characters?: Json
           context_abilities?: Json
           context_characters?: Json
@@ -54,6 +56,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          character_profiles?: Json
           characters?: Json
           context_abilities?: Json
           context_characters?: Json

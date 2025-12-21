@@ -44,6 +44,7 @@ import {
   Sliders,
   Wand2,
   Clock,
+  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
@@ -65,6 +66,7 @@ interface AppSidebarProps {
   onAbsorbLore: () => void;
   onReviseChapter: () => void;
   onOpenTimeline: () => void;
+  onOpenCharacterProfiles: () => void;
   // Settings
   typingSpeed: TypingSpeed;
   maxTokens: number;
@@ -89,6 +91,7 @@ export function AppSidebar({
   onAbsorbLore,
   onReviseChapter,
   onOpenTimeline,
+  onOpenCharacterProfiles,
   typingSpeed,
   maxTokens,
   displayMode,
@@ -175,6 +178,14 @@ export function AppSidebar({
             >
               <Clock className="w-4 h-4 text-blue-400" />
               Linha do Tempo
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full justify-start gap-2 text-sm border-purple-400/30 hover:bg-purple-400/10"
+              onClick={onOpenCharacterProfiles}
+            >
+              <Users className="w-4 h-4 text-purple-400" />
+              Perfis de Voz
             </Button>
           </SidebarGroup>
         )}
