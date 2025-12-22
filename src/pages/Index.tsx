@@ -517,7 +517,7 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
                       isStreaming={isLoading && index === messages.length - 1 && message.role === "assistant"}
                       onRequestEdit={handleRequestEdit}
                       onRequestPipelineEdit={handleRequestPipelineEdit}
-                      showActions={!isLoading && !pipeline.isRunning && index === messages.length - 1 && message.role === "assistant"}
+                      showActions={!isLoading && !pipeline.isRunning && message.role === "assistant" && index === messages.map((m, i) => m.role === "assistant" ? i : -1).filter(i => i !== -1).pop()}
                       isEditingViaoPipeline={isEditingMessage && editTargetIndexRef.current === index}
                     />
                   ))}
