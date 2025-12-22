@@ -18,6 +18,7 @@ import { GenerationStatusBar } from "@/components/GenerationStatusBar";
 import { GenerationPipeline } from "@/components/GenerationPipeline";
 import { PlanPreviewDialog } from "@/components/PlanPreviewDialog";
 import { CharacterProfilesDialog, CharacterProfile } from "@/components/CharacterProfilesDialog";
+import { MobileDrawer, MobileMenuTrigger } from "@/components/MobileDrawer";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -50,6 +51,7 @@ const Index = () => {
   const [usePipeline, setUsePipeline] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [mobileMode, setMobileMode] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const prevMessageCountRef = useRef(0);
@@ -392,18 +394,21 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
           <header className={`sticky top-0 z-10 flex items-center gap-2 px-4 py-3 bg-background/80 backdrop-blur-md border-b border-border ${focusMode || mobileMode ? 'justify-between' : ''}`}>
             {!focusMode && !mobileMode && <SidebarTrigger />}
             {mobileMode && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setMobileMode(false)}
-                title="Voltar ao modo desktop"
-                className="h-8 w-8"
-              >
-                <Monitor className="w-4 h-4" />
-              </Button>
+              <MobileMenuTrigger onClick={() => setMobileDrawerOpen(true)} />
             )}
             <ChatHeader messageCount={messages.length} onClear={handleClearStory} storyTitle={currentStory?.title} onUpdateTitle={handleUpdateTitle} />
             <div className="flex items-center gap-1 ml-auto">
+              {mobileMode && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setMobileMode(false)}
+                  title="Voltar ao modo desktop"
+                  className="h-8 w-8"
+                >
+                  <Monitor className="w-4 h-4" />
+                </Button>
+              )}
               {!mobileMode && (
                 <Button
                   variant="ghost"
@@ -537,6 +542,31 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
         onOpenChange={setProfilesOpen}
         profiles={currentStory?.character_profiles || []}
         onChange={(profiles) => currentStory && updateStory(currentStory.id, { character_profiles: profiles } as any)}
+      />
+      {/* Mobile Drawer */}
+      <MobileDrawer
+        open={mobileDrawerOpen}
+        onOpenChange={setMobileDrawerOpen}
+        stories={stories}
+        currentStory={currentStory}
+        storyContext={storyContext}
+        loadingStories={storiesLoading}
+        onCreateStory={handleCreateStory}
+        onLoadStory={loadStory}
+        onDeleteStory={deleteStory}
+        onEditStory={handleEditStory}
+        onAbsorbLore={() => setAbsorbLoreOpen(true)}
+        onReviseChapter={() => setReviseOpen(true)}
+        onOpenTimeline={() => setTimelineOpen(true)}
+        onOpenCharacterProfiles={() => setProfilesOpen(true)}
+        typingSpeed={settings.typingSpeed}
+        maxTokens={settings.maxTokens}
+        displayMode={settings.displayMode}
+        autoApprovePlan={settings.autoApprovePlan}
+        onTypingSpeedChange={setTypingSpeed}
+        onMaxTokensChange={setMaxTokens}
+        onDisplayModeChange={setDisplayMode}
+        onAutoApprovePlanChange={setAutoApprovePlan}
       />
     </SidebarProvider>
   );
