@@ -145,8 +145,8 @@ IMPORTANTE: Retorne o texto COMPLETO reescrito, mantendo tudo igual exceto pelo 
   return (
     <div
       className={cn(
-        "animate-slide-up px-4 py-3",
-        isUser ? "flex gap-4 justify-end" : "reader-container"
+        "animate-slide-up px-2 sm:px-4 py-2 sm:py-3",
+        isUser ? "flex gap-2 sm:gap-4 justify-end" : "reader-container"
       )}
     >
       {isUser ? (
@@ -154,8 +154,8 @@ IMPORTANTE: Retorne o texto COMPLETO reescrito, mantendo tudo igual exceto pelo 
           <div className="user-message text-foreground">
             <p className="text-sm md:text-base leading-relaxed">{message.content}</p>
           </div>
-          <div className="flex-shrink-0 w-10 h-10 rounded-full bg-secondary flex items-center justify-center border border-border">
-            <User className="w-5 h-5 text-muted-foreground" />
+          <div className="flex-shrink-0 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-secondary flex items-center justify-center border border-border">
+            <User className="w-4 h-4 sm:w-5 sm:h-5 text-muted-foreground" />
           </div>
         </>
       ) : (
@@ -248,20 +248,20 @@ IMPORTANTE: Retorne o texto COMPLETO reescrito, mantendo tudo igual exceto pelo 
 
           {/* Quick Edit Actions */}
           {!isStreaming && showActions && onRequestEdit && (
-            <div className="mt-6 pt-4 border-t border-border/30">
+            <div className="mt-4 sm:mt-6 pt-3 sm:pt-4 border-t border-border/30">
               {!showEditInput ? (
-                <div className="flex flex-wrap gap-2">
-                  <span className="text-xs text-muted-foreground mr-2 self-center">Não gostou?</span>
+                <div className="flex flex-wrap gap-1.5 sm:gap-2">
+                  <span className="text-xs text-muted-foreground mr-1 sm:mr-2 self-center hidden sm:inline">Não gostou?</span>
                   {quickEditOptions.map((option) => (
                     <Button
                       key={option.id}
                       variant="ghost"
                       size="sm"
                       onClick={() => handleQuickEdit(option)}
-                      className="h-7 px-3 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary/50"
+                      className="h-6 sm:h-7 px-2 sm:px-3 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary/50"
                     >
-                      <option.icon className="w-3 h-3 mr-1.5" />
-                      {option.label}
+                      <option.icon className="w-3 h-3 sm:mr-1.5" />
+                      <span className="hidden sm:inline">{option.label}</span>
                     </Button>
                   ))}
                 </div>

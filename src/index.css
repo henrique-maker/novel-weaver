@@ -260,4 +260,55 @@
     font-size: 1.2rem;
     line-height: 2.2;
   }
+
+  /* Mobile optimized mode */
+  .mobile-optimized-mode {
+    font-size: 16px;
+  }
+
+  .mobile-optimized-mode .narrative-text {
+    font-size: 1rem;
+    line-height: 1.75;
+    text-align: left;
+    hyphens: none;
+    letter-spacing: 0;
+    word-spacing: 0;
+  }
+
+  .mobile-optimized-mode .narrative-paragraph {
+    text-indent: 0;
+    margin-bottom: 1rem;
+  }
+
+  .mobile-optimized-mode .reader-container {
+    max-width: 100%;
+    padding: 0;
+  }
+
+  .mobile-optimized-mode .assistant-message {
+    padding: 1rem 1.25rem;
+    border-radius: 1rem;
+    margin: 0 -0.5rem;
+  }
+
+  .mobile-optimized-mode .user-message {
+    max-width: 85%;
+    padding: 0.75rem 1rem;
+    font-size: 0.9rem;
+  }
+
+  .mobile-optimized-mode header {
+    padding: 0.5rem 0.75rem;
+  }
+
+  .mobile-optimized-mode footer {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+
+  .mobile-optimized-mode .sidebar-collapsed {
+    display: none;
+  }
 }
