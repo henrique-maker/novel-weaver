@@ -223,6 +223,7 @@ const Index = () => {
   // Handle pipeline edit requests (full rewrite with loading bar)
   const [isEditingMessage, setIsEditingMessage] = useState(false);
   const editTargetIndexRef = useRef<number>(-1);
+  const [previousMessageContent, setPreviousMessageContent] = useState<string | null>(null);
 
   const handleRequestPipelineEdit = useCallback((editPrompt: string) => {
     if (!currentStory) return;
@@ -230,6 +231,9 @@ const Index = () => {
     // Find the last assistant message index
     const lastAssistantIndex = messages.reduce((acc, m, i) => m.role === "assistant" ? i : acc, -1);
     if (lastAssistantIndex === -1) return;
+    
+    // Save current content before editing (for undo)
+    setPreviousMessageContent(messages[lastAssistantIndex].content);
     
     editTargetIndexRef.current = lastAssistantIndex;
     setIsEditingMessage(true);
@@ -253,6 +257,23 @@ const Index = () => {
       },
     });
   }, [currentStory, aiStoryContext, messages, settings.maxTokens, pipeline, setMessages]);
+
+  // Undo last edit
+  const handleUndoEdit = useCallback(() => {
+    if (!previousMessageContent) return;
+    
+    const lastAssistantIndex = messages.reduce((acc, m, i) => m.role === "assistant" ? i : acc, -1);
+    if (lastAssistantIndex === -1) return;
+    
+    const newMessages = [...messages];
+    newMessages[lastAssistantIndex] = { 
+      role: "assistant", 
+      content: previousMessageContent 
+    };
+    setMessages(newMessages);
+    setPreviousMessageContent(null);
+    toast({ title: "Desfeito!", description: "O texto anterior foi restaurado." });
+  }, [messages, previousMessageContent, setMessages]);
 
   const handleContinueChapter = useCallback(async () => {
     if (!currentStory || messages.length === 0) return;
@@ -510,17 +531,22 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
             <div className={`mx-auto px-2 md:px-4 transition-all duration-300 ${focusMode ? 'max-w-3xl' : mobileMode ? 'max-w-full px-1' : 'max-w-5xl'}`}>
               {messages.length === 0 ? <WelcomeScreen onSelectSuggestion={handleSendMessage} /> : (
                 <div className="py-8 space-y-8">
-                  {messages.map((message, index) => (
-                    <ChatMessage 
-                      key={index} 
-                      message={message} 
-                      isStreaming={isLoading && index === messages.length - 1 && message.role === "assistant"}
-                      onRequestEdit={handleRequestEdit}
-                      onRequestPipelineEdit={handleRequestPipelineEdit}
-                      showActions={!isLoading && !pipeline.isRunning && message.role === "assistant" && index === messages.map((m, i) => m.role === "assistant" ? i : -1).filter(i => i !== -1).pop()}
-                      isEditingViaoPipeline={isEditingMessage && editTargetIndexRef.current === index}
-                    />
-                  ))}
+                  {messages.map((message, index) => {
+                    const isLastAssistant = message.role === "assistant" && index === messages.map((m, i) => m.role === "assistant" ? i : -1).filter(i => i !== -1).pop();
+                    return (
+                      <ChatMessage 
+                        key={index} 
+                        message={message} 
+                        isStreaming={isLoading && index === messages.length - 1 && message.role === "assistant"}
+                        onRequestEdit={handleRequestEdit}
+                        onRequestPipelineEdit={handleRequestPipelineEdit}
+                        showActions={!isLoading && !pipeline.isRunning && isLastAssistant}
+                        isEditingViaoPipeline={isEditingMessage && editTargetIndexRef.current === index}
+                        canUndo={isLastAssistant && previousMessageContent !== null}
+                        onUndo={handleUndoEdit}
+                      />
+                    );
+                  })}
                   <div ref={messagesEndRef} className="h-4" />
                 </div>
               )}

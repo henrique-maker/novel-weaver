@@ -1,7 +1,7 @@
 import { memo, useMemo, useState, useCallback, useRef, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { Message } from "@/hooks/useChat";
-import { BookOpen, User, RefreshCw, Sparkles, MessageSquare, Copy, Check, Pencil } from "lucide-react";
+import { BookOpen, User, RefreshCw, Sparkles, MessageSquare, Copy, Check, Pencil, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
@@ -12,6 +12,8 @@ interface ChatMessageProps {
   onRequestPipelineEdit?: (editPrompt: string) => void;
   showActions?: boolean;
   isEditingViaoPipeline?: boolean;
+  canUndo?: boolean;
+  onUndo?: () => void;
 }
 
 // Parse content into paragraphs for better reading
@@ -40,7 +42,9 @@ export const ChatMessage = memo(function ChatMessage({
   onRequestEdit,
   onRequestPipelineEdit,
   showActions = true,
-  isEditingViaoPipeline = false
+  isEditingViaoPipeline = false,
+  canUndo = false,
+  onUndo
 }: ChatMessageProps) {
   const isUser = message.role === "user";
   const [showEditInput, setShowEditInput] = useState(false);
@@ -61,7 +65,8 @@ export const ChatMessage = memo(function ChatMessage({
 
   const handleQuickEdit = (option: typeof quickEditOptions[0]) => {
     if (option.prompt) {
-      onRequestEdit?.(option.prompt);
+      // Use pipeline edit for all quick edits (full rewrite with loading bar)
+      onRequestPipelineEdit?.(option.prompt);
     } else {
       setShowEditInput(true);
     }
@@ -69,7 +74,8 @@ export const ChatMessage = memo(function ChatMessage({
 
   const handleCustomEdit = () => {
     if (customEdit.trim()) {
-      onRequestEdit?.(customEdit.trim());
+      // Use pipeline edit for custom edits too
+      onRequestPipelineEdit?.(customEdit.trim());
       setCustomEdit("");
       setShowEditInput(false);
     }
@@ -247,11 +253,22 @@ IMPORTANTE: Retorne o texto COMPLETO reescrito, mantendo tudo igual exceto pelo 
           </div>
 
           {/* Quick Edit Actions */}
-          {!isStreaming && showActions && onRequestEdit && (
+          {!isStreaming && showActions && onRequestPipelineEdit && (
             <div className="mt-4 sm:mt-6 pt-3 sm:pt-4 border-t border-border/30">
               {!showEditInput ? (
-                <div className="flex flex-wrap gap-1.5 sm:gap-2">
+                <div className="flex flex-wrap gap-1.5 sm:gap-2 items-center">
                   <span className="text-xs text-muted-foreground mr-1 sm:mr-2 self-center hidden sm:inline">Não gostou?</span>
+                  {canUndo && onUndo && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={onUndo}
+                      className="h-6 sm:h-7 px-2 sm:px-3 text-xs text-amber-600 hover:text-amber-700 hover:bg-amber-500/10"
+                    >
+                      <Undo2 className="w-3 h-3 sm:mr-1.5" />
+                      <span className="hidden sm:inline">Desfazer</span>
+                    </Button>
+                  )}
                   {quickEditOptions.map((option) => (
                     <Button
                       key={option.id}
