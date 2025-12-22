@@ -42,21 +42,22 @@ export function MobileFAB({
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className="fixed bottom-24 right-4 z-40">
+    <div className="fixed bottom-24 right-4 z-40 animate-bounce-in">
       <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
         <DropdownMenuTrigger asChild>
           <Button
             size="icon"
             disabled={disabled}
             className={cn(
-              "h-14 w-14 rounded-full shadow-lg bg-primary hover:bg-primary/90 transition-transform",
-              isOpen && "rotate-45"
+              "h-14 w-14 rounded-full shadow-lg bg-primary hover:bg-primary/90 transition-all duration-300 ease-out",
+              isOpen && "rotate-45 scale-110",
+              !isOpen && "hover:scale-105 active:scale-95"
             )}
           >
-            <Plus className="w-6 h-6" />
+            <Plus className={cn("w-6 h-6 transition-transform duration-300", isOpen && "rotate-90")} />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48 bg-popover border-border">
+        <DropdownMenuContent align="end" className="w-48 bg-popover border-border animate-scale-in origin-bottom-right">
           <DropdownMenuItem onClick={onNewStory} className="gap-2">
             <FileText className="w-4 h-4" />
             Nova História

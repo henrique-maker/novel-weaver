@@ -107,7 +107,7 @@ export function MobileDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" className="w-[85vw] max-w-sm p-0 bg-background border-border">
+      <SheetContent side="left" className="w-[85vw] max-w-sm p-0 bg-background/95 backdrop-blur-xl border-border data-[state=open]:animate-slide-in-left data-[state=closed]:animate-slide-out-left">
         {/* Header */}
         <SheetHeader className="p-4 border-b border-border">
           <div className="flex items-center gap-3">
@@ -137,7 +137,7 @@ export function MobileDrawer({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="justify-start gap-2 text-xs border-primary/30 hover:bg-primary/10"
+                    className="justify-start gap-2 text-xs border-primary/30 hover:bg-primary/10 transition-all duration-200 active:scale-95"
                     onClick={() => handleActionClick(onAbsorbLore)}
                   >
                     <BookOpen className="w-3.5 h-3.5 text-primary" />
@@ -264,18 +264,19 @@ export function MobileDrawer({
                 </p>
               ) : (
                 <div className="space-y-1">
-                  {stories.map((story) => (
+                  {stories.map((story, index) => (
                     <div
                       key={story.id}
                       className={cn(
-                        "flex items-center gap-3 p-3 rounded-xl transition-colors cursor-pointer group",
+                        "flex items-center gap-3 p-3 rounded-xl transition-all duration-200 cursor-pointer group touch-feedback",
                         currentStory?.id === story.id
                           ? "bg-primary/10 border border-primary/20"
-                          : "hover:bg-secondary/50"
+                          : "hover:bg-secondary/50 active:bg-secondary/70"
                       )}
+                      style={{ animationDelay: `${index * 0.05}s` }}
                       onClick={() => handleStoryClick(story)}
                     >
-                      <FileText className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+                      <FileText className="w-4 h-4 flex-shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
                       <div className="flex-1 min-w-0">
                         <p className="text-sm truncate">{story.title}</p>
                         <p className="text-xs text-muted-foreground">
