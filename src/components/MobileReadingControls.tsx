@@ -27,7 +27,7 @@ export function MobileReadingControls({
   onClose,
 }: MobileReadingControlsProps) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 p-4 bg-card border-t border-border animate-slide-up">
+    <div className="fixed inset-x-0 bottom-0 z-50 p-4 bg-card/95 backdrop-blur-lg border-t border-border animate-slide-up shadow-2xl">
       <div className="max-w-md mx-auto space-y-4">
         {/* Header */}
         <div className="flex items-center justify-between">

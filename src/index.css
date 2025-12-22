@@ -367,4 +367,90 @@
     transform: scale(0.95);
     transition: transform 0.1s ease;
   }
+
+  /* Smooth page transitions */
+  .page-transition {
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+
+  /* Mobile touch feedback */
+  .touch-feedback {
+    transition: background-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .touch-feedback:active {
+    background-color: hsl(var(--muted) / 0.5);
+    transform: scale(0.98);
+  }
+
+  /* Staggered animation delays */
+  .stagger-1 { animation-delay: 0.05s; }
+  .stagger-2 { animation-delay: 0.1s; }
+  .stagger-3 { animation-delay: 0.15s; }
+  .stagger-4 { animation-delay: 0.2s; }
+  .stagger-5 { animation-delay: 0.25s; }
+
+  /* Smooth scroll behavior */
+  .smooth-scroll {
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Card hover effect for mobile */
+  .card-interactive {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .card-interactive:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px -8px hsl(var(--primary) / 0.15);
+  }
+
+  .card-interactive:active {
+    transform: translateY(0);
+  }
+
+  /* Gradient shimmer effect */
+  .shimmer-effect {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      hsl(var(--primary) / 0.1) 50%,
+      transparent 100%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 2s linear infinite;
+  }
+
+  /* Floating label animation */
+  .float-label {
+    transition: transform 0.2s ease, font-size 0.2s ease, color 0.2s ease;
+  }
+
+  /* Micro-interactions for buttons */
+  .btn-micro {
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .btn-micro:hover {
+    transform: translateY(-1px);
+  }
+
+  .btn-micro:active {
+    transform: translateY(1px);
+  }
+
+  /* Glow pulse for important elements */
+  .glow-pulse {
+    animation: glowPulse 2s ease-in-out infinite;
+  }
+
+  @keyframes glowPulse {
+    0%, 100% {
+      box-shadow: 0 0 5px hsl(var(--primary) / 0.3);
+    }
+    50% {
+      box-shadow: 0 0 20px hsl(var(--primary) / 0.5);
+    }
+  }
 }

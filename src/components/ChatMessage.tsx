@@ -145,7 +145,7 @@ IMPORTANTE: Retorne o texto COMPLETO reescrito, mantendo tudo igual exceto pelo 
   return (
     <div
       className={cn(
-        "animate-slide-up px-2 sm:px-4 py-2 sm:py-3",
+        "animate-fade-in px-2 sm:px-4 py-2 sm:py-3 transition-all duration-300",
         isUser ? "flex gap-2 sm:gap-4 justify-end" : "reader-container"
       )}
     >
