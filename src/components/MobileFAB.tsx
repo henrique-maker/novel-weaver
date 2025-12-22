@@ -1,0 +1,96 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Plus,
+  FastForward,
+  Copy,
+  FileText,
+  FileDown,
+  Settings2,
+  Share2,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface MobileFABProps {
+  onNewStory: () => void;
+  onContinue: () => void;
+  onCopyLast: () => void;
+  onExportTxt: () => void;
+  onExportPdf: () => void;
+  onOpenReadingControls: () => void;
+  hasMessages: boolean;
+  disabled?: boolean;
+}
+
+export function MobileFAB({
+  onNewStory,
+  onContinue,
+  onCopyLast,
+  onExportTxt,
+  onExportPdf,
+  onOpenReadingControls,
+  hasMessages,
+  disabled,
+}: MobileFABProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <div className="fixed bottom-24 right-4 z-40">
+      <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            size="icon"
+            disabled={disabled}
+            className={cn(
+              "h-14 w-14 rounded-full shadow-lg bg-primary hover:bg-primary/90 transition-transform",
+              isOpen && "rotate-45"
+            )}
+          >
+            <Plus className="w-6 h-6" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-48 bg-popover border-border">
+          <DropdownMenuItem onClick={onNewStory} className="gap-2">
+            <FileText className="w-4 h-4" />
+            Nova História
+          </DropdownMenuItem>
+          
+          {hasMessages && (
+            <>
+              <DropdownMenuItem onClick={onContinue} className="gap-2">
+                <FastForward className="w-4 h-4" />
+                Continuar
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={onCopyLast} className="gap-2">
+                <Copy className="w-4 h-4" />
+                Copiar Último
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={onExportTxt} className="gap-2">
+                <FileDown className="w-4 h-4" />
+                Exportar TXT
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={onExportPdf} className="gap-2">
+                <FileDown className="w-4 h-4" />
+                Exportar PDF
+              </DropdownMenuItem>
+            </>
+          )}
+          
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={onOpenReadingControls} className="gap-2">
+            <Settings2 className="w-4 h-4" />
+            Controles de Leitura
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}

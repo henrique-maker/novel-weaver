@@ -4,6 +4,8 @@ import { useStories, Story } from "@/hooks/useStories";
 import { useAuth } from "@/hooks/useAuth";
 import { useSettings } from "@/hooks/useSettings";
 import { useGenerationPipeline } from "@/hooks/useGenerationPipeline";
+import { useSwipeGesture } from "@/hooks/useSwipeGesture";
+import { useMobileSettings } from "@/hooks/useMobileSettings";
 import { ChatMessage } from "@/components/ChatMessage";
 import { ChatInput } from "@/components/ChatInput";
 import { ChatHeader } from "@/components/ChatHeader";
@@ -19,13 +21,18 @@ import { GenerationPipeline } from "@/components/GenerationPipeline";
 import { PlanPreviewDialog } from "@/components/PlanPreviewDialog";
 import { CharacterProfilesDialog, CharacterProfile } from "@/components/CharacterProfilesDialog";
 import { MobileDrawer, MobileMenuTrigger } from "@/components/MobileDrawer";
+import { MobileFAB } from "@/components/MobileFAB";
+import { MobileReadingControls } from "@/components/MobileReadingControls";
+import { MobileVoiceInput } from "@/components/MobileVoiceInput";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Loader2, FastForward, Sparkles, Maximize2, Minimize2, Smartphone, Monitor } from "lucide-react";
+import { Loader2, FastForward, Sparkles, Maximize2, Minimize2, Smartphone, Monitor, Save } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { StoryContextData, ContextItem } from "@/components/StoryContextSection";
+import { exportToTxt, exportToPdf } from "@/utils/exportStory";
+import { cn } from "@/lib/utils";
 
 const EMPTY_CONTEXT: StoryContextData = {
   characters: [],
@@ -52,13 +59,33 @@ const Index = () => {
   const [focusMode, setFocusMode] = useState(false);
   const [mobileMode, setMobileMode] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [showReadingControls, setShowReadingControls] = useState(false);
+  const [showSaveIndicator, setShowSaveIndicator] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const prevMessageCountRef = useRef(0);
 
+  // Mobile settings
+  const mobileSettings = useMobileSettings();
+
   const wasLoadingRef = useRef(false);
   const pendingContextPersistRef = useRef<StoryContextData | null>(null);
   const lastAbsorbAtRef = useRef<number>(0);
+
+  // Swipe gestures for mobile mode
+  useSwipeGesture({
+    onSwipeRight: () => {
+      if (mobileMode && !mobileDrawerOpen) {
+        setMobileDrawerOpen(true);
+      }
+    },
+    onSwipeLeft: () => {
+      if (mobileMode && mobileDrawerOpen) {
+        setMobileDrawerOpen(false);
+      }
+    },
+    enabled: mobileMode,
+  });
 
   const aiStoryContext: StoryContext | undefined = currentStory
     ? { summary: currentStory.summary || undefined, characters: storyContext.characters.map((c) => c.name), scenarios: [...storyContext.locations.map((l) => l.name), ...storyContext.cities.map((c) => c.name)], tags: currentStory.tags }
@@ -371,12 +398,58 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
     }
   }, [isLoading, currentStory?.id, updateStory]);
 
+  // Export handlers
+  const handleExportTxt = useCallback(() => {
+    if (currentStory && messages.length > 0) {
+      exportToTxt(currentStory.title, messages);
+      toast({ title: "Exportado!", description: "Arquivo TXT baixado." });
+    }
+  }, [currentStory, messages]);
+
+  const handleExportPdf = useCallback(() => {
+    if (currentStory && messages.length > 0) {
+      exportToPdf(currentStory.title, messages);
+      toast({ title: "Exportado!", description: "Arquivo PDF baixado." });
+    }
+  }, [currentStory, messages]);
+
+  const handleCopyLast = useCallback(async () => {
+    const lastText = getLastChapterText();
+    if (lastText) {
+      await navigator.clipboard.writeText(lastText);
+      toast({ title: "Copiado!", description: "Último texto copiado." });
+    }
+  }, [getLastChapterText]);
+
+  // Show save indicator when story is updated
+  useEffect(() => {
+    if (currentStory && messages.length > 0) {
+      setShowSaveIndicator(true);
+      const timer = setTimeout(() => setShowSaveIndicator(false), 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [currentStory?.updated_at]);
+
+  // Reading theme class
+  const readingThemeClass = mobileMode && mobileSettings.readingTheme !== 'default' 
+    ? `reading-theme-${mobileSettings.readingTheme}` 
+    : '';
+
   if (authLoading) { return <div className="min-h-screen flex items-center justify-center bg-background"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>; }
   if (!user) { return <AuthForm />; }
 
   return (
     <SidebarProvider>
-      <div className={`flex min-h-screen w-full bg-background transition-all duration-300 ${focusMode ? 'focus-reading-mode' : ''} ${mobileMode ? 'mobile-optimized-mode' : ''}`}>
+      <div 
+        className={cn(
+          "flex min-h-screen w-full bg-background transition-all duration-300",
+          focusMode && 'focus-reading-mode',
+          mobileMode && 'mobile-optimized-mode',
+          mobileSettings.fullscreenReading && mobileMode && 'mobile-fullscreen-reading',
+          readingThemeClass
+        )}
+        style={mobileMode ? { fontSize: `${mobileSettings.fontSize}px` } : undefined}
+      >
         {!focusMode && !mobileMode && (
           <AppSidebar
             stories={stories} currentStory={currentStory} storyContext={storyContext} loadingStories={storiesLoading}
@@ -453,8 +526,19 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
               )}
             </div>
           </main>
-          <footer className="sticky bottom-0 bg-gradient-to-t from-background via-background to-transparent pt-6 pb-4 px-4">
+          <footer className={cn(
+            "sticky bottom-0 bg-gradient-to-t from-background via-background to-transparent pt-6 pb-4 px-4",
+            mobileMode && "pb-20" // Extra padding for FAB
+          )}>
             <div className="max-w-3xl mx-auto space-y-3">
+              {/* Save indicator */}
+              {showSaveIndicator && (
+                <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground save-indicator">
+                  <Save className="w-3 h-3" />
+                  Salvo automaticamente
+                </div>
+              )}
+
               {/* Pipeline status */}
               {pipeline.isRunning && (
                 <GenerationPipeline
@@ -465,7 +549,7 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
               )}
 
               {/* Regular streaming status */}
-              {!pipeline.isRunning && (
+              {!pipeline.isRunning && !mobileMode && (
                 <GenerationStatusBar
                   active={isLoading && settings.displayMode === "buffered"}
                   progress={stream.progress}
@@ -474,25 +558,35 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
                 />
               )}
 
-              {/* Pipeline toggle */}
-              <div className="flex items-center justify-end gap-2 text-xs">
-                <Switch
-                  id="pipeline-mode"
-                  checked={usePipeline}
-                  onCheckedChange={setUsePipeline}
-                  disabled={isLoading || pipeline.isRunning}
-                />
-                <Label htmlFor="pipeline-mode" className="text-muted-foreground flex items-center gap-1 cursor-pointer">
-                  <Sparkles className="w-3 h-3" />
-                  Modo Pipeline (planejar → escrever → revisar)
-                </Label>
-              </div>
+              {/* Pipeline toggle - hide on mobile, use FAB instead */}
+              {!mobileMode && (
+                <div className="flex items-center justify-end gap-2 text-xs">
+                  <Switch
+                    id="pipeline-mode"
+                    checked={usePipeline}
+                    onCheckedChange={setUsePipeline}
+                    disabled={isLoading || pipeline.isRunning}
+                  />
+                  <Label htmlFor="pipeline-mode" className="text-muted-foreground flex items-center gap-1 cursor-pointer">
+                    <Sparkles className="w-3 h-3" />
+                    Modo Pipeline (planejar → escrever → revisar)
+                  </Label>
+                </div>
+              )}
 
               <div className="flex gap-2">
                 <div className="flex-1">
-                  <ChatInput onSend={handleSendMessage} isLoading={isLoading || pipeline.isRunning} placeholder={messages.length === 0 ? "Descreva o início da sua história..." : "Continue a narrativa..."} />
+                  {mobileMode ? (
+                    <MobileVoiceInput
+                      onSend={handleSendMessage}
+                      isLoading={isLoading || pipeline.isRunning}
+                      placeholder={messages.length === 0 ? "Descreva o início..." : "Continue..."}
+                    />
+                  ) : (
+                    <ChatInput onSend={handleSendMessage} isLoading={isLoading || pipeline.isRunning} placeholder={messages.length === 0 ? "Descreva o início da sua história..." : "Continue a narrativa..."} />
+                  )}
                 </div>
-                {messages.length > 0 && !isLoading && !pipeline.isRunning && (
+                {!mobileMode && messages.length > 0 && !isLoading && !pipeline.isRunning && (
                   <Button
                     variant="outline"
                     size="icon"
@@ -506,6 +600,31 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
               </div>
             </div>
           </footer>
+
+          {/* Mobile FAB */}
+          {mobileMode && (
+            <MobileFAB
+              onNewStory={handleCreateStory}
+              onContinue={handleContinueChapter}
+              onCopyLast={handleCopyLast}
+              onExportTxt={handleExportTxt}
+              onExportPdf={handleExportPdf}
+              onOpenReadingControls={() => setShowReadingControls(true)}
+              hasMessages={messages.length > 0}
+              disabled={isLoading || pipeline.isRunning}
+            />
+          )}
+
+          {/* Mobile Reading Controls */}
+          {mobileMode && showReadingControls && (
+            <MobileReadingControls
+              fontSize={mobileSettings.fontSize}
+              readingTheme={mobileSettings.readingTheme}
+              onFontSizeChange={mobileSettings.setFontSize}
+              onThemeChange={mobileSettings.setReadingTheme}
+              onClose={() => setShowReadingControls(false)}
+            />
+          )}
         </div>
       </div>
       {editingStory && <StoryEditDialog story={editingStory} open={!!editingStory} onOpenChange={(open) => !open && setEditingStory(null)} onSave={handleSaveStoryEdit} />}

@@ -311,4 +311,60 @@
   .mobile-optimized-mode .sidebar-collapsed {
     display: none;
   }
+
+  /* Reading themes */
+  .reading-theme-sepia {
+    --background: 40 40% 94%;
+    --foreground: 30 30% 20%;
+    --card: 40 35% 90%;
+    --card-foreground: 30 30% 20%;
+    --narrative-bg: 40 35% 92%;
+    --narrative-text: 30 25% 25%;
+    --assistant-bubble: 40 30% 88%;
+    --border: 35 25% 80%;
+  }
+
+  .reading-theme-night {
+    --background: 220 20% 8%;
+    --foreground: 220 15% 85%;
+    --card: 220 18% 10%;
+    --card-foreground: 220 15% 85%;
+    --narrative-bg: 220 18% 6%;
+    --narrative-text: 220 15% 80%;
+    --assistant-bubble: 220 15% 12%;
+    --border: 220 15% 18%;
+    --primary: 220 60% 50%;
+  }
+
+  /* Mobile fullscreen reading */
+  .mobile-fullscreen-reading header,
+  .mobile-fullscreen-reading footer {
+    display: none;
+  }
+
+  .mobile-fullscreen-reading main {
+    padding-bottom: 0;
+  }
+
+  /* Auto-save indicator animation */
+  @keyframes saveIndicator {
+    0%, 100% {
+      opacity: 0;
+      transform: scale(0.8);
+    }
+    10%, 90% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  .save-indicator {
+    animation: saveIndicator 2s ease-in-out;
+  }
+
+  /* Haptic-like button feedback */
+  .haptic-feedback:active {
+    transform: scale(0.95);
+    transition: transform 0.1s ease;
+  }
 }
