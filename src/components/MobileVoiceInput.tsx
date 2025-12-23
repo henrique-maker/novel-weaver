@@ -1,7 +1,7 @@
-import { forwardRef, useState, useCallback } from "react";
+import { forwardRef, useState, useCallback, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Mic, MicOff, Send } from "lucide-react";
+import { Mic, MicOff, Send, Loader2 } from "lucide-react";
 import { useSpeechToText } from "@/hooks/useSpeechToText";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +14,7 @@ interface MobileVoiceInputProps {
 export const MobileVoiceInput = forwardRef<HTMLTextAreaElement, MobileVoiceInputProps>(
   ({ onSend, isLoading, placeholder }, ref) => {
     const [value, setValue] = useState("");
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
     
     const handleResult = useCallback((transcript: string) => {
       setValue((prev) => prev + transcript + " ");
@@ -37,19 +38,36 @@ export const MobileVoiceInput = forwardRef<HTMLTextAreaElement, MobileVoiceInput
       }
     };
 
+    // Auto-resize textarea
+    useEffect(() => {
+      const textarea = textareaRef.current;
+      if (textarea) {
+        textarea.style.height = "auto";
+        const newHeight = Math.min(textarea.scrollHeight, 120);
+        textarea.style.height = `${newHeight}px`;
+      }
+    }, [value]);
+
     return (
-      <div className="flex items-end gap-2">
+      <div className="flex items-end gap-2 w-full">
         <div className="flex-1 relative">
           <Textarea
-            ref={ref}
+            ref={(el) => {
+              (textareaRef as React.MutableRefObject<HTMLTextAreaElement | null>).current = el;
+              if (typeof ref === "function") ref(el);
+              else if (ref) ref.current = el;
+            }}
             value={value}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={isListening ? "Ouvindo..." : placeholder}
             disabled={isLoading}
             className={cn(
-              "min-h-[48px] max-h-32 resize-none pr-12 bg-secondary/50 border-border rounded-2xl",
-              isListening && "border-primary animate-pulse"
+              "min-h-[52px] max-h-[120px] resize-none bg-secondary/50 border-border rounded-2xl",
+              "text-base py-3.5 px-4 pr-12 leading-relaxed",
+              "focus:ring-2 focus:ring-primary/50 focus:border-primary",
+              "placeholder:text-muted-foreground/60",
+              isListening && "border-primary ring-2 ring-primary/30"
             )}
             rows={1}
           />
@@ -61,14 +79,14 @@ export const MobileVoiceInput = forwardRef<HTMLTextAreaElement, MobileVoiceInput
               onClick={toggleListening}
               disabled={isLoading}
               className={cn(
-                "absolute right-1 bottom-1 h-9 w-9 rounded-xl transition-colors",
-                isListening && "bg-primary text-primary-foreground"
+                "absolute right-1.5 bottom-1.5 h-10 w-10 rounded-xl transition-all duration-200",
+                isListening && "bg-primary text-primary-foreground shadow-lg"
               )}
             >
               {isListening ? (
-                <MicOff className="w-4 h-4" />
+                <MicOff className="w-5 h-5" />
               ) : (
-                <Mic className="w-4 h-4" />
+                <Mic className="w-5 h-5" />
               )}
             </Button>
           )}
@@ -77,9 +95,16 @@ export const MobileVoiceInput = forwardRef<HTMLTextAreaElement, MobileVoiceInput
           onClick={handleSend}
           disabled={!value.trim() || isLoading}
           size="icon"
-          className="h-12 w-12 rounded-2xl shrink-0"
+          className={cn(
+            "h-[52px] w-[52px] rounded-2xl shrink-0 transition-all duration-200",
+            "shadow-md hover:shadow-lg active:scale-95"
+          )}
         >
-          <Send className="w-5 h-5" />
+          {isLoading ? (
+            <Loader2 className="w-5 h-5 animate-spin" />
+          ) : (
+            <Send className="w-5 h-5" />
+          )}
         </Button>
       </div>
     );

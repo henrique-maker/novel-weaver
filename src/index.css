@@ -264,52 +264,72 @@
   /* Mobile optimized mode */
   .mobile-optimized-mode {
     font-size: 16px;
+    /* iOS Safari safe areas */
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
   }
 
   .mobile-optimized-mode .narrative-text {
-    font-size: 1rem;
-    line-height: 1.75;
+    font-size: 1.05rem;
+    line-height: 1.85;
     text-align: left;
     hyphens: none;
-    letter-spacing: 0;
-    word-spacing: 0;
+    letter-spacing: 0.01em;
+    word-spacing: 0.02em;
   }
 
   .mobile-optimized-mode .narrative-paragraph {
     text-indent: 0;
-    margin-bottom: 1rem;
+    margin-bottom: 1.25rem;
   }
 
   .mobile-optimized-mode .reader-container {
     max-width: 100%;
-    padding: 0;
+    padding: 0 0.25rem;
   }
 
   .mobile-optimized-mode .assistant-message {
-    padding: 1rem 1.25rem;
-    border-radius: 1rem;
-    margin: 0 -0.5rem;
+    padding: 1.25rem 1rem;
+    border-radius: 1.25rem;
+    margin: 0;
+    border-left-width: 2px;
   }
 
   .mobile-optimized-mode .user-message {
-    max-width: 85%;
-    padding: 0.75rem 1rem;
-    font-size: 0.9rem;
+    max-width: 88%;
+    padding: 0.875rem 1rem;
+    font-size: 0.95rem;
+    border-radius: 1.25rem;
   }
 
   .mobile-optimized-mode header {
-    padding: 0.5rem 0.75rem;
+    padding: 0.75rem 1rem;
+    padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
   }
 
   .mobile-optimized-mode footer {
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
-    padding-left: 0.5rem;
-    padding-right: 0.5rem;
+    padding: 0.75rem;
+    padding-bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 0.75rem));
+  }
+
+  .mobile-optimized-mode main {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .mobile-optimized-mode .sidebar-collapsed {
     display: none;
+  }
+
+  /* Mobile action buttons - larger tap targets */
+  .mobile-optimized-mode button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .mobile-optimized-mode button[data-size="sm"],
+  .mobile-optimized-mode button[data-size="icon"] {
+    min-height: 36px;
+    min-width: 36px;
   }
 
   /* Reading themes */
