@@ -4,15 +4,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     
-    <!-- iOS Safari specific -->
+    <!-- iOS Safari PWA specific -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Light Novel Studio" />
+    <meta name="apple-mobile-web-app-title" content="LN Studio" />
     <meta name="format-detection" content="telephone=no" />
+    
+    <!-- Apple Touch Icon -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     
     <!-- Theme color for browser chrome -->
     <meta name="theme-color" content="#161310" />
     <meta name="msapplication-navbutton-color" content="#161310" />
+    <meta name="msapplication-TileColor" content="#161310" />
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/pwa-192x192.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/pwa-192x192.png" />
     
     <title>Light Novel Studio</title>
     <meta name="description" content="Assistente de escrita de Light Novels com IA" />
@@ -32,6 +41,13 @@
       html {
         -webkit-text-size-adjust: 100%;
         text-size-adjust: 100%;
+      }
+      /* Splash screen styles for iOS */
+      @media (display-mode: standalone) {
+        body {
+          -webkit-user-select: none;
+          user-select: none;
+        }
       }
     </style>
   </head>

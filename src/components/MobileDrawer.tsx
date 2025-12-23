@@ -1,6 +1,7 @@
+import { forwardRef } from "react";
 import { Story } from "@/hooks/useStories";
 import { useAuth } from "@/hooks/useAuth";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonProps } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -42,6 +43,23 @@ import { ptBR } from "date-fns/locale";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { TypingSpeed, DisplayMode } from "@/hooks/useSettings";
 import { StoryContextData } from "@/components/StoryContextSection";
+
+// ForwardRef button to fix AlertDialog trigger ref warning
+const DeleteTriggerButton = forwardRef<HTMLButtonElement, ButtonProps & { onClick?: (e: React.MouseEvent) => void }>(
+  ({ onClick, ...props }, ref) => (
+    <Button
+      ref={ref}
+      variant="ghost"
+      size="icon"
+      className="h-8 w-8 opacity-100"
+      onClick={onClick}
+      {...props}
+    >
+      <Trash2 className="w-4 h-4 text-destructive" />
+    </Button>
+  )
+);
+DeleteTriggerButton.displayName = "DeleteTriggerButton";
 
 interface MobileDrawerProps {
   open: boolean;
@@ -110,11 +128,11 @@ export function MobileDrawer({
       <SheetContent
         side="left"
         className={cn(
-          "p-0 bg-background/95 backdrop-blur-xl border-border",
-          "w-[92vw] max-w-sm",
+          "p-0 bg-background backdrop-blur-xl border-border",
+          "w-[100vw] max-w-[100vw]", // Full width on mobile
           "h-[100dvh] max-h-[100dvh] overflow-hidden",
           "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]",
-          "pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]",
+          "pl-[env(safe-area-inset-left)]",
           "data-[state=open]:animate-slide-in-left data-[state=closed]:animate-slide-out-left"
         )}
       >
@@ -309,14 +327,7 @@ export function MobileDrawer({
                           </Button>
                           <AlertDialog>
                             <AlertDialogTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 opacity-100"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <Trash2 className="w-4 h-4 text-destructive" />
-                              </Button>
+                              <DeleteTriggerButton onClick={(e) => e.stopPropagation()} />
                             </AlertDialogTrigger>
                             <AlertDialogContent className="bg-card border-border max-w-[90vw]">
                               <AlertDialogHeader>
