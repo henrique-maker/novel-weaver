@@ -490,12 +490,24 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
           />
         )}
         <div className="flex-1 flex flex-col min-w-0">
-          <header className={`sticky top-0 z-10 flex items-center gap-2 px-4 py-3 bg-background/80 backdrop-blur-md border-b border-border ${focusMode || mobileMode ? 'justify-between' : ''}`}>
-            {!focusMode && !mobileMode && <SidebarTrigger />}
-            {mobileMode && (
-              <MobileMenuTrigger onClick={() => setMobileDrawerOpen(true)} />
+          <header
+            className={cn(
+              "sticky top-0 z-10 flex items-center gap-2 bg-background/80 backdrop-blur-md border-b border-border",
+              "px-4 pb-3",
+              mobileMode
+                ? "pt-[calc(env(safe-area-inset-top,0px)+0.75rem)]"
+                : "pt-3",
+              (focusMode || mobileMode) && "justify-between"
             )}
-            <ChatHeader messageCount={messages.length} onClear={handleClearStory} storyTitle={currentStory?.title} onUpdateTitle={handleUpdateTitle} />
+          >
+            {!focusMode && !mobileMode && <SidebarTrigger />}
+            {mobileMode && <MobileMenuTrigger onClick={() => setMobileDrawerOpen(true)} />}
+            <ChatHeader
+              messageCount={messages.length}
+              onClear={handleClearStory}
+              storyTitle={currentStory?.title}
+              onUpdateTitle={handleUpdateTitle}
+            />
             <div className="flex items-center gap-1 ml-auto">
               {mobileMode && (
                 <Button
@@ -512,7 +524,10 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => { setMobileMode(true); setFocusMode(false); }}
+                  onClick={() => {
+                    setMobileMode(true);
+                    setFocusMode(false);
+                  }}
                   title="Modo mobile otimizado"
                   className="h-8 w-8"
                 >
