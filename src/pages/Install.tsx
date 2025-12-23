@@ -1,9 +1,10 @@
-import { ArrowLeft, Share, Plus, MoreVertical, Download, Check, Smartphone, Apple, Chrome } from "lucide-react";
+import { ArrowLeft, Share, Plus, MoreVertical, Download, Check, Smartphone, Apple, Chrome, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
+import { useRegisterSW } from "virtual:pwa-register/react";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -16,6 +17,12 @@ const Install = () => {
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   const [isAndroid, setIsAndroid] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  const {
+    needRefresh: [needRefresh],
+    updateServiceWorker,
+  } = useRegisterSW();
 
   useEffect(() => {
     // Detect platform
@@ -51,6 +58,16 @@ const Install = () => {
       setIsInstalled(true);
     }
     setDeferredPrompt(null);
+  };
+
+  const handleUpdateClick = async () => {
+    setIsUpdating(true);
+    try {
+      await updateServiceWorker(true);
+    } catch (e) {
+      // Fallback: just reload
+      window.location.reload();
+    }
   };
 
   return (
@@ -104,6 +121,34 @@ const Install = () => {
                 </Button>
               </CardContent>
             )}
+          </Card>
+        )}
+
+        {/* Update Available Card */}
+        {(needRefresh || isInstalled) && (
+          <Card className={needRefresh ? "border-green-500/50 bg-green-500/10" : "border-border"}>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <RefreshCw className={`h-5 w-5 ${needRefresh ? "text-green-500" : "text-muted-foreground"}`} />
+                {needRefresh ? "Atualização Disponível!" : "Verificar Atualizações"}
+              </CardTitle>
+              <CardDescription>
+                {needRefresh
+                  ? "Uma nova versão do Light Novel Studio está disponível."
+                  : "Clique para verificar se há atualizações disponíveis."}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button
+                onClick={handleUpdateClick}
+                disabled={isUpdating}
+                variant={needRefresh ? "default" : "outline"}
+                className="w-full gap-2"
+              >
+                <RefreshCw className={`h-4 w-4 ${isUpdating ? "animate-spin" : ""}`} />
+                {isUpdating ? "Atualizando..." : needRefresh ? "Atualizar Agora" : "Verificar Atualizações"}
+              </Button>
+            </CardContent>
           </Card>
         )}
 
