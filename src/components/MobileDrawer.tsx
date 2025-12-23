@@ -1,4 +1,5 @@
 import { forwardRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { Story } from "@/hooks/useStories";
 import { useAuth } from "@/hooks/useAuth";
 import { Button, ButtonProps } from "@/components/ui/button";
@@ -36,6 +37,8 @@ import {
   Users,
   Menu,
   ChevronRight,
+  Download,
+  RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
@@ -112,6 +115,7 @@ export function MobileDrawer({
   onAutoApprovePlanChange,
 }: MobileDrawerProps) {
   const { user, signOut } = useAuth();
+  const navigate = useNavigate();
 
   const handleStoryClick = (story: Story) => {
     onLoadStory(story);
@@ -121,6 +125,20 @@ export function MobileDrawer({
   const handleActionClick = (action: () => void) => {
     action();
     onOpenChange(false);
+  };
+
+  const handleInstallClick = () => {
+    onOpenChange(false);
+    navigate("/install");
+  };
+
+  const handleUpdateClick = () => {
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({ type: 'SKIP_WAITING' });
+      window.location.reload();
+    } else {
+      window.location.reload();
+    }
   };
 
   return (
@@ -362,7 +380,27 @@ export function MobileDrawer({
           </ScrollArea>
 
           {/* Footer */}
-          <div className="p-3 border-t border-border bg-background">
+          <div className="p-3 border-t border-border bg-background space-y-1">
+            <div className="grid grid-cols-2 gap-2 mb-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="justify-start gap-2 text-xs"
+                onClick={handleInstallClick}
+              >
+                <Download className="w-3.5 h-3.5 text-primary" />
+                Instalar App
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="justify-start gap-2 text-xs"
+                onClick={handleUpdateClick}
+              >
+                <RefreshCw className="w-3.5 h-3.5 text-green-500" />
+                Atualizar
+              </Button>
+            </div>
             <Button
               variant="ghost"
               className="w-full justify-start text-muted-foreground hover:text-foreground"
