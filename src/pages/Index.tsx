@@ -544,6 +544,7 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
                         isEditingViaoPipeline={isEditingMessage && editTargetIndexRef.current === index}
                         canUndo={isLastAssistant && previousMessageContent !== null}
                         onUndo={handleUndoEdit}
+                        isMobileMode={mobileMode}
                       />
                     );
                   })}

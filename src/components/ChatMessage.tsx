@@ -4,6 +4,8 @@ import { Message } from "@/hooks/useChat";
 import { BookOpen, User, RefreshCw, Sparkles, MessageSquare, Copy, Check, Pencil, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { MobileEditSheet } from "./MobileEditSheet";
 
 interface ChatMessageProps {
   message: Message;
@@ -14,6 +16,7 @@ interface ChatMessageProps {
   isEditingViaoPipeline?: boolean;
   canUndo?: boolean;
   onUndo?: () => void;
+  isMobileMode?: boolean;
 }
 
 // Parse content into paragraphs for better reading
@@ -44,7 +47,8 @@ export const ChatMessage = memo(function ChatMessage({
   showActions = true,
   isEditingViaoPipeline = false,
   canUndo = false,
-  onUndo
+  onUndo,
+  isMobileMode = false
 }: ChatMessageProps) {
   const isUser = message.role === "user";
   const [showEditInput, setShowEditInput] = useState(false);
@@ -56,6 +60,11 @@ export const ChatMessage = memo(function ChatMessage({
   const [editingSelection, setEditingSelection] = useState(false);
   const [selectionEditText, setSelectionEditText] = useState("");
   const narrativeRef = useRef<HTMLDivElement>(null);
+  
+  // Mobile edit sheet state
+  const [mobileEditOpen, setMobileEditOpen] = useState(false);
+  const [mobileEditType, setMobileEditType] = useState<"rewrite" | "expand" | "custom" | "selection">("custom");
+  const [mobileSelectedText, setMobileSelectedText] = useState("");
 
   // Memoize formatted content to prevent re-renders
   const formattedContent = useMemo(() => {
@@ -64,12 +73,27 @@ export const ChatMessage = memo(function ChatMessage({
   }, [message.content, isUser]);
 
   const handleQuickEdit = (option: typeof quickEditOptions[0]) => {
-    if (option.prompt) {
+    if (isMobileMode) {
+      // On mobile, open the edit sheet
+      setMobileEditType(option.id as "rewrite" | "expand" | "custom");
+      setMobileEditOpen(true);
+    } else if (option.prompt) {
       // Use pipeline edit for all quick edits (full rewrite with loading bar)
       onRequestPipelineEdit?.(option.prompt);
     } else {
       setShowEditInput(true);
     }
+  };
+
+  const handleMobileEditSubmit = (prompt: string) => {
+    onRequestPipelineEdit?.(prompt);
+  };
+
+  const handleMobileSelectionEdit = () => {
+    setMobileSelectedText(selectedText);
+    setMobileEditType("selection");
+    setMobileEditOpen(true);
+    setShowSelectionPopup(false);
   };
 
   const handleCustomEdit = () => {
@@ -115,8 +139,12 @@ export const ChatMessage = memo(function ChatMessage({
   }, []);
 
   const handleSelectionEdit = () => {
-    setEditingSelection(true);
-    setShowSelectionPopup(false);
+    if (isMobileMode) {
+      handleMobileSelectionEdit();
+    } else {
+      setEditingSelection(true);
+      setShowSelectionPopup(false);
+    }
   };
 
   const submitSelectionEdit = () => {
@@ -254,31 +282,49 @@ IMPORTANTE: Retorne o texto COMPLETO reescrito, mantendo tudo igual exceto pelo 
 
           {/* Quick Edit Actions */}
           {!isStreaming && showActions && onRequestPipelineEdit && (
-            <div className="mt-4 sm:mt-6 pt-3 sm:pt-4 border-t border-border/30">
+            <div className={cn(
+              "mt-4 pt-3 border-t border-border/30",
+              isMobileMode ? "mt-5 pt-4" : "sm:mt-6 sm:pt-4"
+            )}>
               {!showEditInput ? (
-                <div className="flex flex-wrap gap-1.5 sm:gap-2 items-center">
-                  <span className="text-xs text-muted-foreground mr-1 sm:mr-2 self-center hidden sm:inline">Não gostou?</span>
+                <div className={cn(
+                  "flex flex-wrap items-center",
+                  isMobileMode ? "gap-2" : "gap-1.5 sm:gap-2"
+                )}>
+                  {!isMobileMode && (
+                    <span className="text-xs text-muted-foreground mr-1 sm:mr-2 self-center hidden sm:inline">Não gostou?</span>
+                  )}
                   {canUndo && onUndo && (
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
                       onClick={onUndo}
-                      className="h-6 sm:h-7 px-2 sm:px-3 text-xs text-amber-600 hover:text-amber-700 hover:bg-amber-500/10"
+                      className={cn(
+                        "text-amber-600 hover:text-amber-700 border-amber-500/30 hover:bg-amber-500/10",
+                        isMobileMode 
+                          ? "h-10 px-4 text-sm gap-2 flex-1 min-w-[120px]" 
+                          : "h-6 sm:h-7 px-2 sm:px-3 text-xs"
+                      )}
                     >
-                      <Undo2 className="w-3 h-3 sm:mr-1.5" />
-                      <span className="hidden sm:inline">Desfazer</span>
+                      <Undo2 className={isMobileMode ? "w-4 h-4" : "w-3 h-3 sm:mr-1.5"} />
+                      {isMobileMode ? "Desfazer" : <span className="hidden sm:inline">Desfazer</span>}
                     </Button>
                   )}
                   {quickEditOptions.map((option) => (
                     <Button
                       key={option.id}
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
                       onClick={() => handleQuickEdit(option)}
-                      className="h-6 sm:h-7 px-2 sm:px-3 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary/50"
+                      className={cn(
+                        "border-border/50 hover:bg-secondary/50",
+                        isMobileMode 
+                          ? "h-10 px-4 text-sm gap-2 flex-1 min-w-[100px]" 
+                          : "h-6 sm:h-7 px-2 sm:px-3 text-xs text-muted-foreground hover:text-foreground"
+                      )}
                     >
-                      <option.icon className="w-3 h-3 sm:mr-1.5" />
-                      <span className="hidden sm:inline">{option.label}</span>
+                      <option.icon className={isMobileMode ? "w-4 h-4" : "w-3 h-3 sm:mr-1.5"} />
+                      {isMobileMode ? option.label : <span className="hidden sm:inline">{option.label}</span>}
                     </Button>
                   ))}
                 </div>
@@ -309,6 +355,17 @@ IMPORTANTE: Retorne o texto COMPLETO reescrito, mantendo tudo igual exceto pelo 
             </div>
           )}
         </div>
+      )}
+
+      {/* Mobile Edit Sheet */}
+      {isMobileMode && (
+        <MobileEditSheet
+          open={mobileEditOpen}
+          onOpenChange={setMobileEditOpen}
+          onSubmit={handleMobileEditSubmit}
+          selectedText={mobileSelectedText}
+          editType={mobileEditType}
+        />
       )}
     </div>
   );
