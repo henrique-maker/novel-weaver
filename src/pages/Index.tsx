@@ -6,6 +6,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { useGenerationPipeline } from "@/hooks/useGenerationPipeline";
 import { useSwipeGesture } from "@/hooks/useSwipeGesture";
 import { useMobileSettings } from "@/hooks/useMobileSettings";
+import { useKeyboardVisible } from "@/hooks/useKeyboardVisible";
 import { ChatMessage } from "@/components/ChatMessage";
 import { ChatInput } from "@/components/ChatInput";
 import { ChatHeader } from "@/components/ChatHeader";
@@ -67,6 +68,9 @@ const Index = () => {
 
   // Mobile settings
   const mobileSettings = useMobileSettings();
+  
+  // Detect keyboard visibility for mobile layout adjustments
+  const { isKeyboardVisible } = useKeyboardVisible();
 
   const wasLoadingRef = useRef(false);
   const pendingContextPersistRef = useRef<StoryContextData | null>(null);
@@ -466,6 +470,7 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
           "flex min-h-screen w-full bg-background transition-all duration-300",
           focusMode && 'focus-reading-mode',
           mobileMode && 'mobile-optimized-mode',
+          mobileMode && isKeyboardVisible && 'mobile-keyboard-open',
           mobileSettings.fullscreenReading && mobileMode && 'mobile-fullscreen-reading',
           readingThemeClass
         )}
@@ -554,10 +559,14 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
             </div>
           </main>
           <footer className={cn(
-            "sticky bottom-0 bg-gradient-to-t from-background via-background to-transparent pt-6 pb-4 px-4",
-            mobileMode && "pb-20" // Extra padding for FAB
+            "sticky bottom-0 z-20 bg-gradient-to-t from-background via-background to-transparent pt-4 pb-4 px-4",
+            mobileMode && !isKeyboardVisible && "pb-24", // Extra padding for FAB when keyboard closed
+            mobileMode && isKeyboardVisible && "pb-2 pt-2 bg-background border-t border-border" // Compact mode when keyboard open
           )}>
-            <div className="max-w-3xl mx-auto space-y-3">
+            <div className={cn(
+              "max-w-3xl mx-auto",
+              mobileMode && isKeyboardVisible ? "space-y-1" : "space-y-3"
+            )}>
               {/* Save indicator */}
               {showSaveIndicator && (
                 <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground save-indicator">
@@ -628,8 +637,8 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
             </div>
           </footer>
 
-          {/* Mobile FAB */}
-          {mobileMode && (
+          {/* Mobile FAB - hide when keyboard is open */}
+          {mobileMode && !isKeyboardVisible && (
             <MobileFAB
               onNewStory={handleCreateStory}
               onContinue={handleContinueChapter}

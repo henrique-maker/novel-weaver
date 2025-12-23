@@ -366,6 +366,47 @@
     padding-bottom: 0;
   }
 
+  /* Mobile keyboard open state */
+  .mobile-keyboard-open {
+    /* Prevent iOS Safari from messing with scroll */
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .mobile-keyboard-open main {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mobile-keyboard-open header {
+    /* Hide header when keyboard is open to maximize space */
+    display: none;
+  }
+
+  .mobile-keyboard-open footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: hsl(var(--background));
+    border-top: 1px solid hsl(var(--border));
+    padding: 0.5rem !important;
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom)) !important;
+    z-index: 50;
+  }
+
+  .mobile-keyboard-open .narrative-text {
+    padding-bottom: 120px; /* Space for footer */
+  }
+
+  /* Compact input when keyboard is open */
+  .mobile-keyboard-open .mobile-voice-input textarea {
+    min-height: 44px !important;
+    max-height: 80px !important;
+  }
+
   /* Auto-save indicator animation */
   @keyframes saveIndicator {
     0%, 100% {
