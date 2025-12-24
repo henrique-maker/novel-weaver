@@ -7,6 +7,7 @@ import { useGenerationPipeline } from "@/hooks/useGenerationPipeline";
 import { useSwipeGesture } from "@/hooks/useSwipeGesture";
 import { useMobileSettings } from "@/hooks/useMobileSettings";
 import { useKeyboardVisible } from "@/hooks/useKeyboardVisible";
+import { usePWAUpdate } from "@/hooks/usePWAUpdate";
 import { ChatMessage } from "@/components/ChatMessage";
 import { ChatInput } from "@/components/ChatInput";
 import { ChatHeader } from "@/components/ChatHeader";
@@ -25,6 +26,7 @@ import { MobileDrawer, MobileMenuTrigger } from "@/components/MobileDrawer";
 import { MobileFAB } from "@/components/MobileFAB";
 import { MobileReadingControls } from "@/components/MobileReadingControls";
 import { MobileVoiceInput } from "@/components/MobileVoiceInput";
+import PWAUpdateIndicator from "@/components/PWAUpdateIndicator";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -71,6 +73,9 @@ const Index = () => {
   
   // Detect keyboard visibility for mobile layout adjustments
   const { isKeyboardVisible } = useKeyboardVisible();
+  
+  // PWA update management
+  const { updateAvailable, triggerUpdate } = usePWAUpdate();
 
   const wasLoadingRef = useRef(false);
   const pendingContextPersistRef = useRef<StoryContextData | null>(null);
@@ -509,6 +514,9 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
               onUpdateTitle={handleUpdateTitle}
             />
             <div className="flex items-center gap-1 ml-auto">
+              {mobileMode && updateAvailable && (
+                <PWAUpdateIndicator visible={true} onUpdate={triggerUpdate} />
+              )}
               {mobileMode && (
                 <Button
                   variant="ghost"

@@ -1,47 +1,11 @@
-import { useEffect, useState } from "react";
 import { RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useRegisterSW } from "virtual:pwa-register/react";
+import { usePWAUpdate } from "@/hooks/usePWAUpdate";
 
 const PWAUpdateNotification = () => {
-  const [showUpdate, setShowUpdate] = useState(false);
+  const { updateAvailable, triggerUpdate, dismissUpdate } = usePWAUpdate();
 
-  const {
-    needRefresh: [needRefresh, setNeedRefresh],
-    updateServiceWorker,
-  } = useRegisterSW({
-    onRegisteredSW(swUrl, registration) {
-      console.log("SW registrado:", swUrl);
-      
-      // Check for updates periodically (every 1 hour)
-      if (registration) {
-        setInterval(() => {
-          registration.update();
-        }, 60 * 60 * 1000);
-      }
-    },
-    onRegisterError(error) {
-      console.error("Erro ao registrar SW:", error);
-    },
-  });
-
-  useEffect(() => {
-    if (needRefresh) {
-      setShowUpdate(true);
-    }
-  }, [needRefresh]);
-
-  const handleUpdate = () => {
-    updateServiceWorker(true);
-    setShowUpdate(false);
-  };
-
-  const handleDismiss = () => {
-    setShowUpdate(false);
-    setNeedRefresh(false);
-  };
-
-  if (!showUpdate) return null;
+  if (!updateAvailable) return null;
 
   return (
     <div className="fixed bottom-4 left-4 right-4 z-[100] md:left-auto md:right-4 md:max-w-sm animate-in slide-in-from-bottom-4 duration-300">
@@ -57,7 +21,7 @@ const PWAUpdateNotification = () => {
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={handleUpdate}
+                onClick={triggerUpdate}
                 className="h-8 text-xs gap-1.5"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -66,7 +30,7 @@ const PWAUpdateNotification = () => {
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={handleDismiss}
+                onClick={dismissUpdate}
                 className="h-8 text-xs text-primary-foreground/80 hover:text-primary-foreground hover:bg-primary-foreground/10"
               >
                 Depois
@@ -76,7 +40,7 @@ const PWAUpdateNotification = () => {
           <Button
             size="icon"
             variant="ghost"
-            onClick={handleDismiss}
+            onClick={dismissUpdate}
             className="h-6 w-6 text-primary-foreground/60 hover:text-primary-foreground hover:bg-primary-foreground/10 -mr-1 -mt-1"
           >
             <X className="h-4 w-4" />
