@@ -149,15 +149,21 @@ REGRAS DE REVISÃO
 • Mantenha tom e gênero original
 
 ═══════════════════════════════════════════════════════════════════════════════
-FORMATO DE SAÍDA
+FORMATO DE SAÍDA - REGRA CRÍTICA
 ═══════════════════════════════════════════════════════════════════════════════
 
-Primeiro, apresente um BREVE RESUMO das melhorias aplicadas (máximo 4 linhas):
-- O que foi fortalecido
-- O que foi corrigido
-- Sentidos adicionados (se aplicável)
+**FAÇA TODA A ANÁLISE DAS 3 CAMADAS INTERNAMENTE.**
 
-Depois, retorne o CAPÍTULO REVISADO COMPLETO.`;
+O output deve ser EXCLUSIVAMENTE o texto narrativo revisado:
+- NÃO inclua resumos de melhorias
+- NÃO inclua análises ou comentários
+- NÃO inclua checklists ou verificações
+- NÃO inclua cabeçalhos como "## TEXTO REVISADO" ou "## CAMADA 1"
+- NÃO inclua explicações sobre o que foi corrigido
+- NÃO inclua nenhum meta-comentário sobre a escrita
+
+Comece DIRETAMENTE com o texto narrativo revisado.
+O texto deve estar PRONTO PARA CÓPIA E USO IMEDIATO, sem necessidade de edição.`;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -201,7 +207,7 @@ serve(async (req) => {
         model: "google/gemini-2.5-flash",
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: `Aplique a revisão em 3 camadas (Escritor → Editor → Leitor Beta) no seguinte capítulo:${contextHint}\n\n---\n\n${chapterText}` },
+          { role: "user", content: `Aplique a revisão em 3 camadas INTERNAMENTE e retorne APENAS o texto narrativo revisado, sem nenhum comentário, análise ou cabeçalho:\n\n${chapterText}` },
         ],
         stream: true,
         max_tokens: 10000,

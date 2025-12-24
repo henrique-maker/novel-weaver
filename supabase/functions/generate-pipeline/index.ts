@@ -181,6 +181,8 @@ ${profileSection}
 ❌ Pressa não justificada pelo ritmo
 ❌ Escrever em terceira pessoa (SEMPRE primeira pessoa)
 ❌ Conectores de compressão desnecessários
+❌ Comentários sobre a escrita ou análises
+❌ Meta-comentários de qualquer tipo
 
 ## GANCHO FINAL
 A cena DEVE terminar com o tipo de gancho especificado no plano:
@@ -188,6 +190,15 @@ A cena DEVE terminar com o tipo de gancho especificado no plano:
 - Expectativa futura
 - Informação incompleta
 - Imagem ou pensamento marcante
+
+## FORMATO DE SAÍDA - REGRA CRÍTICA
+**GERE APENAS O TEXTO NARRATIVO FINAL.**
+- NÃO inclua análises ou comentários
+- NÃO inclua explicações de técnicas
+- NÃO inclua checklists
+- NÃO inclua cabeçalhos de seção
+- Comece DIRETAMENTE com a narrativa
+- O texto deve estar PRONTO PARA USO IMEDIATO
 
 Agora, ESCREVA seguindo o PLANO e os BEATS fornecidos.`;
 };
@@ -272,7 +283,22 @@ A cena só está FINALIZADA quando:
 • FORTALEÇA emoções fracas
 • EXPANDA beats apressados
 
-Retorne o texto revisado completo, aplicando TODAS as correções.`;
+═══════════════════════════════════════════════════════════════════════════════
+FORMATO DE SAÍDA - REGRA CRÍTICA
+═══════════════════════════════════════════════════════════════════════════════
+
+**FAÇA TODA A ANÁLISE DAS 3 CAMADAS INTERNAMENTE.**
+
+O output deve ser EXCLUSIVAMENTE o texto narrativo revisado:
+- NÃO inclua análises ou comentários sobre a escrita
+- NÃO inclua resumos de melhorias aplicadas
+- NÃO inclua checklists ou verificações
+- NÃO inclua cabeçalhos como "## TEXTO REVISADO" ou "## CAMADA 1"
+- NÃO inclua explicações sobre o que foi corrigido
+- NÃO inclua nenhum meta-comentário
+
+Comece DIRETAMENTE com o texto narrativo revisado.
+O texto deve estar PRONTO PARA CÓPIA E USO IMEDIATO.`;
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // CONFIGURAÇÃO DE MODELOS
@@ -434,7 +460,7 @@ serve(async (req) => {
 
           // Stage 3: Review with 3-layer system
           sendEvent("reviewing", { status: "started", message: "Revisando em 3 camadas (Escritor → Editor → Leitor Beta)..." });
-          const reviewPrompt = `## PLANO ORIGINAL (para referência de arco emocional e gancho):\n\n${plan}\n\n---\n\n## TEXTO PARA REVISAR:\n\n${draft}`;
+          const reviewPrompt = `Revise o texto abaixo aplicando as 3 camadas INTERNAMENTE. Retorne APENAS o texto narrativo revisado, sem comentários ou análises:\n\n${draft}`;
           const finalText = await callAI(LOVABLE_API_KEY, REVIEW_PROMPT, reviewPrompt, maxTokens + 2000, false);
           sendEvent("reviewing", { status: "completed", result: finalText });
 
