@@ -497,7 +497,7 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
         <div className="flex-1 flex flex-col min-w-0">
           <header
             className={cn(
-              "sticky top-0 z-10 flex items-center gap-2 bg-background/80 backdrop-blur-md border-b border-border",
+              "sticky top-0 z-50 flex items-center gap-2 bg-background/95 backdrop-blur-md border-b border-border",
               "px-4 pb-3",
               mobileMode
                 ? "pt-[calc(env(safe-area-inset-top,0px)+0.75rem)]"
