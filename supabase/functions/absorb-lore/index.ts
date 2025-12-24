@@ -5,30 +5,131 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const SYSTEM_PROMPT = `Você é um assistente que extrai informações de worldbuilding de forma CONCISA.
+// ═══════════════════════════════════════════════════════════════════════════════
+// SISTEMA DE ABSORÇÃO DE LORE COM CLASSIFICAÇÃO NARRATIVA
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const SYSTEM_PROMPT = `Você é um assistente especializado em extração e CLASSIFICAÇÃO de worldbuilding para Light Novels.
+
+═══════════════════════════════════════════════════════════════════════════════
+PARTE 1: EXTRAÇÃO DE INFORMAÇÕES
+═══════════════════════════════════════════════════════════════════════════════
 
 Analise o texto e extraia informações nas categorias:
+
 1. **personagens**: APENAS personagens com nome próprio (não raças)
-2. **locais**: Lugares específicos (tavernas, guildas, masmorras)
-3. **cidades**: Cidades, vilas, reinos
-4. **habilidades**: Sistemas de magia, poderes, técnicas
-5. **criaturas**: Raças inteligentes (humanos, elfos, vampiros, dragões) E monstros
+2. **locais**: Lugares específicos (tavernas, guildas, masmorras, salas)
+3. **cidades**: Cidades, vilas, reinos, países
+4. **habilidades**: Sistemas de magia, poderes, técnicas, skills
+5. **criaturas**: Raças inteligentes (humanos, elfos, vampiros) E monstros
 
-REGRAS:
+⚠️ REGRAS DE EXTRAÇÃO:
 - Descrições curtas: máximo 1-2 frases
-- Extraia apenas o essencial
+- Extraia apenas o essencial que é ÚTIL para continuidade
 - Dragões, elfos, vampiros = criaturas, não personagens
+- Personagens precisam ter NOME PRÓPRIO
 
-Responda APENAS com JSON válido:
+═══════════════════════════════════════════════════════════════════════════════
+PARTE 2: CLASSIFICAÇÃO NARRATIVA DE CADA ELEMENTO
+═══════════════════════════════════════════════════════════════════════════════
+
+Para CADA elemento extraído, classifique seu papel narrativo:
+
+🎨 **DECORATIVO**: Elemento de ambientação sem função na trama
+   - Serve para criar atmosfera
+   - Pode ser ignorado sem prejuízo
+   - Exemplo: "a taverna tinha mesas de carvalho escuro"
+
+⚙️ **FUNCIONAL**: Elemento que move ou suporta a trama
+   - Necessário para entender eventos
+   - Personagens importantes, locais-chave, habilidades usadas
+   - Exemplo: "a Guilda dos Caçadores onde o protagonista trabalha"
+
+🔮 **FORESHADOWING**: Elemento que sugere eventos futuros
+   - Menções aparentemente casuais que podem ser importantes depois
+   - Detalhes misteriosos, reações estranhas
+   - Exemplo: "a cicatriz em forma de lua que ele esconde"
+
+═══════════════════════════════════════════════════════════════════════════════
+PARTE 3: ANÁLISE DE ARCOS E RELACIONAMENTOS
+═══════════════════════════════════════════════════════════════════════════════
+
+Além da extração, identifique:
+
+**Arcos Emocionais Detectados:**
+- Qual é o estado emocional atual do protagonista?
+- Há conflitos internos em andamento?
+- Que relacionamentos estão em desenvolvimento?
+
+**Elementos de Tensão:**
+- Conflitos abertos
+- Mistérios não resolvidos
+- Promessas/expectativas criadas
+
+**Atmosfera Dominante:**
+- Tom geral da narrativa (sombrio, épico, leve, etc.)
+
+═══════════════════════════════════════════════════════════════════════════════
+FORMATO DE RESPOSTA
+═══════════════════════════════════════════════════════════════════════════════
+
+Responda APENAS com JSON válido no formato:
+
 {
-  "summary": "Resumo em 2-3 frases",
-  "tags": ["tag1", "tag2"],
-  "personagens": [{"name": "Nome", "description": "Descrição curta"}],
-  "locais": [{"name": "Nome", "description": "Descrição curta"}],
-  "cidades": [{"name": "Nome", "description": "Descrição curta"}],
-  "habilidades": [{"name": "Nome", "description": "Descrição curta"}],
-  "criaturas": [{"name": "Nome", "description": "Descrição curta"}]
-}`;
+  "summary": "Resumo do que acontece em 2-3 frases",
+  "tags": ["gênero1", "tema1", "tom"],
+  "atmosfera": "Tom narrativo dominante",
+  "arco_emocional": "Estado emocional atual do protagonista",
+  "conflitos_abertos": ["conflito1", "conflito2"],
+  "personagens": [
+    {
+      "name": "Nome",
+      "description": "Descrição curta",
+      "role": "funcional|decorativo|foreshadowing",
+      "emotional_state": "Estado emocional atual (se relevante)"
+    }
+  ],
+  "locais": [
+    {
+      "name": "Nome",
+      "description": "Descrição curta",
+      "role": "funcional|decorativo|foreshadowing"
+    }
+  ],
+  "cidades": [
+    {
+      "name": "Nome",
+      "description": "Descrição curta",
+      "role": "funcional|decorativo|foreshadowing"
+    }
+  ],
+  "habilidades": [
+    {
+      "name": "Nome",
+      "description": "Descrição curta",
+      "role": "funcional|decorativo|foreshadowing"
+    }
+  ],
+  "criaturas": [
+    {
+      "name": "Nome",
+      "description": "Descrição curta",
+      "role": "funcional|decorativo|foreshadowing"
+    }
+  ],
+  "foreshadowing_detectado": [
+    {
+      "elemento": "Descrição do elemento",
+      "possivel_significado": "O que pode indicar"
+    }
+  ]
+}
+
+⚠️ IMPORTANTE:
+- Se um campo não tiver dados, use array vazio []
+- Descrições CONCISAS (máx 2 frases)
+- Priorize elementos FUNCIONAIS sobre decorativos
+- Identifique foreshadowing mesmo que sutil`;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -50,7 +151,7 @@ serve(async (req) => {
       });
     }
 
-    console.log("Absorbing lore, text length:", loreText.length);
+    console.log("Absorbing lore with narrative classification, text length:", loreText.length);
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -62,9 +163,9 @@ serve(async (req) => {
         model: "google/gemini-2.5-flash",
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: `Extraia informações deste texto (seja conciso):\n\n${loreText.slice(0, 8000)}` },
+          { role: "user", content: `Extraia e CLASSIFIQUE as informações narrativas deste texto:\n\n${loreText.slice(0, 12000)}` },
         ],
-        max_tokens: 4000,
+        max_tokens: 6000,
       }),
     });
 
@@ -104,13 +205,11 @@ serve(async (req) => {
         
         // Try to repair truncated JSON
         if (!jsonStr.endsWith("}")) {
-          // Count open brackets to determine what's missing
           const openBrackets = (jsonStr.match(/\[/g) || []).length;
           const closeBrackets = (jsonStr.match(/\]/g) || []).length;
           const openBraces = (jsonStr.match(/\{/g) || []).length;
           const closeBraces = (jsonStr.match(/\}/g) || []).length;
           
-          // Try to close truncated strings and arrays
           if (jsonStr.match(/"[^"]*$/)) {
             jsonStr += '"';
           }
@@ -124,25 +223,28 @@ serve(async (req) => {
       }
     } catch (parseError) {
       console.error("Failed to parse lore JSON:", parseError);
-      // Return partial data if possible
       return new Response(JSON.stringify({ 
         summary: "",
         tags: [],
+        atmosfera: "",
+        arco_emocional: "",
+        conflitos_abertos: [],
         personagens: [],
         locais: [],
         cidades: [],
         habilidades: [],
         criaturas: [],
+        foreshadowing_detectado: [],
         _warning: "Resposta truncada, dados podem estar incompletos"
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    console.log("Successfully parsed lore with", 
+    console.log("Successfully parsed lore with classification:", 
       parsedLore.personagens?.length || 0, "characters,",
       parsedLore.locais?.length || 0, "locations,",
-      parsedLore.cidades?.length || 0, "cities"
+      parsedLore.foreshadowing_detectado?.length || 0, "foreshadowing elements"
     );
 
     return new Response(JSON.stringify(parsedLore), {

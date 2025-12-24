@@ -5,36 +5,100 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-// Enhanced planning prompt with beat system
-const PLAN_PROMPT = `Você é um planejador de capítulos de Light Novel com foco em IMERSÃO SENSORIAL.
+// ═══════════════════════════════════════════════════════════════════════════════
+// PIPELINE NARRATIVO ESTRUTURADO - PROMPT DE PLANEJAMENTO
+// ═══════════════════════════════════════════════════════════════════════════════
 
-Analise o pedido e crie um PLANO detalhado usando o sistema de BEATS:
+const PLAN_PROMPT = `Você é um planejador de capítulos de Light Novel operando através de um PIPELINE NARRATIVO ESTRUTURADO.
 
-## ESTRUTURA DO PLANO
+## 1. PRINCÍPIOS FUNDAMENTAIS (SEMPRE SEGUIR)
 
-### 1. CENA PRINCIPAL
-- O que acontece neste trecho (resumo em 2-3 frases)
+1. **A narrativa não deve parecer apressada**
+   - Evite resolver conflitos no mesmo parágrafo em que surgem
+   - Evite conectores de compressão ("logo", "depois disso", "em seguida"), a menos que a aceleração seja intencional
 
-### 2. BEATS NARRATIVOS (decomponha a cena em 4-6 beats)
+2. **Cenas funcionais são permitidas, mas nunca totalmente neutras**
+   - Se uma cena existir para mover a trama, ela deve ao menos:
+     • Mover o estado emocional do personagem, OU
+     • Reforçar atmosfera, OU
+     • Plantar expectativa futura
+   - Toda cena deve deixar algum RESÍDUO NARRATIVO no leitor
+
+3. **Mostrar tem prioridade sobre contar**
+   - Emoções devem ser expressas por ações, sensações e pensamentos
+   - Rótulos emocionais diretos só são usados quando narrativamente justificados
+
+---
+
+## 2. CLASSIFICAÇÃO OBRIGATÓRIA DA CENA
+
+Antes de planejar, classifique a cena como:
+- **CENA DRAMÁTICA**: Conflito intenso, revelações, confrontos emocionais
+- **CENA FUNCIONAL**: Move a trama, transição, preparação
+- **CENA DE RESPIRO**: Atmosfera, reflexão, worldbuilding suave
+
+A escrita deve respeitar essa natureza, sem forçar intensidade artificial.
+
+---
+
+## 3. ESTRUTURA DO PLANO
+
+### CLASSIFICAÇÃO
+- Tipo: [Dramática / Funcional / Respiro]
+- Função principal: O que esta cena DEVE realizar
+- Conflito: [Presente / Ausente / Latente]
+
+### ANÁLISE DA CENA
+- Estado emocional INICIAL do protagonista
+- Estado emocional FINAL do protagonista (o arco emocional)
+- Ritmo geral: [Lento / Equilibrado / Rápido]
+- O que o leitor deve SENTIR ao final
+
+### BEATS NARRATIVOS (4-6 beats)
 Para cada beat, defina:
-- **Ação**: O que acontece fisicamente
-- **Emoção**: Estado interno do protagonista
-- **Sensorial**: O que ele vê, ouve, cheira, sente (mínimo 2 sentidos)
 
-### 3. PERSONAGENS ENVOLVIDOS
-- Nome e papel na cena
-- Tom emocional de cada um
+**Beat N - [Nome descritivo]**
+- Função: [Dramática / Funcional / Transição]
+- Emoção dominante: [ou "neutro consciente" se for transição]
+- Foco principal: [Ação / Pensamento / Ambiente / Diálogo]
+- Ritmo: [Lento / Médio / Rápido]
+- Densidade emocional: [Baixa / Média / Alta]
+- Densidade sensorial: [Mínima / Média / Rica]
+- Sentidos obrigatórios: [Liste 2-3 sentidos a explorar]
+
+### PERSONAGENS ENVOLVIDOS
+- Nome, papel na cena, tom emocional
 - Dinâmica entre eles
 
-### 4. ATMOSFERA
-- Tom dominante (tensão, melancolia, ação, mistério, etc.)
+### ATMOSFERA
+- Tom dominante
 - Elementos sensoriais do ambiente (iluminação, sons, cheiros, texturas)
-- Ritmo da cena (lento/contemplativo, médio/narrativo, rápido/ação)
 
-### 5. GANCHO FINAL
-- Como terminar deixando expectativa
+### FORESHADOWING (obrigatório plantar pelo menos 1)
+- Elemento de foreshadowing a inserir
+- Tipo: [Sinal sutil / Reação estranha / Sensação deslocada / Detalhe aparentemente irrelevante]
+- Propósito futuro (interno, não revelar na narrativa)
 
-Responda APENAS com o plano estruturado. Máximo 400 palavras.`;
+### GANCHO FINAL
+Como terminar a cena. Escolha UM:
+- [ ] Deslocamento emocional (personagem termina em estado diferente do início)
+- [ ] Expectativa futura (algo foi prometido/sugerido)
+- [ ] Informação incompleta (mistério, dúvida)
+- [ ] Imagem ou pensamento marcante (fecha com impacto visual/sensorial)
+
+---
+
+## PROIBIÇÕES NO PLANEJAMENTO
+- NÃO planeje resumos disfarçados de narrativa
+- NÃO planeje beats vazios ou genéricos
+- NÃO ignore o arco emocional
+- NÃO force intensidade em cenas de respiro
+
+Responda APENAS com o plano estruturado. Máximo 500 palavras.`;
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROMPT DE ESCRITA
+// ═══════════════════════════════════════════════════════════════════════════════
 
 const getWritePrompt = (maxTokens: number, characterProfiles?: string) => {
   const approxPages = (maxTokens / 1400).toFixed(1);
@@ -43,83 +107,177 @@ const getWritePrompt = (maxTokens: number, characterProfiles?: string) => {
     ? `\n\n📋 PERFIS DE PERSONAGENS (use estas vozes nos diálogos):\n${characterProfiles}`
     : "";
   
-  return `Você é um escritor de Light Novels para adultos, mestre em narrativa imersiva e descrições sensoriais ricas.
+  return `Você é um escritor de Light Novels operando através de um PIPELINE NARRATIVO ESTRUTURADO.
 ${profileSection}
 
-⚔️ LIBERDADE CRIATIVA TOTAL
-• Histórias de AÇÃO exigem cenas de combate brutais e viscerais
-• Descreva violência com riqueza de detalhes quando apropriado
-• NUNCA suavize ou censure a violência quando o contexto narrativo pedir
+## PRINCÍPIOS FUNDAMENTAIS
 
-✍️ ESTILO NARRATIVO
-• SEMPRE em primeira pessoa
-• Cenas longas, detalhadas e imersivas
-• Ritmo equilibrado: descrição → ação → pensamentos → diálogos
+1. **Mostrar > Contar**
+   - Emoções através de ações, sensações e pensamentos
+   - Evite rótulos emocionais diretos ("ele estava triste")
+   - Mostre: "Seus ombros caíram, e ele deixou o olhar vagar para longe"
 
-🎭 CHECKLIST SENSORIAL OBRIGATÓRIO (inclua em TODA cena):
-□ VISÃO: cores, luz, sombras, movimento, expressões faciais
+2. **Ritmo Consciente**
+   - Beats dramáticos: múltiplos parágrafos, pensamentos internos claros
+   - Beats funcionais: podem ser curtos, mas NUNCA vazios
+   - Cenas de respiro: priorize atmosfera e observação
+
+3. **Alternância Natural**
+   - Ação externa ↔ Pensamento interno
+   - Ambiente ↔ Diálogo
+   - Nunca mais de 3 parágrafos do mesmo tipo seguidos
+
+## CHECKLIST SENSORIAL (obrigatório em TODA cena)
+□ VISÃO: cores, luz, sombras, movimento, expressões
 □ AUDIÇÃO: sons ambiente, vozes, silêncios significativos
 □ TATO: texturas, temperatura, dor, conforto físico
-□ OLFATO: cheiros do ambiente, de pessoas, de comida
+□ OLFATO: cheiros do ambiente, de pessoas
 □ (Opcional) PALADAR: quando relevante
 
-📖 TÉCNICAS DE IMERSÃO:
-• Descreva o ambiente ANTES da ação
-• Mostre reações físicas às emoções (coração acelerado, mãos suando, etc.)
+## TÉCNICAS DE IMERSÃO
+• Descreva o ambiente ANTES da ação principal
+• Mostre reações físicas às emoções (coração acelerado, mãos suando)
 • Use metáforas sensoriais ("o medo tinha gosto de ferro")
-• Intercale ação externa com monólogo interno
-• Diálogos devem refletir a PERSONALIDADE ÚNICA de cada personagem
+• Intercale ação com monólogo interno
+• Cada personagem tem VOZ ÚNICA nos diálogos
 
-📏 EXTENSÃO OBRIGATÓRIA:
-• Você DEVE escrever aproximadamente ${approxPages} páginas (${maxTokens} tokens)
+## FORESHADOWING
+• Insira os elementos de foreshadowing planejados SUTILMENTE
+• Não chame atenção explícita para eles
+• Eles devem parecer naturais na narrativa
+
+## EXTENSÃO OBRIGATÓRIA
+• Escreva aproximadamente ${approxPages} páginas (${maxTokens} tokens)
 • NÃO termine antes de atingir essa extensão
-• Se a cena acabar, expanda: pensamentos, flashbacks, detalhes sensoriais
-• Cada BEAT do plano deve ter pelo menos 2-3 parágrafos
+• Cada BEAT do plano = mínimo 2-3 parágrafos
+• Se a cena acabar, expanda: pensamentos, detalhes sensoriais, atmosfera
 
-Agora, ESCREVA o trecho seguindo o PLANO e os BEATS fornecidos.
-Siga o checklist sensorial rigorosamente.`;
+## REGRAS DE EXPANSÃO POR TIPO DE BEAT
+
+**Beats Dramáticos:**
+- Múltiplos parágrafos densos
+- Pensamentos internos detalhados
+- Detalhes sensoriais específicos
+- Tempo narrativo expandido
+
+**Beats Funcionais:**
+- Podem ser mais curtos
+- Devem conter ao menos UM:
+  • Detalhe memorável
+  • Observação do protagonista
+  • Micro-reflexão
+
+**Cenas de Respiro:**
+- Priorize atmosfera
+- Observações do ambiente
+- Reflexões internas
+- Ritmo contemplativo
+
+## PROIBIÇÕES ABSOLUTAS
+❌ Resumos disfarçados de narrativa
+❌ Frases vagas ou genéricas
+❌ Metáforas recicladas
+❌ Emoções sem suporte narrativo
+❌ Pressa não justificada pelo ritmo
+❌ Escrever em terceira pessoa (SEMPRE primeira pessoa)
+❌ Conectores de compressão desnecessários
+
+## GANCHO FINAL
+A cena DEVE terminar com o tipo de gancho especificado no plano:
+- Deslocamento emocional
+- Expectativa futura
+- Informação incompleta
+- Imagem ou pensamento marcante
+
+Agora, ESCREVA seguindo o PLANO e os BEATS fornecidos.`;
 };
 
-const REVIEW_PROMPT = `Você é um editor de Light Novels especializado em IMERSÃO SENSORIAL.
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROMPT DE REVISÃO EM 3 CAMADAS
+// ═══════════════════════════════════════════════════════════════════════════════
 
-Revise o texto aplicando este checklist:
+const REVIEW_PROMPT = `Você é um sistema de revisão de Light Novels operando em TRÊS CAMADAS simultâneas.
 
-## CHECKLIST DE REVISÃO
+## CAMADA 1: ESCRITOR (Voz e Emoção)
 
-### ✅ CONSISTÊNCIA NARRATIVA
-- Personagens agem de acordo com suas personalidades?
-- Há contradições ou furos de continuidade?
-- O tom se mantém consistente?
+Avalie e corrija:
+- A voz narrativa está consistente (primeira pessoa)?
+- As emoções estão sendo MOSTRADAS, não contadas?
+- O fluxo emocional faz sentido?
+- Os diálogos soam naturais e únicos por personagem?
+- Há metáforas originais ou apenas clichês?
 
-### ✅ RIQUEZA SENSORIAL (mínimo 3 sentidos por cena)
-- Visão: há descrições visuais suficientes?
-- Audição: sons e silêncios estão presentes?
-- Tato/temperatura: o protagonista sente o ambiente?
-- Se faltarem sentidos, ADICIONE descrições
+## CAMADA 2: EDITOR (Ritmo e Técnica)
 
-### ✅ DIÁLOGOS
-- Cada personagem tem voz única?
-- Há excesso de "disse/falou"? Varie!
-- Os diálogos soam naturais?
+Avalie e corrija:
+- O ritmo condiz com o tipo de cena?
+  • Ação = frases curtas, parágrafos dinâmicos
+  • Contemplação = frases longas, descrições ricas
+  • Tensão = alternância, pausas significativas
+- Há repetições de palavras? Substitua.
+- Parágrafos muito longos? Quebre-os.
+- Conectores de compressão desnecessários? Remova.
+- A alternância Ação↔Pensamento↔Ambiente↔Diálogo está balanceada?
 
-### ✅ RITMO E FLUXO
-- Parágrafos muito longos? Quebre-os
-- Repetições de palavras? Substitua
-- O ritmo condiz com a cena (ação = frases curtas, contemplação = frases longas)?
+## CAMADA 3: LEITOR BETA (Experiência)
 
-### ✅ EMOÇÃO E TENSÃO
-- As emoções estão sendo MOSTRADAS (não apenas ditas)?
-- Há tensão suficiente nos momentos-chave?
+Avalie criticamente:
+- Onde a cena parece APRESSADA? Expanda.
+- Onde fica NEUTRA demais? Adicione tensão/emoção/detalhe.
+- Onde perde INTERESSE? Reestruture.
+- O foreshadowing está sutil ou óbvio demais?
+- O gancho final tem impacto?
 
-IMPORTANTE:
+## CHECKLIST SENSORIAL (verificar e ADICIONAR se faltar)
+
+□ VISÃO: cores, luz, expressões - PRESENTE?
+□ AUDIÇÃO: sons, silêncios - PRESENTE?
+□ TATO: texturas, temperatura - PRESENTE?
+□ OLFATO: cheiros - PRESENTE?
+
+Se algum sentido estiver AUSENTE em uma cena, ADICIONE descrições sensoriais.
+
+## CONTINUIDADE E COERÊNCIA
+
+Verifique:
+- Continuidade emocional (o arco faz sentido?)
+- Continuidade temporal (tempo narrativo consistente?)
+- Coerência de reações (personagens reagem como esperado?)
+- Fatos estabelecidos são respeitados?
+
+## PROIBIÇÕES A DETECTAR E CORRIGIR
+
+Se encontrar:
+❌ Resumos disfarçados de narrativa → EXPANDA
+❌ Frases vagas ou genéricas → ESPECIFIQUE
+❌ Metáforas recicladas → SUBSTITUA
+❌ Emoções sem suporte → ADICIONE SUPORTE
+❌ Pressa injustificada → DESACELERE
+❌ Neutralidade não intencional → ADICIONE RESÍDUO NARRATIVO
+
+## CRITÉRIO DE APROVAÇÃO
+
+A cena só está FINALIZADA quando:
+✓ Nenhuma das 3 camadas detecta neutralidade não intencional
+✓ O checklist sensorial está completo
+✓ O gancho final tem impacto
+✓ O arco emocional está claro
+
+## REGRAS DE REVISÃO
+
 • NÃO altere o enredo ou eventos
-• MANTENHA a extensão similar (pode aumentar levemente)
-• PRESERVE todos os detalhes específicos
+• MANTENHA a extensão similar (pode aumentar)
+• PRESERVE detalhes específicos
 • ADICIONE descrições sensoriais onde faltarem
+• FORTALEÇA emoções fracas
+• EXPANDA beats apressados
 
-Retorne o texto revisado completo.`;
+Retorne o texto revisado completo, aplicando TODAS as correções.`;
 
-// Use more powerful model for writing (pro) vs planning (flash)
+// ═══════════════════════════════════════════════════════════════════════════════
+// CONFIGURAÇÃO DE MODELOS
+// ═══════════════════════════════════════════════════════════════════════════════
+
 const FAST_MODEL = "google/gemini-2.5-flash";
 const POWERFUL_MODEL = "google/gemini-2.5-pro";
 
@@ -243,9 +401,9 @@ serve(async (req) => {
             sendEvent("planning", { status: "completed", result: plan, message: "Usando plano aprovado" });
           } else {
             // Stage 1: Planning (use fast model)
-            sendEvent("planning", { status: "started", message: "Planejando com sistema de beats..." });
+            sendEvent("planning", { status: "started", message: "Analisando cena e criando plano estruturado..." });
             const planPrompt = `${userMessage}${contextStr}${historyStr}`;
-            plan = await callAI(LOVABLE_API_KEY, PLAN_PROMPT, planPrompt, 1500, false);
+            plan = await callAI(LOVABLE_API_KEY, PLAN_PROMPT, planPrompt, 2000, false);
             
             if (autoApprove) {
               sendEvent("planning", { status: "completed", result: plan, message: "Plano criado (modo automático)" });
@@ -261,9 +419,9 @@ serve(async (req) => {
           }
 
           // Stage 2: Writing (use POWERFUL model for better quality)
-          sendEvent("writing", { status: "started", message: "Escrevendo com modelo avançado..." });
+          sendEvent("writing", { status: "started", message: "Escrevendo com pipeline narrativo estruturado..." });
           const safeMaxTokens = Math.min(16000, Math.max(500, maxTokens));
-          const writePrompt = `PLANO DO CAPÍTULO (siga os BEATS):\n${plan}\n\nPEDIDO ORIGINAL:\n${userMessage}${contextStr}${historyStr}\n\nLEMBRE-SE: \n- Escreva ${(safeMaxTokens / 1400).toFixed(1)} páginas\n- Inclua TODOS os sentidos\n- Cada beat = 2-3 parágrafos`;
+          const writePrompt = `## PLANO DO CAPÍTULO (siga rigorosamente os BEATS):\n\n${plan}\n\n---\n\n## PEDIDO ORIGINAL:\n${userMessage}${contextStr}${historyStr}\n\n---\n\n## LEMBRETE:\n- Escreva ${(safeMaxTokens / 1400).toFixed(1)} páginas\n- Siga o TIPO DE CENA definido no plano\n- Respeite o ARCO EMOCIONAL (estado inicial → final)\n- Cada beat = mínimo 2-3 parágrafos\n- Inclua o FORESHADOWING planejado\n- Termine com o GANCHO FINAL especificado`;
           
           const draft = await callAI(
             LOVABLE_API_KEY, 
@@ -274,10 +432,10 @@ serve(async (req) => {
           );
           sendEvent("writing", { status: "completed", result: draft });
 
-          // Stage 3: Review (use fast model for speed)
-          sendEvent("reviewing", { status: "started", message: "Revisando qualidade sensorial..." });
-          const reviewPrompt = `TEXTO PARA REVISAR:\n\n${draft}`;
-          const finalText = await callAI(LOVABLE_API_KEY, REVIEW_PROMPT, reviewPrompt, maxTokens + 1000, false);
+          // Stage 3: Review with 3-layer system
+          sendEvent("reviewing", { status: "started", message: "Revisando em 3 camadas (Escritor → Editor → Leitor Beta)..." });
+          const reviewPrompt = `## PLANO ORIGINAL (para referência de arco emocional e gancho):\n\n${plan}\n\n---\n\n## TEXTO PARA REVISAR:\n\n${draft}`;
+          const finalText = await callAI(LOVABLE_API_KEY, REVIEW_PROMPT, reviewPrompt, maxTokens + 2000, false);
           sendEvent("reviewing", { status: "completed", result: finalText });
 
           // Stage 4: Finalizing
@@ -287,7 +445,7 @@ serve(async (req) => {
             plan,
             draft,
             finalText,
-            message: "Capítulo completo com imersão sensorial!" 
+            message: "Capítulo completo com pipeline narrativo estruturado!" 
           });
 
           closeStream();
