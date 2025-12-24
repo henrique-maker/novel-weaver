@@ -165,13 +165,53 @@ O output deve ser EXCLUSIVAMENTE o texto narrativo revisado:
 Comece DIRETAMENTE com o texto narrativo revisado.
 O texto deve estar PRONTO PARA CÓPIA E USO IMEDIATO, sem necessidade de edição.`;
 
+const ANALYSIS_PROMPT = `Você é um sistema de análise de Light Novels operando em TRÊS CAMADAS. Sua função é APENAS ANALISAR o texto, sem reescrevê-lo.
+
+## FORMATO DE ANÁLISE
+
+Analise o texto e apresente um relatório estruturado:
+
+### 📝 CAMADA 1: ESCRITOR (Voz e Emoção)
+- **Voz narrativa**: [Consistente/Inconsistente] - [Comentário breve]
+- **Emoções mostradas vs contadas**: [Avaliação]
+- **Diálogos**: [Naturais/Artificiais] - [Comentário]
+- **Metáforas**: [Originais/Clichês] - [Exemplos]
+- **Pontos a melhorar**: [Lista]
+
+### ✏️ CAMADA 2: EDITOR (Ritmo e Técnica)
+- **Ritmo geral**: [Adequado/Apressado/Arrastado]
+- **Repetições encontradas**: [Lista de palavras repetidas]
+- **Parágrafos longos**: [Quantidade e localização]
+- **Alternância**: [Balanceada/Desbalanceada]
+- **Pontos a melhorar**: [Lista]
+
+### 👁️ CAMADA 3: LEITOR BETA (Experiência)
+- **Momentos apressados**: [Localização e sugestão]
+- **Momentos neutros**: [Localização e sugestão]
+- **Foreshadowing**: [Sutil/Óbvio/Ausente]
+- **Gancho final**: [Forte/Fraco] - [Comentário]
+- **Imersão**: [Mantida/Quebrada em X pontos]
+
+### 🎨 CHECKLIST SENSORIAL
+- □ VISÃO: [Presente ✓ / Ausente ✗] - [Exemplos]
+- □ AUDIÇÃO: [Presente ✓ / Ausente ✗] - [Exemplos]
+- □ TATO: [Presente ✓ / Ausente ✗] - [Exemplos]
+- □ OLFATO: [Presente ✓ / Ausente ✗] - [Exemplos]
+
+### 📊 RESUMO GERAL
+- **Pontos fortes**: [Lista dos melhores aspectos]
+- **Prioridades de melhoria**: [Top 3 itens mais importantes]
+- **Nota geral**: [1-10] - [Justificativa breve]
+
+Seja específico e dê exemplos do texto quando possível.`;
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { chapterText, storyContext } = await req.json();
+    const { chapterText, storyContext, analysisOnly } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     
     if (!LOVABLE_API_KEY) {
@@ -185,7 +225,10 @@ serve(async (req) => {
       });
     }
 
-    console.log("Revising chapter with 3-layer system, length:", chapterText.length);
+    console.log("Processing chapter:", { 
+      length: chapterText.length, 
+      analysisOnly: !!analysisOnly 
+    });
 
     // Build context hint
     let contextHint = "";
@@ -197,6 +240,12 @@ serve(async (req) => {
       if (parts.length) contextHint = `\n\nCONTEXTO (para referência de nomes e continuidade):\n${parts.join("\n")}`;
     }
 
+    // Choose prompt based on mode
+    const systemPrompt = analysisOnly ? ANALYSIS_PROMPT : SYSTEM_PROMPT;
+    const userPrompt = analysisOnly 
+      ? `Analise o texto abaixo usando as 3 camadas e retorne um relatório detalhado:${contextHint}\n\n${chapterText}`
+      : `Aplique a revisão em 3 camadas INTERNAMENTE e retorne APENAS o texto narrativo revisado, sem nenhum comentário, análise ou cabeçalho:${contextHint}\n\n${chapterText}`;
+
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -206,11 +255,11 @@ serve(async (req) => {
       body: JSON.stringify({
         model: "google/gemini-2.5-flash",
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: `Aplique a revisão em 3 camadas INTERNAMENTE e retorne APENAS o texto narrativo revisado, sem nenhum comentário, análise ou cabeçalho:\n\n${chapterText}` },
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
         ],
         stream: true,
-        max_tokens: 10000,
+        max_tokens: analysisOnly ? 4000 : 10000,
       }),
     });
 
