@@ -28,6 +28,8 @@ export function useGenerationPipeline() {
   const [draft, setDraft] = useState<string>("");
   const [finalText, setFinalText] = useState<string>("");
   const [awaitingApproval, setAwaitingApproval] = useState(false);
+  const [analysisResult, setAnalysisResult] = useState<string>("");
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const pendingRef = useRef<PendingPipeline | null>(null);
 
@@ -207,6 +209,75 @@ export function useGenerationPipeline() {
     addLog("Pipeline cancelado");
   }, [addLog]);
 
+  const runAnalysis = useCallback(async (textToAnalyze: string) => {
+    if (!textToAnalyze) return;
+    
+    setIsAnalyzing(true);
+    setAnalysisResult("");
+    
+    try {
+      const resp = await fetch(PIPELINE_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+        },
+        body: JSON.stringify({
+          analysisOnly: true,
+          textToAnalyze,
+        }),
+      });
+
+      if (!resp.ok) {
+        const data = await resp.json().catch(() => ({}));
+        throw new Error(data.error || "Erro na análise");
+      }
+
+      if (!resp.body) throw new Error("Sem resposta do servidor");
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+
+        let idx;
+        while ((idx = buffer.indexOf("\n\n")) !== -1) {
+          const chunk = buffer.slice(0, idx);
+          buffer = buffer.slice(idx + 2);
+
+          if (!chunk.startsWith("data: ")) continue;
+          const json = chunk.slice(6).trim();
+          if (json === "[DONE]") break;
+
+          try {
+            const event = JSON.parse(json);
+            if (event.stage === "analyzing" && event.status === "completed") {
+              setAnalysisResult(event.result || "");
+            } else if (event.stage === "done" && event.analysis) {
+              setAnalysisResult(event.analysis);
+            }
+          } catch {
+            // Ignore parse errors
+          }
+        }
+      }
+    } catch (e) {
+      console.error("Analysis error:", e);
+      toast({
+        variant: "destructive",
+        title: "Erro na análise",
+        description: (e as Error).message,
+      });
+    } finally {
+      setIsAnalyzing(false);
+    }
+  }, []);
+
   const reset = useCallback(() => {
     setCurrentStage("idle");
     setLogs([]);
@@ -214,6 +285,8 @@ export function useGenerationPipeline() {
     setDraft("");
     setFinalText("");
     setAwaitingApproval(false);
+    setAnalysisResult("");
+    setIsAnalyzing(false);
     pendingRef.current = null;
   }, []);
 
@@ -225,8 +298,11 @@ export function useGenerationPipeline() {
     draft,
     finalText,
     awaitingApproval,
+    analysisResult,
+    isAnalyzing,
     runPipeline,
     approvePlan,
+    runAnalysis,
     cancel,
     reset,
   };

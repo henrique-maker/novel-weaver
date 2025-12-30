@@ -45,6 +45,7 @@ import {
   Wand2,
   Clock,
   Users,
+  FileSearch,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
@@ -67,6 +68,7 @@ interface AppSidebarProps {
   onReviseChapter: () => void;
   onOpenTimeline: () => void;
   onOpenCharacterProfiles: () => void;
+  onOpenPipelineAnalysis: () => void;
   // Settings
   typingSpeed: TypingSpeed;
   maxTokens: number;
@@ -92,6 +94,7 @@ export function AppSidebar({
   onReviseChapter,
   onOpenTimeline,
   onOpenCharacterProfiles,
+  onOpenPipelineAnalysis,
   typingSpeed,
   maxTokens,
   displayMode,
@@ -186,6 +189,14 @@ export function AppSidebar({
             >
               <Users className="w-4 h-4 text-purple-400" />
               Perfis de Voz
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full justify-start gap-2 text-sm border-emerald-400/30 hover:bg-emerald-400/10"
+              onClick={onOpenPipelineAnalysis}
+            >
+              <FileSearch className="w-4 h-4 text-emerald-400" />
+              Analisar Texto
             </Button>
           </SidebarGroup>
         )}

@@ -301,6 +301,73 @@ Comece DIRETAMENTE com o texto narrativo revisado.
 O texto deve estar PRONTO PARA CÓPIA E USO IMEDIATO.`;
 
 // ═══════════════════════════════════════════════════════════════════════════════
+// PROMPT DE ANÁLISE DETALHADA (para exibição separada ao usuário)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const ANALYSIS_PROMPT = `Você é um sistema de análise de Light Novels operando em TRÊS CAMADAS.
+
+Analise o texto fornecido e gere um RELATÓRIO ESTRUTURADO com:
+
+## CAMADA 1: ESCRITOR (Voz e Emoção)
+
+- **Voz narrativa consistente (primeira pessoa)?** [Sim/Não + detalhes]
+- **Emoções sendo MOSTRADAS, não contadas?** [Avaliação + exemplos]
+- **Fluxo emocional faz sentido?** [Descrição do arco]
+- **Diálogos soam naturais e únicos por personagem?** [Avaliação]
+- **Metáforas originais ou apenas clichês?** [Exemplos]
+
+## CAMADA 2: EDITOR (Ritmo e Técnica)
+
+- **Ritmo condiz com a cena?** [Avaliação por tipo de momento]
+- **Repetições de palavras?** [Detectadas e sugeridas substituições]
+- **Parágrafos muito longos?** [Onde quebrar]
+- **Conectores de compressão desnecessários?** [Identificados]
+- **Alternância Ação↔Pensamento↔Ambiente↔Diálogo balanceada?** [Avaliação]
+
+## CAMADA 3: LEITOR BETA (Experiência)
+
+- **Onde a cena parece APRESSADA?** [Trechos + sugestões]
+- **Onde fica NEUTRA demais?** [Trechos + sugestões]
+- **Onde perde INTERESSE?** [Trechos + sugestões]
+- **O foreshadowing está sutil ou óbvio demais?** [Avaliação]
+- **O gancho final tem impacto?** [Sim/Não + justificativa]
+
+## CHECKLIST SENSORIAL
+
+□ VISÃO: [PRESENTE/AUSENTE + exemplos]
+□ AUDIÇÃO: [PRESENTE/AUSENTE + exemplos]
+□ TATO: [PRESENTE/AUSENTE + exemplos]
+□ OLFATO: [PRESENTE/AUSENTE + exemplos]
+
+## CONTINUIDADE E COERÊNCIA
+
+- **Continuidade emocional:** [Avaliação]
+- **Continuidade temporal:** [Avaliação]
+- **Coerência de reações:** [Avaliação]
+- **Fatos estabelecidos respeitados?** [Sim/Não]
+
+## PROIBIÇÕES DETECTADAS
+
+[Liste cada proibição encontrada e onde ocorre]
+❌ Resumos disfarçados de narrativa
+❌ Frases vagas ou genéricas
+❌ Metáforas recicladas
+❌ Emoções sem suporte
+❌ Pressa injustificada
+❌ Neutralidade não intencional
+
+## CRITÉRIO DE APROVAÇÃO
+
+✓/✗ Nenhuma das 3 camadas detecta neutralidade não intencional
+✓/✗ O checklist sensorial está completo
+✓/✗ O gancho final tem impacto
+✓/✗ O arco emocional está claro
+
+## RESUMO GERAL
+
+[Breve resumo das principais forças e áreas de melhoria do texto]`;
+
+// ═══════════════════════════════════════════════════════════════════════════════
 // CONFIGURAÇÃO DE MODELOS
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -387,6 +454,8 @@ serve(async (req) => {
       skipPlanning = false,
       autoApprove = false,
       characterProfiles,
+      analysisOnly = false,
+      textToAnalyze,
     } = await req.json();
     
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
@@ -420,6 +489,26 @@ serve(async (req) => {
         };
 
         try {
+          // Analysis-only mode: return detailed analysis report
+          if (analysisOnly && textToAnalyze) {
+            sendEvent("analyzing", { status: "started", message: "Gerando análise detalhada em 3 camadas..." });
+            const analysisResult = await callAI(
+              LOVABLE_API_KEY, 
+              ANALYSIS_PROMPT, 
+              `Analise o seguinte texto:\n\n${textToAnalyze}`, 
+              4000, 
+              false
+            );
+            sendEvent("analyzing", { status: "completed", result: analysisResult });
+            sendEvent("done", { 
+              status: "completed", 
+              analysis: analysisResult,
+              message: "Análise completa!" 
+            });
+            closeStream();
+            return;
+          }
+
           let plan: string;
 
           if (skipPlanning && approvedPlan) {

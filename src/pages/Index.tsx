@@ -22,6 +22,7 @@ import { GenerationStatusBar } from "@/components/GenerationStatusBar";
 import { GenerationPipeline } from "@/components/GenerationPipeline";
 import { PlanPreviewDialog } from "@/components/PlanPreviewDialog";
 import { CharacterProfilesDialog, CharacterProfile } from "@/components/CharacterProfilesDialog";
+import { PipelineAnalysisDialog } from "@/components/PipelineAnalysisDialog";
 import { MobileDrawer, MobileMenuTrigger } from "@/components/MobileDrawer";
 import { MobileFAB } from "@/components/MobileFAB";
 import { MobileReadingControls } from "@/components/MobileReadingControls";
@@ -57,6 +58,7 @@ const Index = () => {
   const [reviseOpen, setReviseOpen] = useState(false);
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [profilesOpen, setProfilesOpen] = useState(false);
+  const [pipelineAnalysisOpen, setPipelineAnalysisOpen] = useState(false);
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
   const [usePipeline, setUsePipeline] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
@@ -488,6 +490,7 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
             onContextChange={handleContextChange} onAbsorbLore={() => setAbsorbLoreOpen(true)}
             onReviseChapter={() => setReviseOpen(true)} onOpenTimeline={() => setTimelineOpen(true)}
             onOpenCharacterProfiles={() => setProfilesOpen(true)}
+            onOpenPipelineAnalysis={() => setPipelineAnalysisOpen(true)}
             typingSpeed={settings.typingSpeed} maxTokens={settings.maxTokens} displayMode={settings.displayMode}
             autoApprovePlan={settings.autoApprovePlan}
             onTypingSpeedChange={setTypingSpeed} onMaxTokensChange={setMaxTokens} onDisplayModeChange={setDisplayMode}
@@ -721,6 +724,14 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
         profiles={currentStory?.character_profiles || []}
         onChange={(profiles) => currentStory && updateStory(currentStory.id, { character_profiles: profiles } as any)}
       />
+      <PipelineAnalysisDialog
+        open={pipelineAnalysisOpen}
+        onOpenChange={setPipelineAnalysisOpen}
+        textToAnalyze={getLastChapterText()}
+        onAnalyze={() => pipeline.runAnalysis(getLastChapterText())}
+        analysisResult={pipeline.analysisResult}
+        isAnalyzing={pipeline.isAnalyzing}
+      />
       {/* Mobile Drawer */}
       <MobileDrawer
         open={mobileDrawerOpen}
@@ -737,6 +748,7 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
         onReviseChapter={() => setReviseOpen(true)}
         onOpenTimeline={() => setTimelineOpen(true)}
         onOpenCharacterProfiles={() => setProfilesOpen(true)}
+        onOpenPipelineAnalysis={() => setPipelineAnalysisOpen(true)}
         typingSpeed={settings.typingSpeed}
         maxTokens={settings.maxTokens}
         displayMode={settings.displayMode}

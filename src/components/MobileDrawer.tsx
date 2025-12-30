@@ -39,6 +39,7 @@ import {
   ChevronRight,
   Download,
   RefreshCw,
+  FileSearch,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
@@ -79,6 +80,7 @@ interface MobileDrawerProps {
   onReviseChapter: () => void;
   onOpenTimeline: () => void;
   onOpenCharacterProfiles: () => void;
+  onOpenPipelineAnalysis: () => void;
   // Settings
   typingSpeed: TypingSpeed;
   maxTokens: number;
@@ -105,6 +107,7 @@ export function MobileDrawer({
   onReviseChapter,
   onOpenTimeline,
   onOpenCharacterProfiles,
+  onOpenPipelineAnalysis,
   typingSpeed,
   maxTokens,
   displayMode,
@@ -217,6 +220,15 @@ export function MobileDrawer({
                     >
                       <Users className="w-3.5 h-3.5 text-purple-400" />
                       Perfis
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="justify-start gap-2 text-xs border-emerald-400/30 hover:bg-emerald-400/10 col-span-2"
+                      onClick={() => handleActionClick(onOpenPipelineAnalysis)}
+                    >
+                      <FileSearch className="w-3.5 h-3.5 text-emerald-400" />
+                      Analisar Texto
                     </Button>
                   </div>
                 </div>
