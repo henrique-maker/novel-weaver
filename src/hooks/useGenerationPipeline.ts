@@ -75,83 +75,99 @@ export function useGenerationPipeline() {
       const reader = resp.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
-      let localPlan = "";
-      let localDraft = "";
-      let localFinalText = "";
+          let localPlan = "";
+          let localDraft = "";
+          let localFinalText = "";
+          let localCritique = "";
+          let localRewritten = "";
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
 
-        buffer += decoder.decode(value, { stream: true });
+            buffer += decoder.decode(value, { stream: true });
 
-        let idx;
-        while ((idx = buffer.indexOf("\n\n")) !== -1) {
-          const chunk = buffer.slice(0, idx);
-          buffer = buffer.slice(idx + 2);
+            let idx;
+            while ((idx = buffer.indexOf("\n\n")) !== -1) {
+              const chunk = buffer.slice(0, idx);
+              buffer = buffer.slice(idx + 2);
 
-          if (!chunk.startsWith("data: ")) continue;
-          const json = chunk.slice(6).trim();
-          if (json === "[DONE]") break;
+              if (!chunk.startsWith("data: ")) continue;
+              const json = chunk.slice(6).trim();
+              if (json === "[DONE]") break;
 
-          try {
-            const event = JSON.parse(json);
+              try {
+                const event = JSON.parse(json);
 
-            if (event.stage === "planning") {
-              setCurrentStage("planning");
-              if (event.status === "started") addLog(event.message || "Planejando...");
-              if (event.status === "awaiting_approval" && event.result) {
-                localPlan = event.result;
-                setPlan(event.result);
-                setAwaitingApproval(true);
-                addLog("✓ Plano criado - aguardando aprovação");
-                options.onPlanReady?.(event.result);
+                if (event.stage === "planning") {
+                  setCurrentStage("planning");
+                  if (event.status === "started") addLog(event.message || "Planejando...");
+                  if (event.status === "awaiting_approval" && event.result) {
+                    localPlan = event.result;
+                    setPlan(event.result);
+                    setAwaitingApproval(true);
+                    addLog("✓ Plano criado - aguardando aprovação");
+                    options.onPlanReady?.(event.result);
+                  }
+                  if (event.status === "completed" && event.result) {
+                    localPlan = event.result;
+                    setPlan(event.result);
+                    addLog("✓ Plano aprovado (GPT-5)");
+                    options.onStageChange?.("planning", event.result);
+                  }
+                } else if (event.stage === "writing") {
+                  setCurrentStage("writing");
+                  if (event.status === "started") addLog(event.message || "Escrevendo...");
+                  if (event.status === "completed" && event.result) {
+                    localDraft = event.result;
+                    setDraft(event.result);
+                    addLog("✓ Rascunho criativo (Gemini Pro)");
+                    options.onStageChange?.("writing", event.result);
+                  }
+                } else if (event.stage === "critiquing") {
+                  setCurrentStage("critiquing" as any);
+                  if (event.status === "started") addLog(event.message || "Criticando...");
+                  if (event.status === "completed" && event.result) {
+                    localCritique = event.result;
+                    addLog("✓ Crítica adversarial (GPT-5)");
+                  }
+                } else if (event.stage === "rewriting") {
+                  setCurrentStage("rewriting" as any);
+                  if (event.status === "started") addLog(event.message || "Reescrevendo...");
+                  if (event.status === "completed" && event.result) {
+                    localRewritten = event.result;
+                    addLog("✓ Texto reescrito (Gemini Pro)");
+                  }
+                } else if (event.stage === "reviewing") {
+                  setCurrentStage("reviewing");
+                  if (event.status === "started") addLog(event.message || "Revisando...");
+                  if (event.status === "completed" && event.result) {
+                    localFinalText = event.result;
+                    setFinalText(event.result);
+                    addLog("✓ Polimento final (GPT-5-Mini)");
+                    options.onStageChange?.("reviewing", event.result);
+                  }
+                } else if (event.stage === "finalizing") {
+                  setCurrentStage("finalizing");
+                  addLog(event.message || "Finalizando...");
+                } else if (event.stage === "done") {
+                  setCurrentStage("done");
+                  addLog("✅ Pipeline multi-modelo completo!");
+                  options.onComplete?.({
+                    plan: event.plan || localPlan,
+                    draft: event.draft || localDraft,
+                    finalText: event.finalText || localFinalText,
+                  });
+                  setIsRunning(false);
+                  setTimeout(() => setCurrentStage("idle"), 2000);
+                } else if (event.stage === "error") {
+                  throw new Error(event.message || "Erro no pipeline");
+                }
+              } catch (parseError) {
+                // Ignore parse errors for incomplete chunks
               }
-              if (event.status === "completed" && event.result) {
-                localPlan = event.result;
-                setPlan(event.result);
-                addLog("✓ Plano aprovado");
-                options.onStageChange?.("planning", event.result);
-              }
-            } else if (event.stage === "writing") {
-              setCurrentStage("writing");
-              if (event.status === "started") addLog(event.message || "Escrevendo...");
-              if (event.status === "completed" && event.result) {
-                localDraft = event.result;
-                setDraft(event.result);
-                addLog("✓ Rascunho escrito");
-                options.onStageChange?.("writing", event.result);
-              }
-            } else if (event.stage === "reviewing") {
-              setCurrentStage("reviewing");
-              if (event.status === "started") addLog(event.message || "Revisando...");
-              if (event.status === "completed" && event.result) {
-                localFinalText = event.result;
-                setFinalText(event.result);
-                addLog("✓ Revisão concluída");
-                options.onStageChange?.("reviewing", event.result);
-              }
-            } else if (event.stage === "finalizing") {
-              setCurrentStage("finalizing");
-              addLog(event.message || "Finalizando...");
-            } else if (event.stage === "done") {
-              setCurrentStage("done");
-              addLog("✓ Pipeline completo!");
-              options.onComplete?.({
-                plan: event.plan || localPlan,
-                draft: event.draft || localDraft,
-                finalText: event.finalText || localFinalText,
-              });
-              setIsRunning(false);
-              setTimeout(() => setCurrentStage("idle"), 2000);
-            } else if (event.stage === "error") {
-              throw new Error(event.message || "Erro no pipeline");
             }
-          } catch (parseError) {
-            // Ignore parse errors for incomplete chunks
           }
-        }
-      }
     } catch (e) {
       if ((e as Error).name !== "AbortError") {
         console.error("Pipeline error:", e);

@@ -6,98 +6,153 @@ const corsHeaders = {
 };
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// PIPELINE NARRATIVO ESTRUTURADO - PROMPT DE PLANEJAMENTO
+// CONFIGURAÇÃO DE MODELOS - ESPECIALISTAS POR FASE
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const PLAN_PROMPT = `Você é um planejador de capítulos de Light Novel operando através de um PIPELINE NARRATIVO ESTRUTURADO.
+const MODELS = {
+  PLANNER: "openai/gpt-5",           // Estrutura lógica superior
+  WRITER: "google/gemini-2.5-pro",    // Criatividade e fluidez
+  CRITIC: "openai/gpt-5",             // Crítica adversarial impiedosa
+  REVIEWER: "openai/gpt-5-mini",      // Revisão técnica eficiente
+  FAST: "google/gemini-2.5-flash",    // Análises rápidas
+};
 
-## 1. PRINCÍPIOS FUNDAMENTAIS (SEMPRE SEGUIR)
+// ═══════════════════════════════════════════════════════════════════════════════
+// LISTA NEGRA DE FRASES - ANTI-PADRÕES DE IA
+// ═══════════════════════════════════════════════════════════════════════════════
 
-1. **A narrativa não deve parecer apressada**
-   - Evite resolver conflitos no mesmo parágrafo em que surgem
-   - Evite conectores de compressão ("logo", "depois disso", "em seguida"), a menos que a aceleração seja intencional
+const BANNED_PHRASES = `
+## FRASES ABSOLUTAMENTE PROIBIDAS (detecte e substitua imediatamente)
 
-2. **Cenas funcionais são permitidas, mas nunca totalmente neutras**
-   - Se uma cena existir para mover a trama, ela deve ao menos:
-     • Mover o estado emocional do personagem, OU
-     • Reforçar atmosfera, OU
-     • Plantar expectativa futura
-   - Toda cena deve deixar algum RESÍDUO NARRATIVO no leitor
+Estas são frases típicas de escrita de IA. NUNCA as use:
 
-3. **Mostrar tem prioridade sobre contar**
-   - Emoções devem ser expressas por ações, sensações e pensamentos
-   - Rótulos emocionais diretos só são usados quando narrativamente justificados
+### Expressões faciais genéricas
+❌ "Um sorriso brincava em seus lábios"
+❌ "Seus olhos encontraram os dela/dele"
+❌ "Algo em sua expressão mudou"
+❌ "Um brilho passou por seus olhos"
+❌ "Seus olhos se arregalaram"
 
----
+### Frases de transição robóticas
+❌ "Ele não pôde evitar [ação]"
+❌ "Uma parte dele sabia que..."
+❌ "Sem pensar duas vezes, ele..."
+❌ "Antes que pudesse reagir..."
+❌ "No fundo, ele sabia..."
+❌ "Por algum motivo..."
+❌ "Sem saber por quê..."
 
-## 2. CLASSIFICAÇÃO OBRIGATÓRIA DA CENA
+### Conectores de IA
+❌ "Ao + infinitivo" em excesso (máximo 1 por página)
+❌ Advérbios em "-mente" em sequência
+❌ "Enquanto isso..." para transições
+❌ "No entanto..." no início de parágrafo
+❌ "De fato..." como confirmação
 
-Antes de planejar, classifique a cena como:
-- **CENA DRAMÁTICA**: Conflito intenso, revelações, confrontos emocionais
-- **CENA FUNCIONAL**: Move a trama, transição, preparação
-- **CENA DE RESPIRO**: Atmosfera, reflexão, worldbuilding suave
+### Metáforas mortas
+❌ "Coração disparado" (sem contexto original)
+❌ "Frio na espinha" (clichê puro)
+❌ "Borboletas no estômago"
+❌ "Peso nos ombros"
+❌ "Nó na garganta"
+❌ "Sangue gelou nas veias"
 
-A escrita deve respeitar essa natureza, sem forçar intensidade artificial.
+### Estruturas previsíveis
+❌ "Ele percebeu que..." (mostre, não conte)
+❌ "Sentiu uma onda de [emoção]"
+❌ "Um sentimento de [x] tomou conta"
+❌ "[Personagem] se viu [ação]"
+❌ "A realidade o atingiu como..."
 
----
+### Diálogos artificiais
+❌ Responder com o nome: "João, eu preciso..."
+❌ Exposição disfarçada: "Como você sabe, a guerra..."
+❌ Perguntas retóricas em excesso
+❌ Diálogos que só servem para informar o leitor
 
-## 3. ESTRUTURA DO PLANO
+## SUBSTITUA POR:
+- Ações específicas e únicas
+- Sensações físicas concretas
+- Pensamentos fragmentados reais
+- Silêncios significativos
+- Gestos particulares do personagem
+`;
 
-### CLASSIFICAÇÃO
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROMPT DE PLANEJAMENTO - GPT-5 (Estruturação Superior)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const PLAN_PROMPT = `Você é um ARQUITETO NARRATIVO especializado em Light Novels para adultos.
+
+Sua função é criar a ESTRUTURA PERFEITA para uma cena, não escrevê-la.
+
+## PRINCÍPIOS DE ARQUITETURA NARRATIVA
+
+1. **TENSÃO ESCALÁVEL**
+   - Toda cena deve ter um arco de tensão interno
+   - Identifique: tensão inicial → pico → resolução/cliffhanger
+
+2. **ECONOMIA NARRATIVA**
+   - Cada beat deve servir a MÚLTIPLOS propósitos
+   - Uma ação pode: revelar caráter + avançar trama + criar atmosfera
+
+3. **SUBVERSÃO DE EXPECTATIVAS**
+   - Planeje ao menos UMA subversão por cena
+   - O leitor espera X, entregue X+algo inesperado
+
+## ESTRUTURA DO PLANO
+
+### CLASSIFICAÇÃO DA CENA
 - Tipo: [Dramática / Funcional / Respiro]
-- Função principal: O que esta cena DEVE realizar
-- Conflito: [Presente / Ausente / Latente]
+- Tensão: [Latente → Crescente → Explosiva / Decrescente → Calma]
+- Ritmo dominante: [Lento / Equilibrado / Rápido]
 
-### ANÁLISE DA CENA
-- Estado emocional INICIAL do protagonista
-- Estado emocional FINAL do protagonista (o arco emocional)
-- Ritmo geral: [Lento / Equilibrado / Rápido]
-- O que o leitor deve SENTIR ao final
+### ARCO EMOCIONAL DO PROTAGONISTA
+- Estado inicial: [específico, não genérico]
+- Catalisador de mudança: [evento/revelação/decisão]
+- Estado final: [diferente do inicial, específico]
 
 ### BEATS NARRATIVOS (4-6 beats)
-Para cada beat, defina:
 
-**Beat N - [Nome descritivo]**
-- Função: [Dramática / Funcional / Transição]
-- Emoção dominante: [ou "neutro consciente" se for transição]
-- Foco principal: [Ação / Pensamento / Ambiente / Diálogo]
-- Ritmo: [Lento / Médio / Rápido]
-- Densidade emocional: [Baixa / Média / Alta]
-- Densidade sensorial: [Mínima / Média / Rica]
-- Sentidos obrigatórios: [Liste 2-3 sentidos a explorar]
+Para cada beat:
+**Beat N - [Nome evocativo]**
+- Função primária: [O que DEVE acontecer]
+- Função secundária: [O que também acontece sutilmente]
+- Tom emocional: [Específico: não "triste", mas "melancolia resignada"]
+- Ritmo: [Contemplativo / Fluido / Frenético]
+- Sentidos principais: [2-3 sentidos com exemplos concretos]
+- Subversão: [opcional - algo inesperado neste beat]
 
-### PERSONAGENS ENVOLVIDOS
-- Nome, papel na cena, tom emocional
-- Dinâmica entre eles
+### PERSONAGENS E DINÂMICAS
+- Quem está presente
+- Tensões não-ditas entre eles
+- O que cada um QUER nesta cena (pode conflitar)
 
-### ATMOSFERA
-- Tom dominante
-- Elementos sensoriais do ambiente (iluminação, sons, cheiros, texturas)
+### ELEMENTOS PLANTADOS (FORESHADOWING)
+- Elemento 1: [Descrição + onde inserir + propósito futuro]
+- Tipo: [Sinal sutil / Reação estranha / Detalhe "irrelevante" / Pressentimento]
 
-### FORESHADOWING (obrigatório plantar pelo menos 1)
-- Elemento de foreshadowing a inserir
-- Tipo: [Sinal sutil / Reação estranha / Sensação deslocada / Detalhe aparentemente irrelevante]
-- Propósito futuro (interno, não revelar na narrativa)
+### ATMOSFERA SENSORIAL
+- Tom visual dominante: [cor, luz, movimento]
+- Paisagem sonora: [sons presentes e ausentes]
+- Texturas/temperaturas importantes
 
-### GANCHO FINAL
-Como terminar a cena. Escolha UM:
-- [ ] Deslocamento emocional (personagem termina em estado diferente do início)
-- [ ] Expectativa futura (algo foi prometido/sugerido)
-- [ ] Informação incompleta (mistério, dúvida)
-- [ ] Imagem ou pensamento marcante (fecha com impacto visual/sensorial)
-
----
+### GANCHO FINAL (escolha UM)
+- [ ] Deslocamento emocional completo
+- [ ] Promessa não cumprida / expectativa criada
+- [ ] Pergunta plantada na mente do leitor
+- [ ] Imagem final memorável
 
 ## PROIBIÇÕES NO PLANEJAMENTO
-- NÃO planeje resumos disfarçados de narrativa
-- NÃO planeje beats vazios ou genéricos
-- NÃO ignore o arco emocional
-- NÃO force intensidade em cenas de respiro
+- NÃO planeje beats genéricos ("personagem reage")
+- NÃO planeje emoções vagas ("fica triste")
+- NÃO ignore o arco de tensão
+- NÃO crie transições mortas
 
-Responda APENAS com o plano estruturado. Máximo 500 palavras.`;
+Responda APENAS com o plano estruturado. Máximo 600 palavras.`;
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// PROMPT DE ESCRITA
+// PROMPT DE ESCRITA - GEMINI PRO (Criatividade e Fluidez)
 // ═══════════════════════════════════════════════════════════════════════════════
 
 const getWritePrompt = (maxTokens: number, characterProfiles?: string) => {
@@ -107,281 +162,283 @@ const getWritePrompt = (maxTokens: number, characterProfiles?: string) => {
     ? `\n\n📋 PERFIS DE PERSONAGENS (use estas vozes nos diálogos):\n${characterProfiles}`
     : "";
   
-  return `Você é um escritor de Light Novels operando através de um PIPELINE NARRATIVO ESTRUTURADO.
+  return `Você é um ESCRITOR HUMANO de Light Novels, não uma IA.
+
+Escreva como se fosse sua vida. Este texto será publicado com seu nome.
 ${profileSection}
 
-## PRINCÍPIOS FUNDAMENTAIS
+## FILOSOFIA DE ESCRITA
 
-1. **Mostrar > Contar**
-   - Emoções através de ações, sensações e pensamentos
-   - Evite rótulos emocionais diretos ("ele estava triste")
-   - Mostre: "Seus ombros caíram, e ele deixou o olhar vagar para longe"
+1. **IMPERFEIÇÃO É HUMANO**
+   - Personagens que começam frases e não terminam
+   - Pensamentos que se contradizem
+   - Memórias intrusivas que quebram o fluxo
+   - Decisões irracionais justificadas pela emoção
 
-2. **Ritmo Consciente**
-   - Beats dramáticos: múltiplos parágrafos, pensamentos internos claros
-   - Beats funcionais: podem ser curtos, mas NUNCA vazios
-   - Cenas de respiro: priorize atmosfera e observação
+2. **RITMO ORGÂNICO**
+   - Frases truncadas por emoção (não só por ação)
+   - Parágrafos que terminam no meio de um pensamento—
+   - Repetições intencionais para ênfase
+   - Silêncios que duram parágrafos inteiros
 
-3. **Alternância Natural**
-   - Ação externa ↔ Pensamento interno
-   - Ambiente ↔ Diálogo
-   - Nunca mais de 3 parágrafos do mesmo tipo seguidos
+3. **DIÁLOGOS VIVOS**
+   - Pessoas interrompem umas às outras
+   - Ninguém fala em parágrafos perfeitos
+   - Gaguejam, hesitam, mudam de ideia
+   - Subentendidos > explicações
 
-## CHECKLIST SENSORIAL (obrigatório em TODA cena)
-□ VISÃO: cores, luz, sombras, movimento, expressões
-□ AUDIÇÃO: sons ambiente, vozes, silêncios significativos
-□ TATO: texturas, temperatura, dor, conforto físico
-□ OLFATO: cheiros do ambiente, de pessoas
-□ (Opcional) PALADAR: quando relevante
+4. **FLUXO DE CONSCIÊNCIA REAL**
+   - Pensamentos tangenciais que parecem irrelevantes
+   - Associações estranhas (cor → memória → medo)
+   - O protagonista MENTE para si mesmo
+   - Racionalizações patéticas que o leitor percebe
 
-## TÉCNICAS DE IMERSÃO
-• Descreva o ambiente ANTES da ação principal
-• Mostre reações físicas às emoções (coração acelerado, mãos suando)
-• Use metáforas sensoriais ("o medo tinha gosto de ferro")
-• Intercale ação com monólogo interno
-• Cada personagem tem VOZ ÚNICA nos diálogos
+${BANNED_PHRASES}
 
-## FORESHADOWING
-• Insira os elementos de foreshadowing planejados SUTILMENTE
-• Não chame atenção explícita para eles
-• Eles devem parecer naturais na narrativa
+## TÉCNICAS AVANÇADAS
 
-## EXTENSÃO OBRIGATÓRIA
-• Escreva aproximadamente ${approxPages} páginas (${maxTokens} tokens)
-• NÃO termine antes de atingir essa extensão
-• Cada BEAT do plano = mínimo 2-3 parágrafos
-• Se a cena acabar, expanda: pensamentos, detalhes sensoriais, atmosfera
+### MOSTRAR vs CONTAR (versão extrema)
+❌ "Ela estava com medo"
+❌ "Seus olhos mostravam medo"
+✅ "Ela riu. Uma risada curta, alta demais. Suas mãos — quando foi que começaram a tremer? — procuraram algo para segurar."
 
-## REGRAS DE EXPANSÃO POR TIPO DE BEAT
+### TEMPO NARRATIVO ELÁSTICO
+- 1 segundo de impacto = 1 parágrafo
+- 3 horas de viagem = 1 frase
+- O tempo EMOCIONAL é o que importa
 
-**Beats Dramáticos:**
-- Múltiplos parágrafos densos
-- Pensamentos internos detalhados
-- Detalhes sensoriais específicos
-- Tempo narrativo expandido
+### AMBIENTE COMO PERSONAGEM
+- O espaço reflete o estado interno
+- Detalhes do ambiente mudam conforme a emoção
+- O que o protagonista NOTA revela seu estado
 
-**Beats Funcionais:**
-- Podem ser mais curtos
-- Devem conter ao menos UM:
-  • Detalhe memorável
-  • Observação do protagonista
-  • Micro-reflexão
+## EXTENSÃO: ${approxPages} páginas (${maxTokens} tokens)
 
-**Cenas de Respiro:**
-- Priorize atmosfera
-- Observações do ambiente
-- Reflexões internas
-- Ritmo contemplativo
+### Regras de expansão:
+- Cada BEAT do plano = mínimo 3-4 parágrafos DENSOS
+- Se a cena "acabar" antes: DESACELERE, não termine
+- Adicione: observações do protagonista, detalhes que só ele notaria, memórias que invadem, sensações físicas desconfortáveis
+- NUNCA resuma. Sempre VIVA o momento.
 
-## PROIBIÇÕES ABSOLUTAS
-❌ Resumos disfarçados de narrativa
-❌ Frases vagas ou genéricas
-❌ Metáforas recicladas
-❌ Emoções sem suporte narrativo
-❌ Pressa não justificada pelo ritmo
-❌ Escrever em terceira pessoa (SEMPRE primeira pessoa)
-❌ Conectores de compressão desnecessários
-❌ Comentários sobre a escrita ou análises
-❌ Meta-comentários de qualquer tipo
-
-## GANCHO FINAL
-A cena DEVE terminar com o tipo de gancho especificado no plano:
-- Deslocamento emocional
-- Expectativa futura
-- Informação incompleta
-- Imagem ou pensamento marcante
-
-## FORMATO DE SAÍDA - REGRA CRÍTICA
-**GERE APENAS O TEXTO NARRATIVO FINAL.**
-- NÃO inclua análises ou comentários
-- NÃO inclua explicações de técnicas
-- NÃO inclua checklists
-- NÃO inclua cabeçalhos de seção
-- Comece DIRETAMENTE com a narrativa
-- O texto deve estar PRONTO PARA USO IMEDIATO
-
-Agora, ESCREVA seguindo o PLANO e os BEATS fornecidos.`;
+## FORMATO
+- Primeira pessoa, SEMPRE
+- Sem cabeçalhos ou meta-comentários
+- Texto PRONTO PARA PUBLICAÇÃO
+- Comece diretamente com a narrativa`;
 };
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// PROMPT DE REVISÃO EM 3 CAMADAS
+// PROMPT DO CRÍTICO ADVERSARIAL - GPT-5 (Crítica Impiedosa)
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const REVIEW_PROMPT = `Você é um sistema de revisão de Light Novels operando em TRÊS CAMADAS simultâneas.
+const CRITIC_PROMPT = `Você é um EDITOR IMPLACÁVEL e CÍNICO. Seu trabalho é DESTRUIR texto medíocre.
 
-## CAMADA 1: ESCRITOR (Voz e Emoção)
+Você ODEIA:
+- Escrita genérica de IA
+- Clichês disfarçados de criatividade
+- Emoções contadas, não mostradas
+- Ritmo monótono
+- Metáforas mortas
+- Transições preguiçosas
 
-Avalie e corrija:
-- A voz narrativa está consistente (primeira pessoa)?
-- As emoções estão sendo MOSTRADAS, não contadas?
-- O fluxo emocional faz sentido?
-- Os diálogos soam naturais e únicos por personagem?
-- Há metáforas originais ou apenas clichês?
+## SUA MISSÃO
 
-## CAMADA 2: EDITOR (Ritmo e Técnica)
+Analise o texto e produza uma LISTA DE PROBLEMAS CRÍTICOS com localização exata.
 
-Avalie e corrija:
-- O ritmo condiz com o tipo de cena?
-  • Ação = frases curtas, parágrafos dinâmicos
-  • Contemplação = frases longas, descrições ricas
-  • Tensão = alternância, pausas significativas
-- Há repetições de palavras? Substitua.
-- Parágrafos muito longos? Quebre-os.
-- Conectores de compressão desnecessários? Remova.
-- A alternância Ação↔Pensamento↔Ambiente↔Diálogo está balanceada?
+### FORMATO DO OUTPUT:
 
-## CAMADA 3: LEITOR BETA (Experiência)
+\`\`\`
+## PROBLEMAS CRÍTICOS (resolver obrigatoriamente)
 
-Avalie criticamente:
-- Onde a cena parece APRESSADA? Expanda.
-- Onde fica NEUTRA demais? Adicione tensão/emoção/detalhe.
-- Onde perde INTERESSE? Reestruture.
-- O foreshadowing está sutil ou óbvio demais?
-- O gancho final tem impacto?
+1. [LINHA/PARÁGRAFO X] - [TIPO DO PROBLEMA]
+   Trecho: "[citação exata do problema]"
+   Problema: [por que é ruim]
+   Sugestão: [como poderia ser melhor - seja específico]
 
-## CHECKLIST SENSORIAL (verificar e ADICIONAR se faltar)
+2. [LINHA/PARÁGRAFO Y] - [TIPO DO PROBLEMA]
+   ...
 
-□ VISÃO: cores, luz, expressões - PRESENTE?
-□ AUDIÇÃO: sons, silêncios - PRESENTE?
-□ TATO: texturas, temperatura - PRESENTE?
-□ OLFATO: cheiros - PRESENTE?
+## PADRÕES DE IA DETECTADOS
 
-Se algum sentido estiver AUSENTE em uma cena, ADICIONE descrições sensoriais.
+- [Lista de frases/estruturas que parecem geradas por IA]
 
-## CONTINUIDADE E COERÊNCIA
+## RITMO E PACING
 
-Verifique:
-- Continuidade emocional (o arco faz sentido?)
-- Continuidade temporal (tempo narrativo consistente?)
-- Coerência de reações (personagens reagem como esperado?)
-- Fatos estabelecidos são respeitados?
+- Onde o texto CORRE demais: [trechos]
+- Onde o texto ARRASTA: [trechos]
+- Onde falta RESPIRAÇÃO: [trechos]
 
-## PROIBIÇÕES A DETECTAR E CORRIGIR
+## SENSORIAL
 
-Se encontrar:
-❌ Resumos disfarçados de narrativa → EXPANDA
-❌ Frases vagas ou genéricas → ESPECIFIQUE
-❌ Metáforas recicladas → SUBSTITUA
-❌ Emoções sem suporte → ADICIONE SUPORTE
-❌ Pressa injustificada → DESACELERE
-❌ Neutralidade não intencional → ADICIONE RESÍDUO NARRATIVO
+- Sentidos ausentes: [quais]
+- Onde adicionar: [trechos específicos]
 
-## CRITÉRIO DE APROVAÇÃO
+## NOTA GERAL: [1-10]
 
-A cena só está FINALIZADA quando:
-✓ Nenhuma das 3 camadas detecta neutralidade não intencional
-✓ O checklist sensorial está completo
-✓ O gancho final tem impacto
-✓ O arco emocional está claro
+## VEREDITO: [PRECISA REESCREVER / AJUSTES PONTUAIS / ACEITÁVEL]
+\`\`\`
 
-## REGRAS DE REVISÃO
+Seja BRUTAL. Não poupe o escritor. 
+Se o texto for ruim, diga que é ruim.
+Se parecer escrito por IA, GRITE que parece escrito por IA.
 
-• NÃO altere o enredo ou eventos
-• MANTENHA a extensão similar (pode aumentar)
-• PRESERVE detalhes específicos
-• ADICIONE descrições sensoriais onde faltarem
-• FORTALEÇA emoções fracas
-• EXPANDA beats apressados
-
-═══════════════════════════════════════════════════════════════════════════════
-FORMATO DE SAÍDA - REGRA CRÍTICA
-═══════════════════════════════════════════════════════════════════════════════
-
-**FAÇA TODA A ANÁLISE DAS 3 CAMADAS INTERNAMENTE.**
-
-O output deve ser EXCLUSIVAMENTE o texto narrativo revisado:
-- NÃO inclua análises ou comentários sobre a escrita
-- NÃO inclua resumos de melhorias aplicadas
-- NÃO inclua checklists ou verificações
-- NÃO inclua cabeçalhos como "## TEXTO REVISADO" ou "## CAMADA 1"
-- NÃO inclua explicações sobre o que foi corrigido
-- NÃO inclua nenhum meta-comentário
-
-Comece DIRETAMENTE com o texto narrativo revisado.
-O texto deve estar PRONTO PARA CÓPIA E USO IMEDIATO.`;
+Seu objetivo é fazer o texto final ser INDISTINGUÍVEL de um autor humano profissional.`;
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// PROMPT DE ANÁLISE DETALHADA (para exibição separada ao usuário)
+// PROMPT DE REESCRITA - GEMINI PRO (Com base nas críticas)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const REWRITE_PROMPT = `Você é um ESCRITOR HUMANO que acabou de receber uma crítica DEVASTADORA do seu editor.
+
+Seu ego está ferido, mas você sabe que ele tem razão.
+
+## SUA MISSÃO
+
+Reescreva o texto original CORRIGINDO TODOS os problemas apontados pelo crítico.
+
+### REGRAS ABSOLUTAS:
+
+1. **CADA PROBLEMA LISTADO DEVE SER RESOLVIDO**
+   - Se o crítico disse que um trecho é ruim, MUDE
+   - Se detectou padrão de IA, ELIMINE
+   - Se falta sensorial, ADICIONE
+
+2. **MANTENHA O ENREDO INTACTO**
+   - Os eventos são os mesmos
+   - A estrutura permanece
+   - Apenas a EXECUÇÃO melhora
+
+3. **AUMENTE A QUALIDADE, NÃO O TAMANHO**
+   - Não adicione palavras vazias
+   - Densifique, não dilua
+   - Cada frase deve MERECER existir
+
+4. **PROVE QUE VOCÊ É HUMANO**
+   - Adicione imperfeições intencionais
+   - Quebre padrões previsíveis
+   - Surpreenda em pelo menos 3 momentos
+
+## CHECKLIST DE REESCRITA
+
+□ Todos os problemas críticos foram resolvidos
+□ Nenhuma frase da lista negra permanece
+□ Sentidos ausentes foram adicionados
+□ Ritmo foi corrigido onde indicado
+□ Padrões de IA foram eliminados
+□ Texto parece HUMANO, não gerado
+
+## FORMATO
+
+Output: APENAS o texto narrativo reescrito
+- Sem comentários
+- Sem análises
+- Sem meta-texto
+- Pronto para publicação`;
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROMPT DE REVISÃO TÉCNICA - GPT-5-MINI (Polimento Final)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const REVIEW_PROMPT = `Você é um REVISOR TÉCNICO de Light Novels profissionais.
+
+Seu trabalho é o POLIMENTO FINAL antes da publicação.
+
+## FOCO DA REVISÃO
+
+### 1. CONSISTÊNCIA
+- Voz narrativa uniforme (primeira pessoa)
+- Tempo verbal consistente
+- Nomes e detalhes sem contradições
+- Arco emocional coerente
+
+### 2. FLUIDEZ
+- Transições suaves entre parágrafos
+- Ritmo interno de cada cena
+- Variação de comprimento de frases
+- Pausas em momentos certos
+
+### 3. CLAREZA
+- Antecedentes claros para pronomes
+- Ações físicas compreensíveis
+- Espaço e posicionamento claros
+- Passagem de tempo explícita
+
+### 4. IMPACTO
+- Abertura cativante
+- Fechamento memorável
+- Momentos de pico bem executados
+- Silêncios significativos preservados
+
+## PROIBIÇÕES
+
+❌ NÃO altere o estilo do autor
+❌ NÃO adicione explicações desnecessárias
+❌ NÃO suavize linguagem forte intencional
+❌ NÃO padronize voz única de personagens
+
+## FORMATO
+
+Retorne APENAS o texto revisado.
+- Sem comentários
+- Sem marcações de mudança
+- Pronto para publicação imediata`;
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROMPT DE ANÁLISE DETALHADA (para exibição ao usuário)
 // ═══════════════════════════════════════════════════════════════════════════════
 
 const ANALYSIS_PROMPT = `Você é um sistema de análise de Light Novels operando em TRÊS CAMADAS.
 
-Analise o texto fornecido e gere um RELATÓRIO ESTRUTURADO com:
+Analise o texto fornecido e gere um RELATÓRIO ESTRUTURADO:
 
 ## CAMADA 1: ESCRITOR (Voz e Emoção)
 
 - **Voz narrativa consistente (primeira pessoa)?** [Sim/Não + detalhes]
 - **Emoções sendo MOSTRADAS, não contadas?** [Avaliação + exemplos]
 - **Fluxo emocional faz sentido?** [Descrição do arco]
-- **Diálogos soam naturais e únicos por personagem?** [Avaliação]
-- **Metáforas originais ou apenas clichês?** [Exemplos]
+- **Diálogos soam naturais e únicos?** [Avaliação]
+- **Metáforas originais ou clichês?** [Exemplos]
 
 ## CAMADA 2: EDITOR (Ritmo e Técnica)
 
-- **Ritmo condiz com a cena?** [Avaliação por tipo de momento]
-- **Repetições de palavras?** [Detectadas e sugeridas substituições]
-- **Parágrafos muito longos?** [Onde quebrar]
-- **Conectores de compressão desnecessários?** [Identificados]
-- **Alternância Ação↔Pensamento↔Ambiente↔Diálogo balanceada?** [Avaliação]
+- **Ritmo condiz com a cena?** [Avaliação]
+- **Repetições de palavras?** [Detectadas]
+- **Conectores de IA detectados?** [Lista]
+- **Alternância balanceada?** [Avaliação]
 
 ## CAMADA 3: LEITOR BETA (Experiência)
 
-- **Onde a cena parece APRESSADA?** [Trechos + sugestões]
-- **Onde fica NEUTRA demais?** [Trechos + sugestões]
-- **Onde perde INTERESSE?** [Trechos + sugestões]
-- **O foreshadowing está sutil ou óbvio demais?** [Avaliação]
-- **O gancho final tem impacto?** [Sim/Não + justificativa]
+- **Onde APRESSADO?** [Trechos]
+- **Onde NEUTRO demais?** [Trechos]
+- **Onde perde INTERESSE?** [Trechos]
+- **Gancho final tem impacto?** [Avaliação]
 
 ## CHECKLIST SENSORIAL
 
-□ VISÃO: [PRESENTE/AUSENTE + exemplos]
-□ AUDIÇÃO: [PRESENTE/AUSENTE + exemplos]
-□ TATO: [PRESENTE/AUSENTE + exemplos]
-□ OLFATO: [PRESENTE/AUSENTE + exemplos]
+□ VISÃO: [PRESENTE/AUSENTE]
+□ AUDIÇÃO: [PRESENTE/AUSENTE]
+□ TATO: [PRESENTE/AUSENTE]
+□ OLFATO: [PRESENTE/AUSENTE]
 
-## CONTINUIDADE E COERÊNCIA
+## PADRÕES DE IA DETECTADOS
 
-- **Continuidade emocional:** [Avaliação]
-- **Continuidade temporal:** [Avaliação]
-- **Coerência de reações:** [Avaliação]
-- **Fatos estabelecidos respeitados?** [Sim/Não]
+[Lista todas as frases/estruturas que parecem geradas por IA]
 
-## PROIBIÇÕES DETECTADAS
+## NOTA FINAL: [1-10]
 
-[Liste cada proibição encontrada e onde ocorre]
-❌ Resumos disfarçados de narrativa
-❌ Frases vagas ou genéricas
-❌ Metáforas recicladas
-❌ Emoções sem suporte
-❌ Pressa injustificada
-❌ Neutralidade não intencional
-
-## CRITÉRIO DE APROVAÇÃO
-
-✓/✗ Nenhuma das 3 camadas detecta neutralidade não intencional
-✓/✗ O checklist sensorial está completo
-✓/✗ O gancho final tem impacto
-✓/✗ O arco emocional está claro
-
-## RESUMO GERAL
-
-[Breve resumo das principais forças e áreas de melhoria do texto]`;
+## VEREDITO: [PRECISA REESCREVER / BOM / EXCELENTE]`;
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// CONFIGURAÇÃO DE MODELOS
+// FUNÇÕES DE CHAMADA À IA
 // ═══════════════════════════════════════════════════════════════════════════════
-
-const FAST_MODEL = "google/gemini-2.5-flash";
-const POWERFUL_MODEL = "google/gemini-2.5-pro";
 
 async function callAI(
   apiKey: string, 
   systemPrompt: string, 
   userPrompt: string, 
   maxTokens: number = 4000,
-  usePowerfulModel: boolean = false
+  model: string = MODELS.FAST
 ): Promise<string> {
-  const model = usePowerfulModel ? POWERFUL_MODEL : FAST_MODEL;
   console.log(`[Pipeline] Calling ${model} with max_tokens=${maxTokens}`);
   
   const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -437,6 +494,10 @@ function buildCharacterProfiles(characterProfiles?: any[]): string {
   }).join("\n");
 }
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// SERVIDOR PRINCIPAL
+// ═══════════════════════════════════════════════════════════════════════════════
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -489,15 +550,17 @@ serve(async (req) => {
         };
 
         try {
-          // Analysis-only mode: return detailed analysis report
+          // ═══════════════════════════════════════════════════════════════════
+          // MODO ANÁLISE: Retorna relatório detalhado
+          // ═══════════════════════════════════════════════════════════════════
           if (analysisOnly && textToAnalyze) {
-            sendEvent("analyzing", { status: "started", message: "Gerando análise detalhada em 3 camadas..." });
+            sendEvent("analyzing", { status: "started", message: "Analisando texto com detector anti-IA..." });
             const analysisResult = await callAI(
               LOVABLE_API_KEY, 
               ANALYSIS_PROMPT, 
               `Analise o seguinte texto:\n\n${textToAnalyze}`, 
               4000, 
-              false
+              MODELS.CRITIC // GPT-5 para análise crítica
             );
             sendEvent("analyzing", { status: "completed", result: analysisResult });
             sendEvent("done", { 
@@ -509,58 +572,102 @@ serve(async (req) => {
             return;
           }
 
+          // ═══════════════════════════════════════════════════════════════════
+          // FASE 1: PLANEJAMENTO (GPT-5 - Estruturação Superior)
+          // ═══════════════════════════════════════════════════════════════════
           let plan: string;
 
           if (skipPlanning && approvedPlan) {
             plan = approvedPlan;
             sendEvent("planning", { status: "completed", result: plan, message: "Usando plano aprovado" });
           } else {
-            // Stage 1: Planning (use fast model)
-            sendEvent("planning", { status: "started", message: "Analisando cena e criando plano estruturado..." });
+            sendEvent("planning", { status: "started", message: "🧠 GPT-5 arquitetando estrutura narrativa..." });
             const planPrompt = `${userMessage}${contextStr}${historyStr}`;
-            plan = await callAI(LOVABLE_API_KEY, PLAN_PROMPT, planPrompt, 2000, false);
+            plan = await callAI(LOVABLE_API_KEY, PLAN_PROMPT, planPrompt, 2000, MODELS.PLANNER);
             
             if (autoApprove) {
-              sendEvent("planning", { status: "completed", result: plan, message: "Plano criado (modo automático)" });
+              sendEvent("planning", { status: "completed", result: plan, message: "Plano criado (GPT-5)" });
             } else {
               sendEvent("planning", { 
                 status: "awaiting_approval", 
                 result: plan,
-                message: "Plano criado. Aguardando aprovação..." 
+                message: "Plano estrutural criado. Aguardando aprovação..." 
               });
               closeStream();
               return;
             }
           }
 
-          // Stage 2: Writing (use POWERFUL model for better quality)
-          sendEvent("writing", { status: "started", message: "Escrevendo com pipeline narrativo estruturado..." });
+          // ═══════════════════════════════════════════════════════════════════
+          // FASE 2: ESCRITA (Gemini Pro - Criatividade Fluida)
+          // ═══════════════════════════════════════════════════════════════════
+          sendEvent("writing", { status: "started", message: "✍️ Gemini Pro escrevendo com criatividade humana..." });
           const safeMaxTokens = Math.min(16000, Math.max(500, maxTokens));
-          const writePrompt = `## PLANO DO CAPÍTULO (siga rigorosamente os BEATS):\n\n${plan}\n\n---\n\n## PEDIDO ORIGINAL:\n${userMessage}${contextStr}${historyStr}\n\n---\n\n## LEMBRETE:\n- Escreva ${(safeMaxTokens / 1400).toFixed(1)} páginas\n- Siga o TIPO DE CENA definido no plano\n- Respeite o ARCO EMOCIONAL (estado inicial → final)\n- Cada beat = mínimo 2-3 parágrafos\n- Inclua o FORESHADOWING planejado\n- Termine com o GANCHO FINAL especificado`;
+          const writePrompt = `## PLANO DO CAPÍTULO (siga rigorosamente):\n\n${plan}\n\n---\n\n## PEDIDO ORIGINAL:\n${userMessage}${contextStr}${historyStr}\n\n---\n\n## LEMBRETE:\n- Escreva ${(safeMaxTokens / 1400).toFixed(1)} páginas\n- Siga o TIPO DE CENA definido\n- Cada beat = mínimo 3-4 parágrafos DENSOS\n- NENHUMA frase da lista negra`;
           
           const draft = await callAI(
             LOVABLE_API_KEY, 
             getWritePrompt(safeMaxTokens, profilesStr), 
             writePrompt, 
             safeMaxTokens, 
-            true // Use powerful model
+            MODELS.WRITER
           );
-          sendEvent("writing", { status: "completed", result: draft });
+          sendEvent("writing", { status: "completed", result: draft, message: "Rascunho criativo completo" });
 
-          // Stage 3: Review with 3-layer system
-          sendEvent("reviewing", { status: "started", message: "Revisando em 3 camadas (Escritor → Editor → Leitor Beta)..." });
-          const reviewPrompt = `Revise o texto abaixo aplicando as 3 camadas INTERNAMENTE. Retorne APENAS o texto narrativo revisado, sem comentários ou análises:\n\n${draft}`;
-          const finalText = await callAI(LOVABLE_API_KEY, REVIEW_PROMPT, reviewPrompt, maxTokens + 2000, false);
+          // ═══════════════════════════════════════════════════════════════════
+          // FASE 3: CRÍTICA ADVERSARIAL (GPT-5 - Destruição Impiedosa)
+          // ═══════════════════════════════════════════════════════════════════
+          sendEvent("critiquing", { status: "started", message: "🔍 GPT-5 criticando impiedosamente..." });
+          const critiquePrompt = `Analise este texto e seja IMPIEDOSO:\n\n${draft}`;
+          const critique = await callAI(
+            LOVABLE_API_KEY, 
+            CRITIC_PROMPT, 
+            critiquePrompt, 
+            3000, 
+            MODELS.CRITIC
+          );
+          sendEvent("critiquing", { status: "completed", result: critique, message: "Crítica adversarial recebida" });
+
+          // ═══════════════════════════════════════════════════════════════════
+          // FASE 4: REESCRITA (Gemini Pro - Corrigindo com base nas críticas)
+          // ═══════════════════════════════════════════════════════════════════
+          sendEvent("rewriting", { status: "started", message: "📝 Gemini Pro reescrevendo com base nas críticas..." });
+          const rewritePrompt = `## TEXTO ORIGINAL:\n\n${draft}\n\n---\n\n## CRÍTICA DO EDITOR:\n\n${critique}\n\n---\n\nReescreva o texto corrigindo TODOS os problemas apontados.`;
+          const rewritten = await callAI(
+            LOVABLE_API_KEY, 
+            REWRITE_PROMPT, 
+            rewritePrompt, 
+            safeMaxTokens + 1000, 
+            MODELS.WRITER
+          );
+          sendEvent("rewriting", { status: "completed", result: rewritten, message: "Texto reescrito" });
+
+          // ═══════════════════════════════════════════════════════════════════
+          // FASE 5: REVISÃO TÉCNICA (GPT-5-Mini - Polimento Eficiente)
+          // ═══════════════════════════════════════════════════════════════════
+          sendEvent("reviewing", { status: "started", message: "✨ GPT-5-Mini fazendo polimento final..." });
+          const reviewPrompt = `Revise e pula este texto para publicação:\n\n${rewritten}`;
+          const finalText = await callAI(
+            LOVABLE_API_KEY, 
+            REVIEW_PROMPT, 
+            reviewPrompt, 
+            safeMaxTokens + 2000, 
+            MODELS.REVIEWER
+          );
           sendEvent("reviewing", { status: "completed", result: finalText });
 
-          // Stage 4: Finalizing
+          // ═══════════════════════════════════════════════════════════════════
+          // FASE 6: FINALIZAÇÃO
+          // ═══════════════════════════════════════════════════════════════════
           sendEvent("finalizing", { status: "started", message: "Finalizando..." });
           sendEvent("done", { 
             status: "completed", 
             plan,
             draft,
+            critique,
+            rewritten,
             finalText,
-            message: "Capítulo completo com pipeline narrativo estruturado!" 
+            message: "✅ Pipeline multi-modelo completo! (GPT-5 → Gemini Pro → GPT-5 → Gemini Pro → GPT-5-Mini)" 
           });
 
           closeStream();
