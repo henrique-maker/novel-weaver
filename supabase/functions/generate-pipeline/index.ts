@@ -439,7 +439,13 @@ async function callAI(
   maxTokens: number = 4000,
   model: string = MODELS.FAST
 ): Promise<string> {
-  console.log(`[Pipeline] Calling ${model} with max_tokens=${maxTokens}`);
+  console.log(`[Pipeline] Calling ${model} with max_completion_tokens=${maxTokens}`);
+  
+  // OpenAI models require max_completion_tokens, Gemini uses max_tokens
+  const isOpenAI = model.startsWith("openai/");
+  const tokenParam = isOpenAI 
+    ? { max_completion_tokens: maxTokens }
+    : { max_tokens: maxTokens };
   
   const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
     method: "POST",
@@ -453,7 +459,7 @@ async function callAI(
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
-      max_tokens: maxTokens,
+      ...tokenParam,
     }),
   });
 
