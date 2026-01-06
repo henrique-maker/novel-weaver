@@ -1,5 +1,7 @@
 import { cn } from "@/lib/utils";
-import { Check, Circle, Loader2, Brain, PenTool, Search, RefreshCw, Sparkles, Target } from "lucide-react";
+import { Check, Circle, Loader2, Brain, PenTool, Search, RefreshCw, Sparkles, Target, RotateCcw, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { BlockProgress } from "@/hooks/useGenerationPipeline";
 
 export type PipelineStage = "idle" | "planning" | "writing" | "critiquing" | "rewriting" | "reviewing" | "finalizing" | "done";
 
@@ -25,6 +27,9 @@ interface GenerationPipelineProps {
   logs: string[];
   elapsedSeconds: number;
   className?: string;
+  blockProgress?: BlockProgress | null;
+  onRetryBlock?: () => void;
+  onCancel?: () => void;
 }
 
 export function GenerationPipeline({
@@ -32,6 +37,9 @@ export function GenerationPipeline({
   logs,
   elapsedSeconds,
   className,
+  blockProgress,
+  onRetryBlock,
+  onCancel,
 }: GenerationPipelineProps) {
   if (currentStage === "idle") return null;
 
@@ -41,6 +49,8 @@ export function GenerationPipeline({
   const progress = currentStage === "done" ? 100 : Math.min(95, (completedEstimated / totalEstimated) * 100 + (elapsedSeconds / totalEstimated) * 30);
 
   const currentStageInfo = stages.find(s => s.key === currentStage);
+  const showBlockProgress = blockProgress && blockProgress.totalBlocks > 1 && 
+    (currentStage === "writing" || currentStage === "rewriting");
 
   return (
     <div className={cn("rounded-xl border border-border bg-card/80 backdrop-blur-sm p-4 shadow-sm", className)}>
@@ -68,6 +78,105 @@ export function GenerationPipeline({
               {currentStage === "finalizing" && "Preparando resultado..."}
             </p>
           </div>
+          
+          {/* Cancel button */}
+          {onCancel && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-muted-foreground hover:text-destructive"
+              onClick={onCancel}
+              title="Cancelar"
+            >
+              <X className="w-4 h-4" />
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Block progress indicator */}
+      {showBlockProgress && (
+        <div className="mb-4 p-3 rounded-lg bg-secondary/30 border border-border/50">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium">
+                Bloco {blockProgress.currentBlock}/{blockProgress.totalBlocks}
+              </span>
+              {blockProgress.status === "running" && (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+              )}
+              {blockProgress.status === "completed" && (
+                <Check className="w-3.5 h-3.5 text-green-500" />
+              )}
+              {blockProgress.status === "failed" && (
+                <span className="text-xs text-destructive">Falhou</span>
+              )}
+            </div>
+            {blockProgress.blockElapsedSeconds !== undefined && (
+              <span className="text-xs text-muted-foreground font-mono">
+                {blockProgress.blockElapsedSeconds}s
+              </span>
+            )}
+          </div>
+          
+          {/* Block progress bar */}
+          <div className="h-1.5 bg-secondary/50 rounded-full overflow-hidden mb-2">
+            <div
+              className={cn(
+                "h-full transition-all duration-300",
+                blockProgress.status === "failed" 
+                  ? "bg-destructive" 
+                  : "bg-gradient-to-r from-primary/70 to-primary"
+              )}
+              style={{ 
+                width: `${((blockProgress.currentBlock - (blockProgress.status === "running" ? 0.5 : 0)) / blockProgress.totalBlocks) * 100}%` 
+              }}
+            />
+          </div>
+          
+          {/* Block indicators */}
+          <div className="flex gap-1">
+            {Array.from({ length: blockProgress.totalBlocks }).map((_, i) => {
+              const blockNum = i + 1;
+              const isCompleted = blockNum < blockProgress.currentBlock || 
+                (blockNum === blockProgress.currentBlock && blockProgress.status === "completed");
+              const isCurrent = blockNum === blockProgress.currentBlock;
+              const isFailed = isCurrent && blockProgress.status === "failed";
+              
+              return (
+                <div
+                  key={i}
+                  className={cn(
+                    "h-1.5 flex-1 rounded-full transition-colors",
+                    isCompleted ? "bg-primary" :
+                    isFailed ? "bg-destructive" :
+                    isCurrent ? "bg-primary/50" :
+                    "bg-border/50"
+                  )}
+                />
+              );
+            })}
+          </div>
+          
+          {/* Retry button for failed block */}
+          {blockProgress.status === "failed" && onRetryBlock && (
+            <div className="mt-3 flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onRetryBlock}
+                className="h-7 text-xs"
+              >
+                <RotateCcw className="w-3 h-3 mr-1" />
+                Repetir bloco {blockProgress.currentBlock}
+              </Button>
+              {blockProgress.error && (
+                <span className="text-xs text-destructive truncate">
+                  {blockProgress.error}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       )}
 
