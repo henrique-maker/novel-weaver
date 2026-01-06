@@ -35,7 +35,7 @@ import { Label } from "@/components/ui/label";
 import { Loader2, FastForward, Sparkles, Maximize2, Minimize2, Smartphone, Monitor, Save } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { StoryContextData, ContextItem } from "@/components/StoryContextSection";
-import { exportToTxt, exportToPdf } from "@/utils/exportStory";
+import { exportToTxt, exportToPdf, exportApprovedChaptersPdf, exportConversationHistoryPdf, exportConversationHistoryTxt } from "@/utils/exportStory";
 import { cn } from "@/lib/utils";
 
 const EMPTY_CONTEXT: StoryContextData = {
@@ -445,6 +445,27 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
     }
   }, [currentStory, messages]);
 
+  const handleExportApprovedPdf = useCallback(() => {
+    if (currentStory && messages.length > 0) {
+      exportApprovedChaptersPdf(currentStory.title, messages);
+      toast({ title: "Exportado!", description: "PDF com trechos aprovados baixado." });
+    }
+  }, [currentStory, messages]);
+
+  const handleExportConversationPdf = useCallback(() => {
+    if (currentStory && messages.length > 0) {
+      exportConversationHistoryPdf(currentStory.title, messages);
+      toast({ title: "Exportado!", description: "PDF do histórico da conversa baixado." });
+    }
+  }, [currentStory, messages]);
+
+  const handleExportConversationTxt = useCallback(() => {
+    if (currentStory && messages.length > 0) {
+      exportConversationHistoryTxt(currentStory.title, messages);
+      toast({ title: "Exportado!", description: "TXT do histórico da conversa baixado." });
+    }
+  }, [currentStory, messages]);
+
   const handleCopyLast = useCallback(async () => {
     const lastText = getLastChapterText();
     if (lastText) {
@@ -515,6 +536,11 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
               onClear={handleClearStory}
               storyTitle={currentStory?.title}
               onUpdateTitle={handleUpdateTitle}
+              onExportPdf={!mobileMode ? handleExportPdf : undefined}
+              onExportTxt={!mobileMode ? handleExportTxt : undefined}
+              onExportApprovedPdf={!mobileMode ? handleExportApprovedPdf : undefined}
+              onExportConversationPdf={!mobileMode ? handleExportConversationPdf : undefined}
+              onExportConversationTxt={!mobileMode ? handleExportConversationTxt : undefined}
             />
             <div className="flex items-center gap-1 ml-auto">
               {mobileMode && updateAvailable && (
@@ -671,6 +697,9 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
               onCopyLast={handleCopyLast}
               onExportTxt={handleExportTxt}
               onExportPdf={handleExportPdf}
+              onExportApprovedPdf={handleExportApprovedPdf}
+              onExportConversationPdf={handleExportConversationPdf}
+              onExportConversationTxt={handleExportConversationTxt}
               onOpenReadingControls={() => setShowReadingControls(true)}
               hasMessages={messages.length > 0}
               disabled={isLoading || pipeline.isRunning}
