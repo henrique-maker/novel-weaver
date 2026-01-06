@@ -29,7 +29,17 @@ type PipelineFailure = {
   stage: PipelineStage | "network" | "unknown";
   message: string;
   canRetry: boolean;
+  failedBlock?: number;
+  totalBlocks?: number;
 };
+
+export interface BlockProgress {
+  currentBlock: number;
+  totalBlocks: number;
+  blockElapsedSeconds?: number;
+  status: "pending" | "running" | "completed" | "failed";
+  error?: string;
+}
 
 const stageLabel: Record<string, string> = {
   idle: "Inativo",
@@ -51,8 +61,11 @@ function formatFailureDescription(failure: PipelineFailure) {
     return `${failure.message}\n\nAções: verifique sua conexão e tente novamente.`;
   }
 
-  // Timeout / model errors / server errors
-  return `Falha na etapa: ${etapa}.\n\nDetalhes: ${failure.message}\n\nAções: tente novamente; se persistir, reduza o tamanho do pedido ou divida em partes.`;
+  if (failure.failedBlock && failure.totalBlocks) {
+    return `Falha no bloco ${failure.failedBlock}/${failure.totalBlocks} da etapa: ${etapa}.\n\nDetalhes: ${failure.message}\n\nAções: tente repetir o bloco ou reinicie o pipeline.`;
+  }
+
+  return `Falha na etapa: ${etapa}.\n\nDetalhes: ${failure.message}\n\nAções: tente novamente; se persistir, reduza o tamanho do pedido.`;
 }
 
 export function useGenerationPipeline() {
@@ -65,6 +78,9 @@ export function useGenerationPipeline() {
   const [awaitingApproval, setAwaitingApproval] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<string>("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  
+  // Block progress state
+  const [blockProgress, setBlockProgress] = useState<BlockProgress | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const pendingRef = useRef<PendingPipeline | null>(null);
@@ -85,13 +101,14 @@ export function useGenerationPipeline() {
     (stage: PipelineStage) => {
       clearStageTimeout();
       stageTimeoutRef.current = setTimeout(() => {
-        // Abort the streaming request so the UI unlocks.
         abortRef.current?.abort();
 
         const failure: PipelineFailure = {
           stage,
           message: `A etapa ficou sem progresso por mais de ${Math.round(STAGE_TIMEOUT_MS / 1000)}s.`,
           canRetry: true,
+          failedBlock: blockProgress?.currentBlock,
+          totalBlocks: blockProgress?.totalBlocks,
         };
         lastFailureRef.current = failure;
 
@@ -110,10 +127,11 @@ export function useGenerationPipeline() {
 
         setIsRunning(false);
         setAwaitingApproval(false);
+        setBlockProgress(null);
         setTimeout(() => setCurrentStage("idle"), 2000);
       }, STAGE_TIMEOUT_MS);
     },
-    [addLog, clearStageTimeout],
+    [addLog, clearStageTimeout, blockProgress],
   );
 
   const setStage = useCallback(
@@ -144,6 +162,7 @@ export function useGenerationPipeline() {
 
       setIsRunning(false);
       setAwaitingApproval(false);
+      setBlockProgress(null);
       setTimeout(() => setCurrentStage("idle"), 2000);
     },
     [addLog],
@@ -156,9 +175,9 @@ export function useGenerationPipeline() {
       return;
     }
 
-    // Reset minimal state
     setIsRunning(true);
     setAwaitingApproval(false);
+    setBlockProgress(null);
     lastFailureRef.current = null;
     addLog("🔁 Tentando novamente...");
 
@@ -168,8 +187,6 @@ export function useGenerationPipeline() {
   const runPipelineRequest = useCallback(
     async (userMessage: string, options: UsePipelineOptions, approvedPlan?: string, skipPlanning?: boolean) => {
       abortRef.current = new AbortController();
-
-      // Store last request for retry.
       pendingRef.current = { userMessage, options, approvedPlan, skipPlanning };
 
       try {
@@ -206,7 +223,6 @@ export function useGenerationPipeline() {
           return;
         }
 
-        // Timeout starts immediately for the first stage.
         scheduleStageTimeout(currentStage === "idle" ? "planning" : currentStage);
 
         const reader = resp.body.getReader();
@@ -225,14 +241,13 @@ export function useGenerationPipeline() {
 
           textBuffer += decoder.decode(value, { stream: true });
 
-          // Process line-by-line (SSE)
           let newlineIndex: number;
           while ((newlineIndex = textBuffer.indexOf("\n")) !== -1) {
             let line = textBuffer.slice(0, newlineIndex);
             textBuffer = textBuffer.slice(newlineIndex + 1);
 
             if (line.endsWith("\r")) line = line.slice(0, -1);
-            if (line.startsWith(":")) continue; // keepalive/comments
+            if (line.startsWith(":")) continue;
             if (line.trim() === "") continue;
             if (!line.startsWith("data: ")) continue;
 
@@ -242,22 +257,48 @@ export function useGenerationPipeline() {
               break;
             }
 
-            // Any received event counts as progress.
             scheduleStageTimeout(currentStage === "idle" ? "planning" : currentStage);
 
             let event: any;
             try {
               event = JSON.parse(payload);
             } catch {
-              // Incomplete JSON split across chunks: put it back and wait for more
               textBuffer = line + "\n" + textBuffer;
               break;
             }
 
             const stage = event.stage as PipelineStage | "error" | "done" | undefined;
 
+            // Handle block progress events
+            if (event.status === "block_started" || event.status === "block_completed" || event.status === "block_failed") {
+              setBlockProgress({
+                currentBlock: event.currentBlock,
+                totalBlocks: event.totalBlocks,
+                blockElapsedSeconds: event.blockElapsedSeconds,
+                status: event.status === "block_started" ? "running" : 
+                        event.status === "block_completed" ? "completed" : "failed",
+                error: event.error,
+              });
+              
+              if (event.message) addLog(event.message);
+              
+              if (event.status === "block_failed") {
+                handleFailure({
+                  stage: stage as PipelineStage || currentStage,
+                  message: event.error || "Falha no bloco",
+                  canRetry: event.canRetry ?? true,
+                  failedBlock: event.currentBlock,
+                  totalBlocks: event.totalBlocks,
+                });
+                streamDone = true;
+                break;
+              }
+              continue;
+            }
+
             if (stage === "planning") {
               setStage("planning");
+              setBlockProgress(null);
               if (event.status === "started") addLog(event.message || "Planejando...");
               if (event.status === "awaiting_approval" && event.result) {
                 localPlan = event.result;
@@ -274,15 +315,26 @@ export function useGenerationPipeline() {
               }
             } else if (stage === "writing") {
               setStage("writing");
-              if (event.status === "started") addLog(event.message || "Escrevendo...");
+              if (event.status === "started") {
+                addLog(event.message || "Escrevendo...");
+                if (event.totalBlocks) {
+                  setBlockProgress({
+                    currentBlock: 0,
+                    totalBlocks: event.totalBlocks,
+                    status: "pending",
+                  });
+                }
+              }
               if (event.status === "completed" && event.result) {
                 localDraft = event.result;
                 setDraft(event.result);
-                addLog("✓ Rascunho criativo (Gemini Pro)");
+                setBlockProgress(null);
+                addLog(event.message || "✓ Rascunho criativo (Gemini Pro)");
                 options.onStageChange?.("writing", event.result);
               }
             } else if (stage === "critiquing") {
               setStage("critiquing" as any);
+              setBlockProgress(null);
               if (event.status === "started") addLog(event.message || "Criticando...");
               if (event.status === "completed" && event.result) {
                 localCritique = event.result;
@@ -290,13 +342,24 @@ export function useGenerationPipeline() {
               }
             } else if (stage === "rewriting") {
               setStage("rewriting" as any);
-              if (event.status === "started") addLog(event.message || "Reescrevendo...");
+              if (event.status === "started") {
+                addLog(event.message || "Reescrevendo...");
+                if (event.totalBlocks) {
+                  setBlockProgress({
+                    currentBlock: 0,
+                    totalBlocks: event.totalBlocks,
+                    status: "pending",
+                  });
+                }
+              }
               if (event.status === "completed" && event.result) {
                 localRewritten = event.result;
-                addLog("✓ Texto reescrito (Gemini Pro)");
+                setBlockProgress(null);
+                addLog(event.message || "✓ Texto reescrito (Gemini Pro)");
               }
             } else if (stage === "reviewing") {
               setStage("reviewing");
+              setBlockProgress(null);
               if (event.status === "started") addLog(event.message || "Revisando...");
               if (event.status === "completed" && event.result) {
                 localFinalText = event.result;
@@ -306,11 +369,13 @@ export function useGenerationPipeline() {
               }
             } else if (stage === "finalizing") {
               setStage("finalizing");
+              setBlockProgress(null);
               addLog(event.message || "Finalizando...");
             } else if (stage === "done") {
               clearStageTimeout();
               setStage("done");
-              addLog("✅ Pipeline multi-modelo completo!");
+              setBlockProgress(null);
+              addLog(event.message || "✅ Pipeline multi-modelo completo!");
               options.onComplete?.({
                 plan: event.plan || localPlan,
                 draft: event.draft || localDraft,
@@ -331,23 +396,18 @@ export function useGenerationPipeline() {
           }
         }
 
-        // Final flush (if something came without trailing newline)
         if (textBuffer.trim()) {
-          // If the last buffered line is parseable and has data, it will be handled by the loop above on next read.
-          // Here we just count it as activity to avoid false timeouts right at the end.
           clearStageTimeout();
         }
       } catch (e) {
         clearStageTimeout();
 
-        // Abort is usually user cancel or timeout-abort (already handled).
         if ((e as Error).name === "AbortError") return;
 
         console.error("Pipeline error:", e);
         handleFailure({ stage: "network", message: (e as Error).message, canRetry: true });
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [addLog, clearStageTimeout, currentStage, handleFailure, scheduleStageTimeout, setStage],
   );
 
@@ -362,6 +422,7 @@ export function useGenerationPipeline() {
       setDraft("");
       setFinalText("");
       setAwaitingApproval(false);
+      setBlockProgress(null);
       addLog("Iniciando pipeline de geração...");
 
       await runPipelineRequest(userMessage, options);
@@ -389,6 +450,7 @@ export function useGenerationPipeline() {
     setIsRunning(false);
     setCurrentStage("idle");
     setAwaitingApproval(false);
+    setBlockProgress(null);
     pendingRef.current = null;
     addLog("Pipeline cancelado");
   }, [addLog, clearStageTimeout]);
@@ -485,6 +547,7 @@ export function useGenerationPipeline() {
     setAwaitingApproval(false);
     setAnalysisResult("");
     setIsAnalyzing(false);
+    setBlockProgress(null);
     pendingRef.current = null;
     lastFailureRef.current = null;
   }, [clearStageTimeout]);
@@ -499,12 +562,12 @@ export function useGenerationPipeline() {
     awaitingApproval,
     analysisResult,
     isAnalyzing,
+    blockProgress,
     runPipeline,
     approvePlan,
     runAnalysis,
     cancel,
     reset,
     retryLast,
-    lastFailure: lastFailureRef.current,
   };
 }

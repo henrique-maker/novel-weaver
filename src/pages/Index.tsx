@@ -651,6 +651,9 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
                   currentStage={pipeline.currentStage}
                   logs={pipeline.logs}
                   elapsedSeconds={elapsedSeconds}
+                  blockProgress={pipeline.blockProgress}
+                  onRetryBlock={pipeline.retryLast}
+                  onCancel={pipeline.cancel}
                 />
               )}
 

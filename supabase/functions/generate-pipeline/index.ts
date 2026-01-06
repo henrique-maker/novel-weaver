@@ -17,6 +17,10 @@ const MODELS = {
   FAST: "google/gemini-2.5-flash",    // Análises rápidas
 };
 
+// Configuração de blocos (~3000 tokens por bloco)
+const TOKENS_PER_BLOCK = 3000;
+const MAX_BLOCK_RETRIES = 2;
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // LISTA NEGRA DE FRASES - ANTI-PADRÕES DE IA
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -228,6 +232,55 @@ ${BANNED_PHRASES}
 };
 
 // ═══════════════════════════════════════════════════════════════════════════════
+// PROMPT DE ESCRITA EM BLOCO
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const getBlockWritePrompt = (blockNum: number, totalBlocks: number, tokensForBlock: number, characterProfiles?: string) => {
+  const approxPages = (tokensForBlock / 1400).toFixed(1);
+  
+  const profileSection = characterProfiles 
+    ? `\n\n📋 PERFIS DE PERSONAGENS:\n${characterProfiles}`
+    : "";
+  
+  return `Você é um ESCRITOR HUMANO de Light Novels continuando uma narrativa.
+${profileSection}
+
+## BLOCO ${blockNum} DE ${totalBlocks}
+
+${blockNum === 1 ? "Este é o INÍCIO da cena. Comece com força." : 
+  blockNum === totalBlocks ? "Este é o FINAL da cena. Termine com impacto memorável." :
+  "Este é o MEIO da cena. Mantenha o ritmo e a tensão."}
+
+## FILOSOFIA DE ESCRITA
+
+1. **IMPERFEIÇÃO É HUMANO**
+   - Personagens que começam frases e não terminam
+   - Pensamentos que se contradizem
+   - Memórias intrusivas que quebram o fluxo
+
+2. **RITMO ORGÂNICO**
+   - Frases truncadas por emoção
+   - Parágrafos que terminam no meio de um pensamento—
+   - Repetições intencionais para ênfase
+
+3. **DIÁLOGOS VIVOS**
+   - Pessoas interrompem umas às outras
+   - Ninguém fala em parágrafos perfeitos
+   - Subentendidos > explicações
+
+${BANNED_PHRASES}
+
+## EXTENSÃO DESTE BLOCO: ~${approxPages} páginas (~${tokensForBlock} tokens)
+
+## FORMATO
+- Primeira pessoa, SEMPRE
+- Sem cabeçalhos ou meta-comentários
+- Texto PRONTO para concatenar
+- ${blockNum === 1 ? "Comece diretamente com a narrativa" : "Continue EXATAMENTE de onde o texto anterior parou"}
+- ${blockNum < totalBlocks ? "NÃO termine a cena - deixe em um ponto que permita continuação" : ""}`;
+};
+
+// ═══════════════════════════════════════════════════════════════════════════════
 // PROMPT DO CRÍTICO ADVERSARIAL - GPT-5 (Crítica Impiedosa)
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -334,6 +387,25 @@ Output: APENAS o texto narrativo reescrito
 - Sem análises
 - Sem meta-texto
 - Pronto para publicação`;
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROMPT DE REESCRITA EM BLOCO
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const getBlockRewritePrompt = (blockNum: number, totalBlocks: number) => {
+  return `Você é um ESCRITOR HUMANO reescrevendo parte de um texto após críticas.
+
+## BLOCO ${blockNum} DE ${totalBlocks}
+
+${REWRITE_PROMPT}
+
+## INSTRUÇÕES ADICIONAIS PARA ESTE BLOCO
+- ${blockNum === 1 ? "Este é o INÍCIO - mantenha a abertura forte" : 
+    blockNum === totalBlocks ? "Este é o FINAL - mantenha o impacto do fechamento" :
+    "Este é o MEIO - mantenha a fluidez com os blocos adjacentes"}
+- Preserve transições com blocos anterior/posterior
+- Foque nos problemas apontados NESTE trecho`;
+};
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // PROMPT DE REVISÃO TÉCNICA - GPT-5-MINI (Polimento Final)
@@ -500,6 +572,51 @@ function buildCharacterProfiles(characterProfiles?: any[]): string {
   }).join("\n");
 }
 
+// Calcula número de blocos baseado em tokens
+function calculateBlocks(totalTokens: number): number {
+  return Math.max(1, Math.ceil(totalTokens / TOKENS_PER_BLOCK));
+}
+
+// Divide os beats do plano em blocos
+function splitPlanIntoBlocks(plan: string, numBlocks: number): string[] {
+  // Tenta encontrar beats no plano
+  const beatMatches = plan.match(/\*\*Beat\s+\d+[^*]*/gi) || [];
+  
+  if (beatMatches.length === 0) {
+    // Se não encontrou beats, divide o plano em partes iguais
+    const lines = plan.split('\n').filter(l => l.trim());
+    const linesPerBlock = Math.ceil(lines.length / numBlocks);
+    const blocks: string[] = [];
+    for (let i = 0; i < numBlocks; i++) {
+      blocks.push(lines.slice(i * linesPerBlock, (i + 1) * linesPerBlock).join('\n'));
+    }
+    return blocks;
+  }
+  
+  // Distribui beats entre blocos
+  const beatsPerBlock = Math.ceil(beatMatches.length / numBlocks);
+  const blocks: string[] = [];
+  for (let i = 0; i < numBlocks; i++) {
+    const blockBeats = beatMatches.slice(i * beatsPerBlock, (i + 1) * beatsPerBlock);
+    blocks.push(blockBeats.join('\n\n'));
+  }
+  return blocks;
+}
+
+// Divide texto em partes aproximadamente iguais para reescrita em blocos
+function splitTextIntoBlocks(text: string, numBlocks: number): string[] {
+  const paragraphs = text.split(/\n\n+/).filter(p => p.trim());
+  const parasPerBlock = Math.ceil(paragraphs.length / numBlocks);
+  const blocks: string[] = [];
+  
+  for (let i = 0; i < numBlocks; i++) {
+    const blockParas = paragraphs.slice(i * parasPerBlock, (i + 1) * parasPerBlock);
+    blocks.push(blockParas.join('\n\n'));
+  }
+  
+  return blocks;
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // SERVIDOR PRINCIPAL
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -523,6 +640,7 @@ serve(async (req) => {
       characterProfiles,
       analysisOnly = false,
       textToAnalyze,
+      retryBlock, // { stage: 'writing'|'rewriting', blockIndex: number }
     } = await req.json();
     
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
@@ -605,20 +723,88 @@ serve(async (req) => {
           }
 
           // ═══════════════════════════════════════════════════════════════════
-          // FASE 2: ESCRITA (Gemini Pro - Criatividade Fluida)
+          // FASE 2: ESCRITA EM BLOCOS (Gemini Pro - Criatividade Fluida)
           // ═══════════════════════════════════════════════════════════════════
-          sendEvent("writing", { status: "started", message: "✍️ Gemini Pro escrevendo com criatividade humana..." });
           const safeMaxTokens = Math.min(16000, Math.max(500, maxTokens));
-          const writePrompt = `## PLANO DO CAPÍTULO (siga rigorosamente):\n\n${plan}\n\n---\n\n## PEDIDO ORIGINAL:\n${userMessage}${contextStr}${historyStr}\n\n---\n\n## LEMBRETE:\n- Escreva ${(safeMaxTokens / 1400).toFixed(1)} páginas\n- Siga o TIPO DE CENA definido\n- Cada beat = mínimo 3-4 parágrafos DENSOS\n- NENHUMA frase da lista negra`;
+          const numBlocks = calculateBlocks(safeMaxTokens);
+          const tokensPerBlock = Math.ceil(safeMaxTokens / numBlocks);
+          const planBlocks = splitPlanIntoBlocks(plan, numBlocks);
           
-          const draft = await callAI(
-            LOVABLE_API_KEY, 
-            getWritePrompt(safeMaxTokens, profilesStr), 
-            writePrompt, 
-            safeMaxTokens, 
-            MODELS.WRITER
-          );
-          sendEvent("writing", { status: "completed", result: draft, message: "Rascunho criativo completo" });
+          sendEvent("writing", { 
+            status: "started", 
+            message: `✍️ Gemini Pro escrevendo em ${numBlocks} blocos...`,
+            totalBlocks: numBlocks,
+            currentBlock: 0
+          });
+          
+          const draftBlocks: string[] = [];
+          let previousBlockText = "";
+          
+          for (let i = 0; i < numBlocks; i++) {
+            const blockStartTime = Date.now();
+            const blockNum = i + 1;
+            
+            sendEvent("writing", { 
+              status: "block_started",
+              currentBlock: blockNum,
+              totalBlocks: numBlocks,
+              message: `Escrevendo bloco ${blockNum}/${numBlocks}...`
+            });
+            
+            const blockPlan = planBlocks[i] || plan;
+            const continuationContext = previousBlockText 
+              ? `\n\n## TEXTO ANTERIOR (continue EXATAMENTE daqui):\n...${previousBlockText.slice(-800)}` 
+              : "";
+            
+            const blockPrompt = `## PLANO PARA ESTE BLOCO:\n\n${blockPlan}\n\n---\n\n## PEDIDO ORIGINAL:\n${userMessage}${contextStr}${historyStr}${continuationContext}\n\n---\n\n## LEMBRETE:\n- Este é o bloco ${blockNum} de ${numBlocks}\n- Escreva ~${(tokensPerBlock / 1400).toFixed(1)} páginas\n- NENHUMA frase da lista negra`;
+            
+            let blockText = "";
+            let retries = 0;
+            
+            while (retries < MAX_BLOCK_RETRIES) {
+              try {
+                blockText = await callAI(
+                  LOVABLE_API_KEY, 
+                  getBlockWritePrompt(blockNum, numBlocks, tokensPerBlock, profilesStr), 
+                  blockPrompt, 
+                  tokensPerBlock + 500, 
+                  MODELS.WRITER
+                );
+                break; // Success
+              } catch (err) {
+                retries++;
+                console.error(`[Pipeline] Block ${blockNum} writing attempt ${retries} failed:`, err);
+                if (retries >= MAX_BLOCK_RETRIES) {
+                  sendEvent("writing", {
+                    status: "block_failed",
+                    currentBlock: blockNum,
+                    totalBlocks: numBlocks,
+                    error: (err as Error).message,
+                    canRetry: true,
+                    message: `Falha no bloco ${blockNum}/${numBlocks} após ${retries} tentativas`
+                  });
+                  throw err;
+                }
+                // Wait before retry
+                await new Promise(r => setTimeout(r, 2000));
+              }
+            }
+            
+            const blockElapsed = Math.round((Date.now() - blockStartTime) / 1000);
+            draftBlocks.push(blockText);
+            previousBlockText = blockText;
+            
+            sendEvent("writing", {
+              status: "block_completed",
+              currentBlock: blockNum,
+              totalBlocks: numBlocks,
+              blockElapsedSeconds: blockElapsed,
+              message: `✓ Bloco ${blockNum}/${numBlocks} completo (${blockElapsed}s)`
+            });
+          }
+          
+          const draft = draftBlocks.join("\n\n");
+          sendEvent("writing", { status: "completed", result: draft, message: `Rascunho criativo completo (${numBlocks} blocos)` });
 
           // ═══════════════════════════════════════════════════════════════════
           // FASE 3: CRÍTICA ADVERSARIAL (GPT-5 - Destruição Impiedosa)
@@ -635,18 +821,84 @@ serve(async (req) => {
           sendEvent("critiquing", { status: "completed", result: critique, message: "Crítica adversarial recebida" });
 
           // ═══════════════════════════════════════════════════════════════════
-          // FASE 4: REESCRITA (Gemini Pro - Corrigindo com base nas críticas)
+          // FASE 4: REESCRITA EM BLOCOS (Gemini Pro - Corrigindo com base nas críticas)
           // ═══════════════════════════════════════════════════════════════════
-          sendEvent("rewriting", { status: "started", message: "📝 Gemini Pro reescrevendo com base nas críticas..." });
-          const rewritePrompt = `## TEXTO ORIGINAL:\n\n${draft}\n\n---\n\n## CRÍTICA DO EDITOR:\n\n${critique}\n\n---\n\nReescreva o texto corrigindo TODOS os problemas apontados.`;
-          const rewritten = await callAI(
-            LOVABLE_API_KEY, 
-            REWRITE_PROMPT, 
-            rewritePrompt, 
-            safeMaxTokens + 1000, 
-            MODELS.WRITER
-          );
-          sendEvent("rewriting", { status: "completed", result: rewritten, message: "Texto reescrito" });
+          const rewriteBlocks = splitTextIntoBlocks(draft, numBlocks);
+          
+          sendEvent("rewriting", { 
+            status: "started", 
+            message: `📝 Gemini Pro reescrevendo em ${numBlocks} blocos...`,
+            totalBlocks: numBlocks,
+            currentBlock: 0
+          });
+          
+          const rewrittenBlocks: string[] = [];
+          let previousRewrittenText = "";
+          
+          for (let i = 0; i < numBlocks; i++) {
+            const blockStartTime = Date.now();
+            const blockNum = i + 1;
+            
+            sendEvent("rewriting", { 
+              status: "block_started",
+              currentBlock: blockNum,
+              totalBlocks: numBlocks,
+              message: `Reescrevendo bloco ${blockNum}/${numBlocks}...`
+            });
+            
+            const blockDraft = rewriteBlocks[i] || "";
+            const continuationContext = previousRewrittenText 
+              ? `\n\n## BLOCO ANTERIOR REESCRITO (mantenha continuidade):\n...${previousRewrittenText.slice(-500)}` 
+              : "";
+            
+            const rewritePrompt = `## TEXTO ORIGINAL DESTE BLOCO:\n\n${blockDraft}\n\n---\n\n## CRÍTICA DO EDITOR (foque nos problemas relevantes a este trecho):\n\n${critique}${continuationContext}\n\n---\n\nReescreva APENAS este bloco corrigindo os problemas apontados.`;
+            
+            let blockText = "";
+            let retries = 0;
+            
+            while (retries < MAX_BLOCK_RETRIES) {
+              try {
+                blockText = await callAI(
+                  LOVABLE_API_KEY, 
+                  getBlockRewritePrompt(blockNum, numBlocks), 
+                  rewritePrompt, 
+                  tokensPerBlock + 800, 
+                  MODELS.WRITER
+                );
+                break; // Success
+              } catch (err) {
+                retries++;
+                console.error(`[Pipeline] Block ${blockNum} rewriting attempt ${retries} failed:`, err);
+                if (retries >= MAX_BLOCK_RETRIES) {
+                  sendEvent("rewriting", {
+                    status: "block_failed",
+                    currentBlock: blockNum,
+                    totalBlocks: numBlocks,
+                    error: (err as Error).message,
+                    canRetry: true,
+                    message: `Falha no bloco ${blockNum}/${numBlocks} após ${retries} tentativas`
+                  });
+                  throw err;
+                }
+                await new Promise(r => setTimeout(r, 2000));
+              }
+            }
+            
+            const blockElapsed = Math.round((Date.now() - blockStartTime) / 1000);
+            rewrittenBlocks.push(blockText);
+            previousRewrittenText = blockText;
+            
+            sendEvent("rewriting", {
+              status: "block_completed",
+              currentBlock: blockNum,
+              totalBlocks: numBlocks,
+              blockElapsedSeconds: blockElapsed,
+              message: `✓ Bloco ${blockNum}/${numBlocks} reescrito (${blockElapsed}s)`
+            });
+          }
+          
+          const rewritten = rewrittenBlocks.join("\n\n");
+          sendEvent("rewriting", { status: "completed", result: rewritten, message: `Texto reescrito (${numBlocks} blocos)` });
 
           // ═══════════════════════════════════════════════════════════════════
           // FASE 5: REVISÃO TÉCNICA (GPT-5-Mini - Polimento Eficiente)
@@ -673,7 +925,8 @@ serve(async (req) => {
             critique,
             rewritten,
             finalText,
-            message: "✅ Pipeline multi-modelo completo! (GPT-5 → Gemini Pro → GPT-5 → Gemini Pro → GPT-5-Mini)" 
+            blocksUsed: numBlocks,
+            message: `✅ Pipeline completo! (${numBlocks} blocos)` 
           });
 
           closeStream();
