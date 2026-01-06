@@ -573,8 +573,8 @@ function buildCharacterProfiles(characterProfiles?: any[]): string {
 }
 
 // Calcula número de blocos baseado em tokens
-function calculateBlocks(totalTokens: number): number {
-  return Math.max(1, Math.ceil(totalTokens / TOKENS_PER_BLOCK));
+function calculateBlocks(totalTokens: number, tokensPerBlock: number): number {
+  return Math.max(1, Math.ceil(totalTokens / tokensPerBlock));
 }
 
 // Divide os beats do plano em blocos
@@ -634,6 +634,7 @@ serve(async (req) => {
       storyContext, 
       previousMessages, 
       maxTokens = 4000,
+      tokensPerBlock = TOKENS_PER_BLOCK,
       approvedPlan,
       skipPlanning = false,
       autoApprove = false,
@@ -642,6 +643,9 @@ serve(async (req) => {
       textToAnalyze,
       retryBlock, // { stage: 'writing'|'rewriting', blockIndex: number }
     } = await req.json();
+    
+    // Validate tokensPerBlock (2000-5000)
+    const safeTokensPerBlock = Math.min(5000, Math.max(2000, tokensPerBlock));
     
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
 
@@ -726,8 +730,8 @@ serve(async (req) => {
           // FASE 2: ESCRITA EM BLOCOS (Gemini Pro - Criatividade Fluida)
           // ═══════════════════════════════════════════════════════════════════
           const safeMaxTokens = Math.min(16000, Math.max(500, maxTokens));
-          const numBlocks = calculateBlocks(safeMaxTokens);
-          const tokensPerBlock = Math.ceil(safeMaxTokens / numBlocks);
+          const numBlocks = calculateBlocks(safeMaxTokens, safeTokensPerBlock);
+          const blockTokens = Math.ceil(safeMaxTokens / numBlocks);
           const planBlocks = splitPlanIntoBlocks(plan, numBlocks);
           
           sendEvent("writing", { 
@@ -756,7 +760,7 @@ serve(async (req) => {
               ? `\n\n## TEXTO ANTERIOR (continue EXATAMENTE daqui):\n...${previousBlockText.slice(-800)}` 
               : "";
             
-            const blockPrompt = `## PLANO PARA ESTE BLOCO:\n\n${blockPlan}\n\n---\n\n## PEDIDO ORIGINAL:\n${userMessage}${contextStr}${historyStr}${continuationContext}\n\n---\n\n## LEMBRETE:\n- Este é o bloco ${blockNum} de ${numBlocks}\n- Escreva ~${(tokensPerBlock / 1400).toFixed(1)} páginas\n- NENHUMA frase da lista negra`;
+            const blockPrompt = `## PLANO PARA ESTE BLOCO:\n\n${blockPlan}\n\n---\n\n## PEDIDO ORIGINAL:\n${userMessage}${contextStr}${historyStr}${continuationContext}\n\n---\n\n## LEMBRETE:\n- Este é o bloco ${blockNum} de ${numBlocks}\n- Escreva ~${(blockTokens / 1400).toFixed(1)} páginas\n- NENHUMA frase da lista negra`;
             
             let blockText = "";
             let retries = 0;
@@ -765,9 +769,9 @@ serve(async (req) => {
               try {
                 blockText = await callAI(
                   LOVABLE_API_KEY, 
-                  getBlockWritePrompt(blockNum, numBlocks, tokensPerBlock, profilesStr), 
+                  getBlockWritePrompt(blockNum, numBlocks, blockTokens, profilesStr), 
                   blockPrompt, 
-                  tokensPerBlock + 500, 
+                  blockTokens + 500, 
                   MODELS.WRITER
                 );
                 break; // Success
@@ -862,7 +866,7 @@ serve(async (req) => {
                   LOVABLE_API_KEY, 
                   getBlockRewritePrompt(blockNum, numBlocks), 
                   rewritePrompt, 
-                  tokensPerBlock + 800, 
+                  blockTokens + 800, 
                   MODELS.WRITER
                 );
                 break; // Success

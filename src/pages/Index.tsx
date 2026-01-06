@@ -49,7 +49,7 @@ const EMPTY_CONTEXT: StoryContextData = {
 const Index = () => {
   const { user, loading: authLoading } = useAuth();
   const { stories, currentStory, loading: storiesLoading, createStory, updateStory, deleteStory, loadStory, setCurrentStory } = useStories();
-  const { settings, setTypingSpeed, setMaxTokens, setDisplayMode, setAutoApprovePlan, getUpdateInterval } = useSettings();
+  const { settings, setTypingSpeed, setMaxTokens, setDisplayMode, setAutoApprovePlan, setTokensPerBlock, getUpdateInterval } = useSettings();
   const pipeline = useGenerationPipeline();
 
   const [storyContext, setStoryContext] = useState<StoryContextData>(EMPTY_CONTEXT);
@@ -197,6 +197,7 @@ const Index = () => {
       storyContext: aiStoryContext,
       previousMessages: messages,
       maxTokens: settings.maxTokens,
+      tokensPerBlock: settings.tokensPerBlock,
       autoApprove: settings.autoApprovePlan,
       onComplete: (result) => {
         // Add assistant message with final text
@@ -205,7 +206,7 @@ const Index = () => {
         toast({ title: "Capítulo gerado!", description: "Pipeline completo com plano, escrita e revisão." });
       },
     });
-  }, [currentStory, aiStoryContext, messages, settings.maxTokens, settings.autoApprovePlan, pipeline, setMessages]);
+  }, [currentStory, aiStoryContext, messages, settings.maxTokens, settings.tokensPerBlock, settings.autoApprovePlan, pipeline, setMessages]);
 
   const handleApprovePlan = useCallback((approvedPlan: string) => {
     pipeline.approvePlan(approvedPlan);
@@ -253,6 +254,7 @@ const Index = () => {
       storyContext: aiStoryContext,
       previousMessages: messages.slice(0, lastAssistantIndex), // Messages before the one being edited
       maxTokens: settings.maxTokens,
+      tokensPerBlock: settings.tokensPerBlock,
       autoApprove: true, // Auto-approve for edits
       onComplete: (result) => {
         // Replace the last assistant message with the edited version
@@ -267,7 +269,7 @@ const Index = () => {
         toast({ title: "Texto editado!", description: "O trecho foi reescrito com sucesso." });
       },
     });
-  }, [currentStory, aiStoryContext, messages, settings.maxTokens, pipeline, setMessages]);
+  }, [currentStory, aiStoryContext, messages, settings.maxTokens, settings.tokensPerBlock, pipeline, setMessages]);
 
   // Undo last edit
   const handleUndoEdit = useCallback(() => {
@@ -529,9 +531,9 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
             onOpenCharacterProfiles={() => setProfilesOpen(true)}
             onOpenPipelineAnalysis={() => setPipelineAnalysisOpen(true)}
             typingSpeed={settings.typingSpeed} maxTokens={settings.maxTokens} displayMode={settings.displayMode}
-            autoApprovePlan={settings.autoApprovePlan}
+            autoApprovePlan={settings.autoApprovePlan} tokensPerBlock={settings.tokensPerBlock}
             onTypingSpeedChange={setTypingSpeed} onMaxTokensChange={setMaxTokens} onDisplayModeChange={setDisplayMode}
-            onAutoApprovePlanChange={setAutoApprovePlan}
+            onAutoApprovePlanChange={setAutoApprovePlan} onTokensPerBlockChange={setTokensPerBlock}
           />
         )}
         <div className="flex-1 flex flex-col min-w-0">
@@ -803,10 +805,12 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
         maxTokens={settings.maxTokens}
         displayMode={settings.displayMode}
         autoApprovePlan={settings.autoApprovePlan}
+        tokensPerBlock={settings.tokensPerBlock}
         onTypingSpeedChange={setTypingSpeed}
         onMaxTokensChange={setMaxTokens}
         onDisplayModeChange={setDisplayMode}
         onAutoApprovePlanChange={setAutoApprovePlan}
+        onTokensPerBlockChange={setTokensPerBlock}
       />
     </SidebarProvider>
   );

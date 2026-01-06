@@ -10,10 +10,12 @@ interface SettingsPanelProps {
   maxTokens: number;
   displayMode: DisplayMode;
   autoApprovePlan: boolean;
+  tokensPerBlock: number;
   onTypingSpeedChange: (speed: TypingSpeed) => void;
   onMaxTokensChange: (tokens: number) => void;
   onDisplayModeChange: (mode: DisplayMode) => void;
   onAutoApprovePlanChange: (auto: boolean) => void;
+  onTokensPerBlockChange: (tokens: number) => void;
 }
 
 const speeds: { value: TypingSpeed; label: string }[] = [
@@ -27,12 +29,15 @@ export function SettingsPanel({
   maxTokens,
   displayMode,
   autoApprovePlan,
+  tokensPerBlock,
   onTypingSpeedChange,
   onMaxTokensChange,
   onDisplayModeChange,
   onAutoApprovePlanChange,
+  onTokensPerBlockChange,
 }: SettingsPanelProps) {
   const approxPages = (maxTokens / 1400).toFixed(1);
+  const estimatedBlocks = Math.max(1, Math.ceil(maxTokens / tokensPerBlock));
 
   return (
     <div className="space-y-6 p-4 bg-card/50 rounded-lg border border-border">
@@ -127,6 +132,28 @@ export function SettingsPanel({
         </div>
         <p className="text-xs text-muted-foreground mt-1">
           Valores maiores = textos mais longos e detalhados
+        </p>
+      </div>
+
+      {/* Tokens per Block */}
+      <div className="space-y-3">
+        <Label className="text-sm font-medium text-foreground">
+          Tamanho do bloco (Pipeline)
+        </Label>
+        <Slider
+          value={[tokensPerBlock]}
+          min={2000}
+          max={5000}
+          step={500}
+          onValueChange={([v]) => onTokensPerBlockChange(v)}
+          className="w-full"
+        />
+        <div className="flex justify-between text-xs text-muted-foreground">
+          <span>~{estimatedBlocks} bloco{estimatedBlocks > 1 ? "s" : ""}</span>
+          <span>{tokensPerBlock} tokens/bloco</span>
+        </div>
+        <p className="text-xs text-muted-foreground mt-1">
+          Blocos menores = mais estável, blocos maiores = menos divisões
         </p>
       </div>
     </div>

@@ -86,10 +86,12 @@ interface MobileDrawerProps {
   maxTokens: number;
   displayMode: DisplayMode;
   autoApprovePlan: boolean;
+  tokensPerBlock: number;
   onTypingSpeedChange: (speed: TypingSpeed) => void;
   onMaxTokensChange: (tokens: number) => void;
   onDisplayModeChange: (mode: DisplayMode) => void;
   onAutoApprovePlanChange: (auto: boolean) => void;
+  onTokensPerBlockChange: (tokens: number) => void;
 }
 
 export function MobileDrawer({
@@ -112,10 +114,12 @@ export function MobileDrawer({
   maxTokens,
   displayMode,
   autoApprovePlan,
+  tokensPerBlock,
   onTypingSpeedChange,
   onMaxTokensChange,
   onDisplayModeChange,
   onAutoApprovePlanChange,
+  onTokensPerBlockChange,
 }: MobileDrawerProps) {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
@@ -289,10 +293,12 @@ export function MobileDrawer({
                       maxTokens={maxTokens}
                       displayMode={displayMode}
                       autoApprovePlan={autoApprovePlan}
+                      tokensPerBlock={tokensPerBlock}
                       onTypingSpeedChange={onTypingSpeedChange}
                       onMaxTokensChange={onMaxTokensChange}
                       onDisplayModeChange={onDisplayModeChange}
                       onAutoApprovePlanChange={onAutoApprovePlanChange}
+                      onTokensPerBlockChange={onTokensPerBlockChange}
                     />
                   </AccordionContent>
                 </AccordionItem>

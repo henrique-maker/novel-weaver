@@ -5,9 +5,10 @@ export type DisplayMode = "streaming" | "buffered"; // buffered = show all at on
 
 interface Settings {
   typingSpeed: TypingSpeed;
-  maxTokens: number; // 500-6000
+  maxTokens: number; // 500-12000
   displayMode: DisplayMode;
   autoApprovePlan: boolean; // Skip plan preview
+  tokensPerBlock: number; // 2000-5000
 }
 
 const STORAGE_KEY = "light-novel-settings";
@@ -23,6 +24,7 @@ const DEFAULT_SETTINGS: Settings = {
   maxTokens: 4000,
   displayMode: "buffered", // Default to buffered to avoid mobile jitter
   autoApprovePlan: false, // Default to showing plan preview
+  tokensPerBlock: 3000, // Default block size
 };
 
 export function useSettings() {
@@ -56,6 +58,10 @@ export function useSettings() {
     setSettingsState((prev) => ({ ...prev, autoApprovePlan: auto }));
   }, []);
 
+  const setTokensPerBlock = useCallback((tokens: number) => {
+    setSettingsState((prev) => ({ ...prev, tokensPerBlock: Math.min(5000, Math.max(2000, tokens)) }));
+  }, []);
+
   const getUpdateInterval = useCallback(() => {
     return SPEED_INTERVALS[settings.typingSpeed];
   }, [settings.typingSpeed]);
@@ -66,6 +72,7 @@ export function useSettings() {
     setMaxTokens,
     setDisplayMode,
     setAutoApprovePlan,
+    setTokensPerBlock,
     getUpdateInterval,
   };
 }
