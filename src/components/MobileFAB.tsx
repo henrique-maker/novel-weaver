@@ -5,6 +5,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -14,7 +17,8 @@ import {
   FileText,
   FileDown,
   Settings2,
-  Share2,
+  BookOpen,
+  MessageSquare,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +28,9 @@ interface MobileFABProps {
   onCopyLast: () => void;
   onExportTxt: () => void;
   onExportPdf: () => void;
+  onExportApprovedPdf: () => void;
+  onExportConversationPdf: () => void;
+  onExportConversationTxt: () => void;
   onOpenReadingControls: () => void;
   hasMessages: boolean;
   disabled?: boolean;
@@ -35,6 +42,9 @@ export function MobileFAB({
   onCopyLast,
   onExportTxt,
   onExportPdf,
+  onExportApprovedPdf,
+  onExportConversationPdf,
+  onExportConversationTxt,
   onOpenReadingControls,
   hasMessages,
   disabled,
@@ -57,7 +67,7 @@ export function MobileFAB({
             <Plus className={cn("w-6 h-6 transition-transform duration-300", isOpen && "rotate-90")} />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48 bg-popover border-border animate-scale-in origin-bottom-right">
+        <DropdownMenuContent align="end" className="w-56 bg-popover border-border animate-scale-in origin-bottom-right">
           <DropdownMenuItem onClick={onNewStory} className="gap-2">
             <FileText className="w-4 h-4" />
             Nova História
@@ -74,14 +84,38 @@ export function MobileFAB({
                 Copiar Último
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onExportTxt} className="gap-2">
-                <FileDown className="w-4 h-4" />
-                Exportar TXT
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onExportPdf} className="gap-2">
-                <FileDown className="w-4 h-4" />
-                Exportar PDF
-              </DropdownMenuItem>
+              
+              {/* Export submenu */}
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger className="gap-2">
+                  <FileDown className="w-4 h-4" />
+                  Exportar
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="w-52">
+                  <DropdownMenuItem onClick={onExportPdf} className="gap-2">
+                    <FileDown className="w-4 h-4" />
+                    PDF Completo
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={onExportTxt} className="gap-2">
+                    <FileText className="w-4 h-4" />
+                    TXT Completo
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={onExportApprovedPdf} className="gap-2">
+                    <BookOpen className="w-4 h-4" />
+                    PDF Trechos Aprovados
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={onExportConversationPdf} className="gap-2">
+                    <MessageSquare className="w-4 h-4" />
+                    PDF Histórico Conversa
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={onExportConversationTxt} className="gap-2">
+                    <MessageSquare className="w-4 h-4" />
+                    TXT Histórico Conversa
+                  </DropdownMenuItem>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
             </>
           )}
           

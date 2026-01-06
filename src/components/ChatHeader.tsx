@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { BookOpen, RotateCcw, Edit2, Check, X } from "lucide-react";
+import { BookOpen, RotateCcw, Edit2, Check, X, FileDown, FileText, MessageSquare } from "lucide-react";
 import { useState } from "react";
 import {
   AlertDialog,
@@ -13,15 +13,37 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface ChatHeaderProps {
   messageCount: number;
   onClear: () => void;
   storyTitle?: string;
   onUpdateTitle?: (title: string) => void;
+  onExportPdf?: () => void;
+  onExportTxt?: () => void;
+  onExportApprovedPdf?: () => void;
+  onExportConversationPdf?: () => void;
+  onExportConversationTxt?: () => void;
 }
 
-export function ChatHeader({ messageCount, onClear, storyTitle, onUpdateTitle }: ChatHeaderProps) {
+export function ChatHeader({ 
+  messageCount, 
+  onClear, 
+  storyTitle, 
+  onUpdateTitle,
+  onExportPdf,
+  onExportTxt,
+  onExportApprovedPdf,
+  onExportConversationPdf,
+  onExportConversationTxt,
+}: ChatHeaderProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editedTitle, setEditedTitle] = useState(storyTitle || "");
 
@@ -31,6 +53,8 @@ export function ChatHeader({ messageCount, onClear, storyTitle, onUpdateTitle }:
     }
     setIsEditing(false);
   };
+
+  const hasExportHandlers = onExportPdf || onExportTxt || onExportApprovedPdf || onExportConversationPdf || onExportConversationTxt;
 
   return (
     <div className="flex-1 flex items-center justify-between">
@@ -83,33 +107,82 @@ export function ChatHeader({ messageCount, onClear, storyTitle, onUpdateTitle }:
         </div>
       </div>
 
-      {messageCount > 0 && (
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
-              <RotateCcw className="w-4 h-4 mr-2" />
-              Nova história
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent className="bg-card border-border">
-            <AlertDialogHeader>
-              <AlertDialogTitle className="font-serif">Iniciar nova história?</AlertDialogTitle>
-              <AlertDialogDescription>
-                A história atual será fechada. Você pode retomá-la na barra lateral.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel className="border-border">Cancelar</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={onClear}
-                className="bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                Confirmar
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
+      <div className="flex items-center gap-2">
+        {/* Export dropdown */}
+        {messageCount > 0 && hasExportHandlers && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
+                <FileDown className="w-4 h-4 mr-2" />
+                Exportar
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              {onExportPdf && (
+                <DropdownMenuItem onClick={onExportPdf} className="gap-2">
+                  <FileDown className="w-4 h-4" />
+                  PDF Completo
+                </DropdownMenuItem>
+              )}
+              {onExportTxt && (
+                <DropdownMenuItem onClick={onExportTxt} className="gap-2">
+                  <FileText className="w-4 h-4" />
+                  TXT Completo
+                </DropdownMenuItem>
+              )}
+              {(onExportPdf || onExportTxt) && onExportApprovedPdf && <DropdownMenuSeparator />}
+              {onExportApprovedPdf && (
+                <DropdownMenuItem onClick={onExportApprovedPdf} className="gap-2">
+                  <BookOpen className="w-4 h-4" />
+                  PDF Trechos Aprovados
+                </DropdownMenuItem>
+              )}
+              {(onExportApprovedPdf) && (onExportConversationPdf || onExportConversationTxt) && <DropdownMenuSeparator />}
+              {onExportConversationPdf && (
+                <DropdownMenuItem onClick={onExportConversationPdf} className="gap-2">
+                  <MessageSquare className="w-4 h-4" />
+                  PDF Histórico Conversa
+                </DropdownMenuItem>
+              )}
+              {onExportConversationTxt && (
+                <DropdownMenuItem onClick={onExportConversationTxt} className="gap-2">
+                  <MessageSquare className="w-4 h-4" />
+                  TXT Histórico Conversa
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+
+        {/* Clear/New story button */}
+        {messageCount > 0 && (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
+                <RotateCcw className="w-4 h-4 mr-2" />
+                Nova história
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent className="bg-card border-border">
+              <AlertDialogHeader>
+                <AlertDialogTitle className="font-serif">Iniciar nova história?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  A história atual será fechada. Você pode retomá-la na barra lateral.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel className="border-border">Cancelar</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={onClear}
+                  className="bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  Confirmar
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
+      </div>
     </div>
   );
 }
