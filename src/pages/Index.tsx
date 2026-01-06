@@ -466,6 +466,22 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
     }
   }, [currentStory, messages]);
 
+  const handleToggleApproval = useCallback((index: number) => {
+    const newMessages = messages.map((msg, i) => 
+      i === index ? { ...msg, approved: !msg.approved } : msg
+    );
+    setMessages(newMessages);
+    const msg = messages[index];
+    if (msg) {
+      toast({
+        title: msg.approved ? "Aprovação removida" : "Trecho aprovado!",
+        description: msg.approved 
+          ? "Este trecho não será incluído na exportação de aprovados." 
+          : "Este trecho será incluído na exportação de aprovados.",
+      });
+    }
+  }, [messages, setMessages]);
+
   const handleCopyLast = useCallback(async () => {
     const lastText = getLastChapterText();
     if (lastText) {
@@ -593,10 +609,12 @@ ${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` 
                     return (
                       <ChatMessage 
                         key={index} 
-                        message={message} 
+                        message={message}
+                        messageIndex={index}
                         isStreaming={isLoading && index === messages.length - 1 && message.role === "assistant"}
                         onRequestEdit={handleRequestEdit}
                         onRequestPipelineEdit={handleRequestPipelineEdit}
+                        onToggleApproval={handleToggleApproval}
                         showActions={!isLoading && !pipeline.isRunning && isLastAssistant}
                         isEditingViaoPipeline={isEditingMessage && editTargetIndexRef.current === index}
                         canUndo={isLastAssistant && previousMessageContent !== null}
