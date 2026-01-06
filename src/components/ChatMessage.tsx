@@ -1,7 +1,7 @@
 import { memo, useMemo, useState, useCallback, useRef, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { Message } from "@/hooks/useChat";
-import { BookOpen, User, RefreshCw, Sparkles, MessageSquare, Copy, Check, Pencil, Undo2 } from "lucide-react";
+import { BookOpen, User, RefreshCw, Sparkles, MessageSquare, Copy, Check, Pencil, Undo2, CheckCircle2, Circle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -9,9 +9,11 @@ import { MobileEditSheet } from "./MobileEditSheet";
 
 interface ChatMessageProps {
   message: Message;
+  messageIndex: number;
   isStreaming?: boolean;
   onRequestEdit?: (editType: string, context?: string) => void;
   onRequestPipelineEdit?: (editPrompt: string) => void;
+  onToggleApproval?: (index: number) => void;
   showActions?: boolean;
   isEditingViaoPipeline?: boolean;
   canUndo?: boolean;
@@ -41,9 +43,11 @@ const quickEditOptions = [
 
 export const ChatMessage = memo(function ChatMessage({ 
   message, 
+  messageIndex,
   isStreaming, 
   onRequestEdit,
   onRequestPipelineEdit,
+  onToggleApproval,
   showActions = true,
   isEditingViaoPipeline = false,
   canUndo = false,
@@ -255,15 +259,45 @@ IMPORTANTE: Retorne o texto COMPLETO reescrito, mantendo tudo igual exceto pelo 
               <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
                 Narrativa
               </span>
+              {/* Approval badge */}
+              {message.approved && (
+                <span className="text-xs text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-full flex items-center gap-1">
+                  <CheckCircle2 className="w-3 h-3" />
+                  Aprovado
+                </span>
+              )}
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleCopy}
-              className="h-7 px-2 text-muted-foreground hover:text-foreground"
-            >
-              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-            </Button>
+            <div className="flex items-center gap-1">
+              {/* Approval toggle button */}
+              {onToggleApproval && !isStreaming && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onToggleApproval(messageIndex)}
+                  className={cn(
+                    "h-7 px-2",
+                    message.approved 
+                      ? "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10" 
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  title={message.approved ? "Remover aprovação" : "Aprovar para exportação"}
+                >
+                  {message.approved ? (
+                    <CheckCircle2 className="w-4 h-4" />
+                  ) : (
+                    <Circle className="w-4 h-4" />
+                  )}
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleCopy}
+                className="h-7 px-2 text-muted-foreground hover:text-foreground"
+              >
+                {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              </Button>
+            </div>
           </div>
           
           <div 

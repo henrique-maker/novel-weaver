@@ -119,12 +119,19 @@ export function exportApprovedChaptersPdf(title: string, messages: Message[]): v
   doc.line(margin, yPosition, pageWidth - margin, yPosition);
   yPosition += 15;
 
-  // Filter only AI messages that appear to be story content
-  // Skip messages that look like plans, analyses, or meta-commentary
+  // Check if there are manually approved messages
+  const hasManualApprovals = messages.some(m => m.approved === true);
+
+  // Filter messages based on approval status
   const storyMessages = messages.filter((m) => {
     if (m.role !== 'assistant') return false;
-    const content = m.content.toLowerCase();
     
+    // If there are manual approvals, only include those
+    if (hasManualApprovals) {
+      return m.approved === true;
+    }
+    
+    // Otherwise, fall back to automatic filtering
     // Skip messages that are clearly meta/planning content
     const metaPatterns = [
       /^(aqui está|segue|vou|posso|entendi|ok|certo|perfeito)/i,

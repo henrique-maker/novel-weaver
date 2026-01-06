@@ -4,6 +4,7 @@ import { toast } from "@/hooks/use-toast";
 export type Message = {
   role: "user" | "assistant";
   content: string;
+  approved?: boolean; // For manual approval of story chapters
 };
 
 export interface StoryContext {
