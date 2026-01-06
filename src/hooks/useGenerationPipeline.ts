@@ -12,6 +12,7 @@ interface UsePipelineOptions {
   storyContext?: StoryContext;
   previousMessages?: Message[];
   maxTokens?: number;
+  tokensPerBlock?: number;
   autoApprove?: boolean;
   onStageChange?: (stage: PipelineStage, log: string) => void;
   onComplete?: (result: { plan: string; draft: string; finalText: string }) => void;
@@ -201,6 +202,7 @@ export function useGenerationPipeline() {
             storyContext: options.storyContext,
             previousMessages: options.previousMessages,
             maxTokens: options.maxTokens || 4000,
+            tokensPerBlock: options.tokensPerBlock || 3000,
             approvedPlan,
             skipPlanning,
             autoApprove: options.autoApprove || false,

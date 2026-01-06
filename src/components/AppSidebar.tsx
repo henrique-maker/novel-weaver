@@ -74,10 +74,12 @@ interface AppSidebarProps {
   maxTokens: number;
   displayMode: DisplayMode;
   autoApprovePlan: boolean;
+  tokensPerBlock: number;
   onTypingSpeedChange: (speed: TypingSpeed) => void;
   onMaxTokensChange: (tokens: number) => void;
   onDisplayModeChange: (mode: DisplayMode) => void;
   onAutoApprovePlanChange: (auto: boolean) => void;
+  onTokensPerBlockChange: (tokens: number) => void;
 }
 
 export function AppSidebar({
@@ -99,10 +101,12 @@ export function AppSidebar({
   maxTokens,
   displayMode,
   autoApprovePlan,
+  tokensPerBlock,
   onTypingSpeedChange,
   onMaxTokensChange,
   onDisplayModeChange,
   onAutoApprovePlanChange,
+  onTokensPerBlockChange,
 }: AppSidebarProps) {
   const { user, signOut } = useAuth();
   const { state } = useSidebar();
@@ -145,10 +149,12 @@ export function AppSidebar({
                   maxTokens={maxTokens}
                   displayMode={displayMode}
                   autoApprovePlan={autoApprovePlan}
+                  tokensPerBlock={tokensPerBlock}
                   onTypingSpeedChange={onTypingSpeedChange}
                   onMaxTokensChange={onMaxTokensChange}
                   onDisplayModeChange={onDisplayModeChange}
                   onAutoApprovePlanChange={onAutoApprovePlanChange}
+                  onTokensPerBlockChange={onTokensPerBlockChange}
                 />
               </PopoverContent>
             </Popover>
