@@ -123,6 +123,9 @@ export function GenerationPipeline({
               {blockProgress.status === "completed" && (
                 <Check className="w-3.5 h-3.5 text-green-500" />
               )}
+              {blockProgress.status === "stalled" && (
+                <span className="text-xs text-amber-500 font-medium">Travado</span>
+              )}
               {blockProgress.status === "failed" && (
                 <span className="text-xs text-destructive">Falhou</span>
               )}
