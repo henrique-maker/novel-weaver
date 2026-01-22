@@ -79,7 +79,7 @@ export function GenerationPipeline({
             </p>
           </div>
           
-          {/* Cancel button */}
+          {/* Cancel button (icon) */}
           {onCancel && (
             <Button
               variant="ghost"
@@ -91,6 +91,21 @@ export function GenerationPipeline({
               <X className="w-4 h-4" />
             </Button>
           )}
+        </div>
+      )}
+
+      {/* Always-visible actions (better discoverability on mobile) */}
+      {onCancel && currentStage !== "done" && (
+        <div className="mb-4 flex items-center justify-end gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onCancel}
+            className="h-8"
+          >
+            <X className="w-3.5 h-3.5 mr-2" />
+            Cancelar
+          </Button>
         </div>
       )}
 
