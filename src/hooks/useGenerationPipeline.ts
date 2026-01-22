@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { toast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { Message, StoryContext } from "@/hooks/useChat";
@@ -7,6 +7,7 @@ import { PipelineStage } from "@/components/GenerationPipeline";
 
 const PIPELINE_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-pipeline`;
 const STAGE_TIMEOUT_MS = 60_000;
+const STALL_DETECT_MS = 60_000; // detect stall after 60s without progress
 const HARD_TIMEOUT_MS = 8 * 60_000; // safety net: never let a run hang forever
 
 interface UsePipelineOptions {
@@ -39,8 +40,9 @@ export interface BlockProgress {
   currentBlock: number;
   totalBlocks: number;
   blockElapsedSeconds?: number;
-  status: "pending" | "running" | "completed" | "failed";
+  status: "pending" | "running" | "completed" | "failed" | "stalled";
   error?: string;
+  stallReason?: string;
 }
 
 const stageLabel: Record<string, string> = {
@@ -88,8 +90,12 @@ export function useGenerationPipeline() {
   const pendingRef = useRef<PendingPipeline | null>(null);
   const stageTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hardTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stallTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastFailureRef = useRef<PipelineFailure | null>(null);
   const handleFailureRef = useRef<((failure: PipelineFailure) => void) | null>(null);
+  const handleFailureRef = useRef<((failure: PipelineFailure) => void) | null>(null);
+  const retryLastRef = useRef<(() => void) | null>(null);
+  const lastProgressRef = useRef<number>(Date.now());
 
   const clearStageTimeout = useCallback(() => {
     if (stageTimeoutRef.current) clearTimeout(stageTimeoutRef.current);
@@ -99,6 +105,15 @@ export function useGenerationPipeline() {
   const clearHardTimeout = useCallback(() => {
     if (hardTimeoutRef.current) clearTimeout(hardTimeoutRef.current);
     hardTimeoutRef.current = null;
+  }, []);
+
+  const clearStallTimeout = useCallback(() => {
+    if (stallTimeoutRef.current) clearTimeout(stallTimeoutRef.current);
+    stallTimeoutRef.current = null;
+  }, []);
+
+  const markProgress = useCallback(() => {
+    lastProgressRef.current = Date.now();
   }, []);
 
   const addLog = useCallback((log: string) => {
@@ -129,7 +144,7 @@ export function useGenerationPipeline() {
           description: formatFailureDescription(failure),
           action: React.createElement(
             ToastAction,
-            { altText: "Tentar novamente", onClick: () => retryLast() },
+            { altText: "Tentar novamente", onClick: () => retryLastRef.current?.() },
             "Tentar novamente",
           ) as any,
         });
@@ -170,7 +185,9 @@ export function useGenerationPipeline() {
   );
 
   // Keep latest handleFailure available to timeouts without dependency ordering issues
-  handleFailureRef.current = handleFailure;
+  useEffect(() => {
+    handleFailureRef.current = handleFailure;
+  }, [handleFailure]);
 
   const scheduleHardTimeout = useCallback(
     (stage: PipelineStage) => {
@@ -189,15 +206,50 @@ export function useGenerationPipeline() {
     [blockProgress, clearHardTimeout],
   );
 
+  const scheduleStallDetector = useCallback(
+    (stage: PipelineStage) => {
+      clearStallTimeout();
+      stallTimeoutRef.current = setTimeout(() => {
+        const reason = `Sem progresso por ${Math.round(STALL_DETECT_MS / 1000)}s (${stageLabel[stage] ?? stage})`;
+        addLog(`⚠️ Travamento detectado: ${reason}`);
+        
+        setBlockProgress((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            status: "stalled",
+            stallReason: reason,
+          };
+        });
+        
+        toast({
+          variant: "destructive",
+          title: "Pipeline travado",
+          description: `${reason}. Use 'Repetir bloco' para continuar.`,
+          action: React.createElement(
+            ToastAction,
+            { altText: "Repetir bloco", onClick: () => retryLast() },
+            "Repetir bloco",
+          ) as any,
+        });
+      }, STALL_DETECT_MS);
+    },
+    [addLog, clearStallTimeout],
+  );
+
   const setStage = useCallback(
     (stage: PipelineStage) => {
       setCurrentStage(stage);
+      markProgress();
       if (stage !== "idle" && stage !== "done") {
         scheduleStageTimeout(stage);
         scheduleHardTimeout(stage);
+        scheduleStallDetector(stage);
+      } else {
+        clearStallTimeout();
       }
     },
-    [scheduleHardTimeout, scheduleStageTimeout],
+    [clearStallTimeout, markProgress, scheduleHardTimeout, scheduleStageTimeout, scheduleStallDetector],
   );
 
   const retryLast = useCallback(async () => {
@@ -292,8 +344,10 @@ export function useGenerationPipeline() {
               break;
             }
 
+            markProgress();
             scheduleStageTimeout(currentStage === "idle" ? "planning" : currentStage);
             scheduleHardTimeout(currentStage === "idle" ? "planning" : currentStage);
+            scheduleStallDetector(currentStage === "idle" ? "planning" : currentStage);
 
             let event: any;
             try {
@@ -447,7 +501,7 @@ export function useGenerationPipeline() {
         handleFailure({ stage: "network", message: (e as Error).message, canRetry: true });
       }
     },
-    [addLog, clearHardTimeout, clearStageTimeout, currentStage, handleFailure, scheduleHardTimeout, scheduleStageTimeout, setStage],
+    [addLog, clearHardTimeout, clearStageTimeout, clearStallTimeout, currentStage, handleFailure, markProgress, scheduleHardTimeout, scheduleStageTimeout, scheduleStallDetector, setStage],
   );
 
   const runPipeline = useCallback(
@@ -486,6 +540,7 @@ export function useGenerationPipeline() {
   const cancel = useCallback(() => {
     clearStageTimeout();
     clearHardTimeout();
+    clearStallTimeout();
     abortRef.current?.abort();
     setIsRunning(false);
     setCurrentStage("idle");
@@ -493,7 +548,7 @@ export function useGenerationPipeline() {
     setBlockProgress(null);
     pendingRef.current = null;
     addLog("Pipeline cancelado");
-  }, [addLog, clearHardTimeout, clearStageTimeout]);
+  }, [addLog, clearHardTimeout, clearStageTimeout, clearStallTimeout]);
 
   const runAnalysis = useCallback(async (textToAnalyze: string) => {
     if (!textToAnalyze) return;
