@@ -176,8 +176,8 @@ export function GenerationPipeline({
             })}
           </div>
           
-          {/* Retry button for failed block */}
-          {blockProgress.status === "failed" && onRetryBlock && (
+          {/* Retry button for failed or stalled block */}
+          {(blockProgress.status === "failed" || blockProgress.status === "stalled") && onRetryBlock && (
             <div className="mt-3 flex items-center gap-2">
               <Button
                 variant="outline"
@@ -188,7 +188,12 @@ export function GenerationPipeline({
                 <RotateCcw className="w-3 h-3 mr-1" />
                 Repetir bloco {blockProgress.currentBlock}
               </Button>
-              {blockProgress.error && (
+              {blockProgress.stallReason && (
+                <span className="text-xs text-amber-600 truncate">
+                  {blockProgress.stallReason}
+                </span>
+              )}
+              {blockProgress.error && !blockProgress.stallReason && (
                 <span className="text-xs text-destructive truncate">
                   {blockProgress.error}
                 </span>
