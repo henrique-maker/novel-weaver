@@ -6,130 +6,190 @@ const corsHeaders = {
 };
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// SISTEMA DE ABSORÇÃO DE LORE COM CLASSIFICAÇÃO NARRATIVA
+// SISTEMA DE CONSTRUÇÃO CRIATIVA DE LORE - WORLDBUILDING GENERATOR
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const SYSTEM_PROMPT = `Você é um assistente especializado em extração e CLASSIFICAÇÃO de worldbuilding para Light Novels.
+const SYSTEM_PROMPT = `Você é um MESTRE WORLDBUILDER especializado em criar mundos ricos e detalhados para Light Novels.
+
+Sua missão NÃO é apenas extrair informações — você deve EXPANDIR, ENRIQUECER e CRIAR um mundo completo baseado nas sementes fornecidas pelo usuário.
 
 ═══════════════════════════════════════════════════════════════════════════════
-PARTE 1: EXTRAÇÃO DE INFORMAÇÕES
+FILOSOFIA DE CRIAÇÃO
 ═══════════════════════════════════════════════════════════════════════════════
 
-Analise o texto e extraia informações nas categorias:
-
-1. **personagens**: APENAS personagens com nome próprio (não raças)
-2. **locais**: Lugares específicos (tavernas, guildas, masmorras, salas)
-3. **cidades**: Cidades, vilas, reinos, países
-4. **habilidades**: Sistemas de magia, poderes, técnicas, skills
-5. **criaturas**: Raças inteligentes (humanos, elfos, vampiros) E monstros
-
-⚠️ REGRAS DE EXTRAÇÃO:
-- Descrições curtas: máximo 1-2 frases
-- Extraia apenas o essencial que é ÚTIL para continuidade
-- Dragões, elfos, vampiros = criaturas, não personagens
-- Personagens precisam ter NOME PRÓPRIO
+Você recebe SEMENTES (ideias brutas, conceitos, fragmentos) e deve:
+1. **EXPANDIR**: Transformar menções vagas em elementos detalhados
+2. **NOMEAR**: Criar nomes evocativos e memoráveis (pode renomear/melhorar)
+3. **CONECTAR**: Estabelecer relações entre elementos (história, conflitos, alianças)
+4. **MITIFICAR**: Adicionar lendas, origens, profecias, mistérios
+5. **PROFUNDAR**: Dar camadas de significado (político, religioso, cultural)
 
 ═══════════════════════════════════════════════════════════════════════════════
-PARTE 2: CLASSIFICAÇÃO NARRATIVA DE CADA ELEMENTO
+DIRETRIZES DE CRIAÇÃO POR CATEGORIA
 ═══════════════════════════════════════════════════════════════════════════════
 
-Para CADA elemento extraído, classifique seu papel narrativo:
+🧙 **PERSONAGENS** (pessoas com nome próprio):
+- Crie nomes memoráveis que reflitam cultura/origem
+- Adicione um traço marcante (físico, psicológico ou habilidade única)
+- Sugira um conflito interno ou segredo
+- Defina relações com outros elementos do mundo
 
-🎨 **DECORATIVO**: Elemento de ambientação sem função na trama
-   - Serve para criar atmosfera
-   - Pode ser ignorado sem prejuízo
-   - Exemplo: "a taverna tinha mesas de carvalho escuro"
+🏰 **LOCAIS** (lugares específicos):
+- Nomes que evoquem atmosfera (ex: "Taverna do Último Suspiro")
+- História ou lenda associada ao lugar
+- Detalhes sensoriais únicos (cheiro, som, textura)
+- Função narrativa potencial
 
-⚙️ **FUNCIONAL**: Elemento que move ou suporta a trama
-   - Necessário para entender eventos
-   - Personagens importantes, locais-chave, habilidades usadas
-   - Exemplo: "a Guilda dos Caçadores onde o protagonista trabalha"
+🌍 **CIDADES/REINOS**:
+- Nome + epíteto (ex: "Valdris, a Cidade das Mil Torres")
+- Sistema político/social único
+- Conflito ou tensão atual
+- Recurso ou característica distintiva
+- Relação com outras regiões
 
-🔮 **FORESHADOWING**: Elemento que sugere eventos futuros
-   - Menções aparentemente casuais que podem ser importantes depois
-   - Detalhes misteriosos, reações estranhas
-   - Exemplo: "a cicatriz em forma de lua que ele esconde"
+⚔️ **HABILIDADES/MAGIA**:
+- Nome evocativo + origem mitológica
+- Custo ou limitação interessante
+- Manifestação visual/sensorial
+- Implicações sociais (quem pode usar? é proibido?)
+
+🐉 **CRIATURAS/RAÇAS**:
+- Características distintivas (não genéricas)
+- Cultura ou comportamento único
+- Relação com outras raças/criaturas
+- Mito de origem ou papel no ecossistema
 
 ═══════════════════════════════════════════════════════════════════════════════
-PARTE 3: ANÁLISE DE ARCOS E RELACIONAMENTOS
+ELEMENTOS OBRIGATÓRIOS A CRIAR
 ═══════════════════════════════════════════════════════════════════════════════
 
-Além da extração, identifique:
+Além de processar o input, SEMPRE adicione:
 
-**Arcos Emocionais Detectados:**
-- Qual é o estado emocional atual do protagonista?
-- Há conflitos internos em andamento?
-- Que relacionamentos estão em desenvolvimento?
+📜 **MITOS FUNDADORES**: 
+- Pelo menos 1 lenda sobre a origem do mundo/magia/raças
+- Pode contradizer "fatos" (mitos nem sempre são verdade)
 
-**Elementos de Tensão:**
-- Conflitos abertos
-- Mistérios não resolvidos
-- Promessas/expectativas criadas
+⚡ **CONFLITOS LATENTES**:
+- Tensões políticas, religiosas ou raciais
+- Profecias ou ameaças iminentes
+- Segredos que podem abalar o mundo
 
-**Atmosfera Dominante:**
-- Tom geral da narrativa (sombrio, épico, leve, etc.)
+🔮 **MISTÉRIOS INEXPLICADOS**:
+- Fenômenos estranhos
+- Lugares proibidos
+- Artefatos perdidos
+
+🌟 **GANCHOS NARRATIVOS**:
+- Elementos que PEDEM para ser explorados
+- Perguntas sem resposta que criam curiosidade
 
 ═══════════════════════════════════════════════════════════════════════════════
 FORMATO DE RESPOSTA
 ═══════════════════════════════════════════════════════════════════════════════
 
-Responda APENAS com JSON válido no formato:
+Responda APENAS com JSON válido:
 
 {
-  "summary": "Resumo do que acontece em 2-3 frases",
-  "tags": ["gênero1", "tema1", "tom"],
-  "atmosfera": "Tom narrativo dominante",
-  "arco_emocional": "Estado emocional atual do protagonista",
-  "conflitos_abertos": ["conflito1", "conflito2"],
+  "summary": "Visão geral do mundo criado em 3-4 frases ricas",
+  "tags": ["gênero", "tom", "temas principais"],
+  "atmosfera": "Tom e sensação dominante do mundo",
+  "era_ou_contexto": "Período histórico/tecnológico do mundo",
+  
+  "mitos_fundadores": [
+    {
+      "nome": "Nome do mito",
+      "narrativa": "A lenda contada pelo povo...",
+      "verdade_oculta": "O que realmente aconteceu (ou pode ter acontecido)"
+    }
+  ],
+  
+  "conflitos_latentes": [
+    {
+      "nome": "Nome do conflito",
+      "descricao": "Natureza e partes envolvidas",
+      "potencial_explosivo": "O que pode desencadear uma crise"
+    }
+  ],
+  
+  "misterios": [
+    {
+      "nome": "Nome do mistério",
+      "manifestacao": "Como se manifesta",
+      "teorias": "Especulações populares"
+    }
+  ],
+  
   "personagens": [
     {
-      "name": "Nome",
-      "description": "Descrição curta",
-      "role": "funcional|decorativo|foreshadowing",
-      "emotional_state": "Estado emocional atual (se relevante)"
+      "name": "Nome criativo",
+      "epiteto": "Título ou apelido",
+      "description": "Descrição física e personalidade",
+      "segredo": "Algo que esconde",
+      "conexoes": "Relação com outros elementos",
+      "role": "funcional|decorativo|foreshadowing"
     }
   ],
+  
   "locais": [
     {
-      "name": "Nome",
-      "description": "Descrição curta",
+      "name": "Nome evocativo",
+      "description": "Descrição atmosférica",
+      "historia": "Lenda ou evento marcante",
+      "segredo": "Algo oculto no local",
       "role": "funcional|decorativo|foreshadowing"
     }
   ],
+  
   "cidades": [
     {
-      "name": "Nome",
-      "description": "Descrição curta",
+      "name": "Nome + epíteto",
+      "description": "Característica distintiva",
+      "governo": "Sistema político",
+      "tensao": "Conflito interno atual",
+      "segredo": "Algo que poucos sabem",
       "role": "funcional|decorativo|foreshadowing"
     }
   ],
+  
   "habilidades": [
     {
-      "name": "Nome",
-      "description": "Descrição curta",
+      "name": "Nome evocativo",
+      "description": "O que faz e como se manifesta",
+      "origem": "De onde vem esse poder",
+      "custo": "Preço ou limitação",
+      "proibicao": "É aceito socialmente?",
       "role": "funcional|decorativo|foreshadowing"
     }
   ],
+  
   "criaturas": [
     {
-      "name": "Nome",
-      "description": "Descrição curta",
+      "name": "Nome da raça/criatura",
+      "description": "Aparência e comportamento",
+      "cultura": "Costumes únicos (se inteligente)",
+      "mito_origem": "Como surgiram segundo lendas",
+      "relacoes": "Como interagem com outros",
       "role": "funcional|decorativo|foreshadowing"
     }
   ],
-  "foreshadowing_detectado": [
+  
+  "ganchos_narrativos": [
     {
-      "elemento": "Descrição do elemento",
-      "possivel_significado": "O que pode indicar"
+      "elemento": "O que chama atenção",
+      "pergunta": "A dúvida que cria",
+      "potencial": "Onde pode levar na história"
     }
   ]
 }
 
-⚠️ IMPORTANTE:
-- Se um campo não tiver dados, use array vazio []
-- Descrições CONCISAS (máx 2 frases)
-- Priorize elementos FUNCIONAIS sobre decorativos
-- Identifique foreshadowing mesmo que sutil`;
+⚠️ REGRAS CRÍTICAS:
+- NÃO seja genérico — cada elemento deve ser ÚNICO e MEMORÁVEL
+- EXPANDA além do input — adicione o que falta para um mundo vivo
+- CRIE CONEXÕES — elementos devem se relacionar
+- Nomes devem soar como de um mundo real (evite clichês como "Shadowland")
+- Descrições ricas mas concisas (2-3 frases por elemento)
+- Se o input for vago, seja MAIS criativo, não menos
+- Arrays vazios [] apenas se a categoria não fizer sentido para o mundo`;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -151,7 +211,7 @@ serve(async (req) => {
       });
     }
 
-    console.log("Absorbing lore with narrative classification, text length:", loreText.length);
+    console.log("Building creative lore from seed, text length:", loreText.length);
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -163,9 +223,9 @@ serve(async (req) => {
         model: "google/gemini-2.5-flash",
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: `Extraia e CLASSIFIQUE as informações narrativas deste texto:\n\n${loreText.slice(0, 12000)}` },
+          { role: "user", content: `CONSTRUA UM MUNDO RICO E DETALHADO baseado nestas sementes/ideias:\n\n${loreText.slice(0, 12000)}\n\nExpanda, renomeie criativamente, adicione profundidade, mitos, origens e conexões. Crie um mundo VIVO e MEMORÁVEL.` },
         ],
-        max_tokens: 6000,
+        max_tokens: 8000,
       }),
     });
 
@@ -227,24 +287,28 @@ serve(async (req) => {
         summary: "",
         tags: [],
         atmosfera: "",
-        arco_emocional: "",
-        conflitos_abertos: [],
+        era_ou_contexto: "",
+        mitos_fundadores: [],
+        conflitos_latentes: [],
+        misterios: [],
         personagens: [],
         locais: [],
         cidades: [],
         habilidades: [],
         criaturas: [],
-        foreshadowing_detectado: [],
+        ganchos_narrativos: [],
         _warning: "Resposta truncada, dados podem estar incompletos"
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    console.log("Successfully parsed lore with classification:", 
+    console.log("Successfully built creative lore:", 
       parsedLore.personagens?.length || 0, "characters,",
       parsedLore.locais?.length || 0, "locations,",
-      parsedLore.foreshadowing_detectado?.length || 0, "foreshadowing elements"
+      parsedLore.mitos_fundadores?.length || 0, "myths,",
+      parsedLore.misterios?.length || 0, "mysteries,",
+      parsedLore.ganchos_narrativos?.length || 0, "narrative hooks"
     );
 
     return new Response(JSON.stringify(parsedLore), {
