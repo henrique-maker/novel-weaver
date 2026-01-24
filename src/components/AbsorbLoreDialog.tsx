@@ -12,7 +12,16 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Sparkles, Plus, Trash2, ChevronRight, BookOpen, RefreshCw } from "lucide-react";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { 
+  Loader2, Sparkles, Plus, Trash2, ChevronRight, BookOpen, RefreshCw,
+  Scroll, Swords, HelpCircle, Lightbulb, Clock
+} from "lucide-react";
 import { StoryContextData, ContextItem } from "@/components/StoryContextSection";
 import { Message } from "@/hooks/useChat";
 
@@ -29,6 +38,37 @@ interface LorePart {
   text: string;
   processed: boolean;
   result?: Partial<StoryContextData>;
+}
+
+interface MitoFundador {
+  titulo: string;
+  narrativa_publica: string;
+  verdade_oculta: string;
+}
+
+interface ConflitoLatente {
+  nome: string;
+  tensao: string;
+  potencial_explosivo: string;
+}
+
+interface Misterio {
+  questao: string;
+  pistas_disponiveis: string[];
+  importancia_narrativa: string;
+}
+
+interface GanchoNarrativo {
+  descricao: string;
+  conexoes: string[];
+}
+
+interface CreativeWorldData {
+  mitos_fundadores: MitoFundador[];
+  conflitos_latentes: ConflitoLatente[];
+  misterios: Misterio[];
+  era_ou_contexto: string;
+  ganchos_narrativos: GanchoNarrativo[];
 }
 
 const ABSORB_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/absorb-lore`;
@@ -55,6 +95,9 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
   const [mergedTags, setMergedTags] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<string>("manual");
   const [rereadProgress, setRereadProgress] = useState(0);
+  
+  // New creative world data
+  const [creativeWorld, setCreativeWorld] = useState<CreativeWorldData | null>(null);
 
   const addPart = () => {
     setParts([...parts, { id: crypto.randomUUID(), text: "", processed: false }]);
@@ -77,6 +120,11 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
     criaturas?: ContextItem[];
     summary?: string;
     tags?: string[];
+    mitos_fundadores?: MitoFundador[];
+    conflitos_latentes?: ConflitoLatente[];
+    misterios?: Misterio[];
+    era_ou_contexto?: string;
+    ganchos_narrativos?: GanchoNarrativo[];
   }> => {
     const resp = await fetch(ABSORB_URL, {
       method: "POST",
@@ -114,6 +162,15 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
     };
     let summaries: string[] = [];
     let allTags: string[] = [];
+    
+    // Accumulate creative world data
+    let accumulatedCreative: CreativeWorldData = {
+      mitos_fundadores: [],
+      conflitos_latentes: [],
+      misterios: [],
+      era_ou_contexto: "",
+      ganchos_narrativos: [],
+    };
 
     try {
       for (let i = 0; i < validParts.length; i++) {
@@ -129,6 +186,23 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
           abilities: mergeByName(accumulated.abilities, (result.habilidades || []) as ContextItem[]),
           creatures: mergeByName(accumulated.creatures, (result.criaturas || []) as ContextItem[]),
         };
+        
+        // Merge creative world data
+        if (result.mitos_fundadores) {
+          accumulatedCreative.mitos_fundadores.push(...result.mitos_fundadores);
+        }
+        if (result.conflitos_latentes) {
+          accumulatedCreative.conflitos_latentes.push(...result.conflitos_latentes);
+        }
+        if (result.misterios) {
+          accumulatedCreative.misterios.push(...result.misterios);
+        }
+        if (result.era_ou_contexto) {
+          accumulatedCreative.era_ou_contexto = result.era_ou_contexto;
+        }
+        if (result.ganchos_narrativos) {
+          accumulatedCreative.ganchos_narrativos.push(...result.ganchos_narrativos);
+        }
 
         if (result.summary) summaries.push(result.summary);
         if (result.tags) allTags.push(...result.tags);
@@ -146,6 +220,7 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
       setMergedContext(accumulated);
       setMergedSummary(combinedSummary);
       setMergedTags(uniqueTags);
+      setCreativeWorld(accumulatedCreative);
     } catch (e) {
       console.error("Absorb error:", e);
       setError(e instanceof Error ? e.message : "Erro desconhecido");
@@ -188,6 +263,14 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
     };
     let summaries: string[] = [];
     let allTags: string[] = [];
+    
+    let accumulatedCreative: CreativeWorldData = {
+      mitos_fundadores: [],
+      conflitos_latentes: [],
+      misterios: [],
+      era_ou_contexto: "",
+      ganchos_narrativos: [],
+    };
 
     try {
       for (let i = 0; i < chunks.length; i++) {
@@ -217,6 +300,23 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
           abilities: mergeByName(accumulated.abilities, (result.habilidades || []) as ContextItem[]),
           creatures: mergeByName(accumulated.creatures, (result.criaturas || []) as ContextItem[]),
         };
+        
+        // Merge creative world data
+        if (result.mitos_fundadores) {
+          accumulatedCreative.mitos_fundadores.push(...result.mitos_fundadores);
+        }
+        if (result.conflitos_latentes) {
+          accumulatedCreative.conflitos_latentes.push(...result.conflitos_latentes);
+        }
+        if (result.misterios) {
+          accumulatedCreative.misterios.push(...result.misterios);
+        }
+        if (result.era_ou_contexto) {
+          accumulatedCreative.era_ou_contexto = result.era_ou_contexto;
+        }
+        if (result.ganchos_narrativos) {
+          accumulatedCreative.ganchos_narrativos.push(...result.ganchos_narrativos);
+        }
 
         if (result.summary) summaries.push(result.summary);
         if (result.tags) allTags.push(...result.tags);
@@ -228,6 +328,7 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
       setMergedContext(accumulated);
       setMergedSummary(combinedSummary);
       setMergedTags(uniqueTags);
+      setCreativeWorld(accumulatedCreative);
     } catch (e) {
       console.error("Reread error:", e);
       setError(e instanceof Error ? e.message : "Erro desconhecido");
@@ -245,6 +346,7 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
       setMergedContext(null);
       setMergedSummary("");
       setMergedTags([]);
+      setCreativeWorld(null);
       setActiveTab("manual");
       onOpenChange(false);
     }
@@ -253,6 +355,13 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
   const totalChars = parts.reduce((acc, p) => acc + p.text.length, 0);
   const processedCount = parts.filter((p) => p.processed).length;
   const storyCharsTotal = storyMessages.reduce((acc, m) => acc + m.content.length, 0);
+  
+  const hasCreativeData = creativeWorld && (
+    creativeWorld.mitos_fundadores.length > 0 ||
+    creativeWorld.conflitos_latentes.length > 0 ||
+    creativeWorld.misterios.length > 0 ||
+    creativeWorld.ganchos_narrativos.length > 0
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -263,20 +372,29 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
             Absorver Lore
           </DialogTitle>
           <DialogDescription>
-            Cole o contexto do seu mundo ou releia toda a história para atualizar o contexto automaticamente.
+            Cole o contexto do seu mundo ou releia toda a história para criar worldbuilding rico e detalhado.
           </DialogDescription>
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          <TabsList className="grid w-full grid-cols-2 flex-shrink-0">
+          <TabsList className={`grid w-full flex-shrink-0 ${hasCreativeData ? 'grid-cols-3' : 'grid-cols-2'}`}>
             <TabsTrigger value="manual" className="flex items-center gap-2">
               <Plus className="w-4 h-4" />
-              Adicionar Texto
+              <span className="hidden sm:inline">Adicionar Texto</span>
+              <span className="sm:hidden">Texto</span>
             </TabsTrigger>
             <TabsTrigger value="reread" className="flex items-center gap-2" disabled={storyMessages.length === 0}>
               <BookOpen className="w-4 h-4" />
-              Reler História ({storyMessages.length})
+              <span className="hidden sm:inline">Reler História ({storyMessages.length})</span>
+              <span className="sm:hidden">Reler</span>
             </TabsTrigger>
+            {hasCreativeData && (
+              <TabsTrigger value="world" className="flex items-center gap-2">
+                <Scroll className="w-4 h-4" />
+                <span className="hidden sm:inline">Visualizar Mundo</span>
+                <span className="sm:hidden">Mundo</span>
+              </TabsTrigger>
+            )}
           </TabsList>
 
           <TabsContent value="manual" className="flex-1 flex flex-col space-y-3 mt-4 min-h-0 overflow-hidden">
@@ -371,10 +489,189 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
               ⚡ Isso irá mesclar novas informações com o contexto existente, atualizando descrições e adicionando novos elementos.
             </p>
           </TabsContent>
+
+          {/* Creative World Visualization Tab */}
+          <TabsContent value="world" className="flex-1 flex flex-col mt-4 min-h-0 overflow-hidden">
+            <ScrollArea className="flex-1 min-h-0">
+              <div className="space-y-4 pr-4">
+                {/* Era/Context */}
+                {creativeWorld?.era_ou_contexto && (
+                  <div className="p-4 rounded-lg bg-gradient-to-br from-primary/10 to-accent/10 border border-primary/20">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Clock className="w-5 h-5 text-primary" />
+                      <h3 className="font-serif font-semibold text-foreground">Era & Contexto</h3>
+                    </div>
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      {creativeWorld.era_ou_contexto}
+                    </p>
+                  </div>
+                )}
+
+                {/* Founding Myths */}
+                {creativeWorld?.mitos_fundadores && creativeWorld.mitos_fundadores.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 px-1">
+                      <Scroll className="w-5 h-5 text-amber-500" />
+                      <h3 className="font-serif font-semibold text-foreground">Mitos Fundadores</h3>
+                      <Badge variant="secondary" className="text-xs">{creativeWorld.mitos_fundadores.length}</Badge>
+                    </div>
+                    <Accordion type="multiple" className="space-y-2">
+                      {creativeWorld.mitos_fundadores.map((mito, i) => (
+                        <AccordionItem 
+                          key={i} 
+                          value={`mito-${i}`}
+                          className="border rounded-lg bg-card/50 px-4"
+                        >
+                          <AccordionTrigger className="hover:no-underline py-3">
+                            <span className="font-medium text-sm text-left">{mito.titulo}</span>
+                          </AccordionTrigger>
+                          <AccordionContent className="space-y-3 pb-4">
+                            <div>
+                              <p className="text-xs font-medium text-muted-foreground mb-1">Narrativa Pública</p>
+                              <p className="text-sm text-foreground/90">{mito.narrativa_publica}</p>
+                            </div>
+                            <div className="p-3 rounded bg-destructive/10 border border-destructive/20">
+                              <p className="text-xs font-medium text-destructive mb-1 flex items-center gap-1">
+                                <HelpCircle className="w-3 h-3" />
+                                Verdade Oculta
+                              </p>
+                              <p className="text-sm text-foreground/90">{mito.verdade_oculta}</p>
+                            </div>
+                          </AccordionContent>
+                        </AccordionItem>
+                      ))}
+                    </Accordion>
+                  </div>
+                )}
+
+                {/* Latent Conflicts */}
+                {creativeWorld?.conflitos_latentes && creativeWorld.conflitos_latentes.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 px-1">
+                      <Swords className="w-5 h-5 text-red-500" />
+                      <h3 className="font-serif font-semibold text-foreground">Conflitos Latentes</h3>
+                      <Badge variant="secondary" className="text-xs">{creativeWorld.conflitos_latentes.length}</Badge>
+                    </div>
+                    <Accordion type="multiple" className="space-y-2">
+                      {creativeWorld.conflitos_latentes.map((conflito, i) => (
+                        <AccordionItem 
+                          key={i} 
+                          value={`conflito-${i}`}
+                          className="border rounded-lg bg-card/50 px-4"
+                        >
+                          <AccordionTrigger className="hover:no-underline py-3">
+                            <span className="font-medium text-sm text-left">{conflito.nome}</span>
+                          </AccordionTrigger>
+                          <AccordionContent className="space-y-3 pb-4">
+                            <div>
+                              <p className="text-xs font-medium text-muted-foreground mb-1">Tensão Atual</p>
+                              <p className="text-sm text-foreground/90">{conflito.tensao}</p>
+                            </div>
+                            <div className="p-3 rounded bg-orange-500/10 border border-orange-500/20">
+                              <p className="text-xs font-medium text-orange-500 mb-1">⚡ Potencial Explosivo</p>
+                              <p className="text-sm text-foreground/90">{conflito.potencial_explosivo}</p>
+                            </div>
+                          </AccordionContent>
+                        </AccordionItem>
+                      ))}
+                    </Accordion>
+                  </div>
+                )}
+
+                {/* Mysteries */}
+                {creativeWorld?.misterios && creativeWorld.misterios.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 px-1">
+                      <HelpCircle className="w-5 h-5 text-purple-500" />
+                      <h3 className="font-serif font-semibold text-foreground">Mistérios</h3>
+                      <Badge variant="secondary" className="text-xs">{creativeWorld.misterios.length}</Badge>
+                    </div>
+                    <Accordion type="multiple" className="space-y-2">
+                      {creativeWorld.misterios.map((misterio, i) => (
+                        <AccordionItem 
+                          key={i} 
+                          value={`misterio-${i}`}
+                          className="border rounded-lg bg-card/50 px-4"
+                        >
+                          <AccordionTrigger className="hover:no-underline py-3">
+                            <span className="font-medium text-sm text-left">{misterio.questao}</span>
+                          </AccordionTrigger>
+                          <AccordionContent className="space-y-3 pb-4">
+                            <div>
+                              <p className="text-xs font-medium text-muted-foreground mb-1">Pistas Disponíveis</p>
+                              <ul className="space-y-1">
+                                {misterio.pistas_disponiveis.map((pista, j) => (
+                                  <li key={j} className="text-sm text-foreground/90 flex items-start gap-2">
+                                    <span className="text-primary mt-1">•</span>
+                                    <span>{pista}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                            <div className="p-3 rounded bg-purple-500/10 border border-purple-500/20">
+                              <p className="text-xs font-medium text-purple-500 mb-1">Importância Narrativa</p>
+                              <p className="text-sm text-foreground/90">{misterio.importancia_narrativa}</p>
+                            </div>
+                          </AccordionContent>
+                        </AccordionItem>
+                      ))}
+                    </Accordion>
+                  </div>
+                )}
+
+                {/* Narrative Hooks */}
+                {creativeWorld?.ganchos_narrativos && creativeWorld.ganchos_narrativos.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 px-1">
+                      <Lightbulb className="w-5 h-5 text-yellow-500" />
+                      <h3 className="font-serif font-semibold text-foreground">Ganchos Narrativos</h3>
+                      <Badge variant="secondary" className="text-xs">{creativeWorld.ganchos_narrativos.length}</Badge>
+                    </div>
+                    <Accordion type="multiple" className="space-y-2">
+                      {creativeWorld.ganchos_narrativos.map((gancho, i) => (
+                        <AccordionItem 
+                          key={i} 
+                          value={`gancho-${i}`}
+                          className="border rounded-lg bg-card/50 px-4"
+                        >
+                          <AccordionTrigger className="hover:no-underline py-3">
+                            <span className="font-medium text-sm text-left line-clamp-1">{gancho.descricao}</span>
+                          </AccordionTrigger>
+                          <AccordionContent className="space-y-3 pb-4">
+                            <p className="text-sm text-foreground/90">{gancho.descricao}</p>
+                            {gancho.conexoes && gancho.conexoes.length > 0 && (
+                              <div>
+                                <p className="text-xs font-medium text-muted-foreground mb-1">Conexões</p>
+                                <div className="flex flex-wrap gap-1">
+                                  {gancho.conexoes.map((conexao, j) => (
+                                    <Badge key={j} variant="outline" className="text-xs">
+                                      {conexao}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </AccordionContent>
+                        </AccordionItem>
+                      ))}
+                    </Accordion>
+                  </div>
+                )}
+
+                {!hasCreativeData && (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Scroll className="w-12 h-12 mx-auto mb-3 opacity-30" />
+                    <p>Nenhum dado criativo gerado ainda.</p>
+                    <p className="text-sm">Processe texto para ver mitos, conflitos e mistérios.</p>
+                  </div>
+                )}
+              </div>
+            </ScrollArea>
+          </TabsContent>
         </Tabs>
 
         {/* Merged results preview */}
-        {mergedContext && (
+        {mergedContext && activeTab !== "world" && (
           <div className="p-3 rounded-lg bg-muted/50 border space-y-2">
             <h4 className="text-sm font-medium">Resultado Mesclado:</h4>
             <div className="flex flex-wrap gap-2 text-xs">
@@ -384,6 +681,16 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
               <Badge variant="secondary">{mergedContext.abilities.length} habilidades</Badge>
               <Badge variant="secondary">{mergedContext.creatures.length} criaturas</Badge>
             </div>
+            {hasCreativeData && (
+              <Button 
+                variant="link" 
+                size="sm" 
+                className="text-xs text-primary p-0 h-auto"
+                onClick={() => setActiveTab("world")}
+              >
+                Ver {creativeWorld?.mitos_fundadores.length || 0} mitos, {creativeWorld?.conflitos_latentes.length || 0} conflitos e {creativeWorld?.misterios.length || 0} mistérios →
+              </Button>
+            )}
             {mergedTags.length > 0 && (
               <div className="flex flex-wrap gap-1 mt-2">
                 {mergedTags.slice(0, 8).map((tag, i) => (
@@ -422,7 +729,7 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
                   </>
                 )}
               </Button>
-            ) : (
+            ) : activeTab === "reread" ? (
               <Button
                 onClick={handleRereadStory}
                 disabled={isLoading || storyMessages.length === 0}
@@ -440,7 +747,7 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
                   </>
                 )}
               </Button>
-            )
+            ) : null
           ) : (
             <Button onClick={handleConfirm} className="bg-primary">
               <ChevronRight className="w-4 h-4 mr-2" />
