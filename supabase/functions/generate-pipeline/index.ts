@@ -21,6 +21,9 @@ const MODELS = {
 const TOKENS_PER_BLOCK = 3000;
 const MAX_BLOCK_RETRIES = 2;
 
+// Configuração de blocos para planning (menor pois é estrutural)
+const PLANNING_BLOCKS = 2; // Divide planning em 2 blocos para evitar timeout
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // LISTA NEGRA DE FRASES - ANTI-PADRÕES DE IA
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -88,7 +91,7 @@ Estas são frases típicas de escrita de IA. NUNCA as use:
 
 const PLAN_PROMPT = `Você é um ARQUITETO NARRATIVO especializado em Light Novels para adultos.
 
-Sua função é criar a ESTRUTURA PERFEITA para uma cena, não escrevê-la.
+Sua função é criar parte da ESTRUTURA narrativa para uma cena.
 
 ## PRINCÍPIOS DE ARQUITETURA NARRATIVA
 
@@ -709,12 +712,105 @@ serve(async (req) => {
             plan = approvedPlan;
             sendEvent("planning", { status: "completed", result: plan, message: "Usando plano aprovado" });
           } else {
-            sendEvent("planning", { status: "started", message: "🧠 GPT-5 arquitetando estrutura narrativa..." });
+            // Planning em blocos para evitar timeout
+            const planningBlocks = PLANNING_BLOCKS;
+            sendEvent("planning", { 
+              status: "started", 
+              message: `🧠 GPT-5 arquitetando estrutura em ${planningBlocks} blocos...`,
+              totalBlocks: planningBlocks,
+              currentBlock: 0
+            });
+            
             const planPrompt = `${userMessage}${contextStr}${historyStr}`;
-            plan = await callAI(LOVABLE_API_KEY, PLAN_PROMPT, planPrompt, 2000, MODELS.PLANNER);
+            
+            const planParts: string[] = [];
+            
+            for (let i = 0; i < planningBlocks; i++) {
+              const blockStartTime = Date.now();
+              const blockNum = i + 1;
+              
+              sendEvent("planning", { 
+                status: "block_started",
+                currentBlock: blockNum,
+                totalBlocks: planningBlocks,
+                message: `Planejando bloco ${blockNum}/${planningBlocks}...`
+              });
+              
+              // Contexto do bloco anterior
+              const previousPlanContext = planParts.length > 0
+                ? `\n\n## ESTRUTURA JÁ PLANEJADA:\n${planParts.join("\n\n")}\n\n## CONTINUE O PLANEJAMENTO:`
+                : "";
+              
+              // Prompts específicos por bloco
+              let blockInstruction = "";
+              if (blockNum === 1) {
+                blockInstruction = `Foque em:
+- CLASSIFICAÇÃO DA CENA (tipo, tensão, ritmo)
+- ARCO EMOCIONAL DO PROTAGONISTA (estado inicial → catalisador → estado final)
+- PRIMEIROS 2-3 BEATS NARRATIVOS (beats iniciais com função primária/secundária, tom, ritmo, sentidos)`;
+              } else {
+                blockInstruction = `Foque em:
+- BEATS NARRATIVOS RESTANTES (2-3 beats finais)
+- PERSONAGENS E DINÂMICAS (tensões, desejos)
+- ELEMENTOS PLANTADOS (foreshadowing)
+- ATMOSFERA SENSORIAL
+- GANCHO FINAL`;
+              }
+              
+              const blockPlanPrompt = `${planPrompt}${previousPlanContext}
+
+${blockInstruction}
+
+Responda APENAS com a estrutura planejada para esta parte. Máximo 400 palavras.`;
+              
+              let planPart = "";
+              let retries = 0;
+              
+              while (retries < MAX_BLOCK_RETRIES) {
+                try {
+                  planPart = await callAI(
+                    LOVABLE_API_KEY, 
+                    PLAN_PROMPT, 
+                    blockPlanPrompt, 
+                    1500, 
+                    MODELS.PLANNER
+                  );
+                  break; // Success
+                } catch (err) {
+                  retries++;
+                  console.error(`[Pipeline] Planning block ${blockNum} attempt ${retries} failed:`, err);
+                  if (retries >= MAX_BLOCK_RETRIES) {
+                    sendEvent("planning", {
+                      status: "block_failed",
+                      currentBlock: blockNum,
+                      totalBlocks: planningBlocks,
+                      error: (err as Error).message,
+                      canRetry: true,
+                      message: `Falha no bloco ${blockNum}/${planningBlocks} de planejamento`
+                    });
+                    throw err;
+                  }
+                  // Wait before retry
+                  await new Promise(r => setTimeout(r, 2000));
+                }
+              }
+              
+              const blockElapsed = Math.round((Date.now() - blockStartTime) / 1000);
+              planParts.push(planPart);
+              
+              sendEvent("planning", {
+                status: "block_completed",
+                currentBlock: blockNum,
+                totalBlocks: planningBlocks,
+                blockElapsedSeconds: blockElapsed,
+                message: `✓ Bloco ${blockNum}/${planningBlocks} de planejamento completo (${blockElapsed}s)`
+              });
+            }
+            
+            plan = planParts.join("\n\n");
             
             if (autoApprove) {
-              sendEvent("planning", { status: "completed", result: plan, message: "Plano criado (GPT-5)" });
+              sendEvent("planning", { status: "completed", result: plan, message: `Plano criado em ${planningBlocks} blocos (GPT-5)` });
             } else {
               sendEvent("planning", { 
                 status: "awaiting_approval", 
