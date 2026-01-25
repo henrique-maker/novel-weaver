@@ -95,6 +95,12 @@ export function useGenerationPipeline() {
   const handleFailureRef = useRef<((failure: PipelineFailure) => void) | null>(null);
   const retryLastRef = useRef<(() => void) | null>(null);
   const lastProgressRef = useRef<number>(Date.now());
+  
+  // Ref to track current stage without causing re-renders in callbacks
+  const currentStageRef = useRef<PipelineStage>("idle");
+  useEffect(() => {
+    currentStageRef.current = currentStage;
+  }, [currentStage]);
 
   const clearStageTimeout = useCallback(() => {
     if (stageTimeoutRef.current) clearTimeout(stageTimeoutRef.current);
@@ -276,7 +282,10 @@ export function useGenerationPipeline() {
     async (userMessage: string, options: UsePipelineOptions, approvedPlan?: string, skipPlanning?: boolean) => {
       abortRef.current = new AbortController();
       pendingRef.current = { userMessage, options, approvedPlan, skipPlanning };
-      scheduleHardTimeout(currentStage === "idle" ? "planning" : currentStage);
+      
+      // Use ref to get current stage at call time
+      const getStage = () => currentStageRef.current === "idle" ? "planning" : currentStageRef.current;
+      scheduleHardTimeout(getStage());
 
       try {
         const resp = await fetch(PIPELINE_URL, {
@@ -301,7 +310,7 @@ export function useGenerationPipeline() {
         if (!resp.ok) {
           const data = await resp.json().catch(() => ({}));
           handleFailureRef.current?.({
-            stage: currentStage === "idle" ? "unknown" : currentStage,
+            stage: getStage(),
             message: data.error || `Erro do servidor (HTTP ${resp.status})`,
             canRetry: resp.status !== 401 && resp.status !== 403,
           });
@@ -313,8 +322,8 @@ export function useGenerationPipeline() {
           return;
         }
 
-        scheduleStageTimeout(currentStage === "idle" ? "planning" : currentStage);
-        scheduleHardTimeout(currentStage === "idle" ? "planning" : currentStage);
+        scheduleStageTimeout(getStage());
+        scheduleHardTimeout(getStage());
 
         const reader = resp.body.getReader();
         const decoder = new TextDecoder();
@@ -349,9 +358,10 @@ export function useGenerationPipeline() {
             }
 
             markProgress();
-            scheduleStageTimeout(currentStage === "idle" ? "planning" : currentStage);
-            scheduleHardTimeout(currentStage === "idle" ? "planning" : currentStage);
-            scheduleStallDetector(currentStage === "idle" ? "planning" : currentStage);
+            const currentStageNow = currentStageRef.current === "idle" ? "planning" : currentStageRef.current;
+            scheduleStageTimeout(currentStageNow);
+            scheduleHardTimeout(currentStageNow);
+            scheduleStallDetector(currentStageNow);
 
             let event: any;
             try {
@@ -378,7 +388,7 @@ export function useGenerationPipeline() {
               
               if (event.status === "block_failed") {
                 handleFailureRef.current?.({
-                  stage: stage as PipelineStage || currentStage,
+                  stage: stage as PipelineStage || currentStageRef.current,
                   message: event.error || "Falha no bloco",
                   canRetry: event.canRetry ?? true,
                   failedBlock: event.currentBlock,
@@ -482,7 +492,7 @@ export function useGenerationPipeline() {
               clearStageTimeout();
               clearHardTimeout();
               handleFailureRef.current?.({
-                stage: (event.failedStage as PipelineStage) || (currentStage === "idle" ? "unknown" : currentStage),
+                stage: (event.failedStage as PipelineStage) || (currentStageRef.current === "idle" ? "unknown" : currentStageRef.current),
                 message: event.message || "Erro no pipeline",
                 canRetry: true,
               });
@@ -505,7 +515,7 @@ export function useGenerationPipeline() {
         handleFailureRef.current?.({ stage: "network", message: (e as Error).message, canRetry: true });
       }
     },
-    [addLog, clearHardTimeout, clearStageTimeout, clearStallTimeout, currentStage, markProgress, scheduleHardTimeout, scheduleStageTimeout, scheduleStallDetector, setStage],
+    [addLog, clearHardTimeout, clearStageTimeout, clearStallTimeout, markProgress, scheduleHardTimeout, scheduleStageTimeout, scheduleStallDetector, setStage],
   );
 
   const runPipeline = useCallback(
