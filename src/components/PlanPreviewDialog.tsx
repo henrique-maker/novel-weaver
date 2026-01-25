@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -40,10 +40,12 @@ export function PlanPreviewDialog({
   const [showSaveInput, setShowSaveInput] = useState(false);
   const [viewMode, setViewMode] = useState<"visual" | "raw">("visual");
 
-  // Sync edited plan when prop changes
-  if (plan !== editedPlan && !isEditing) {
-    setEditedPlan(plan);
-  }
+  // Sync edited plan when prop changes (and not editing)
+  useEffect(() => {
+    if (!isEditing) {
+      setEditedPlan(plan);
+    }
+  }, [plan, isEditing]);
 
   const handleApprove = () => {
     onApprove(isEditing ? editedPlan : plan);

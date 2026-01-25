@@ -218,6 +218,17 @@ interface PlanVisualizerProps {
 }
 
 export function PlanVisualizer({ plan, showRaw = false }: PlanVisualizerProps) {
+  // Handle empty or whitespace-only plan
+  if (!plan || plan.trim().length === 0) {
+    return (
+      <div className="text-center py-8 text-muted-foreground">
+        <Sparkles className="w-12 h-12 mx-auto mb-3 opacity-30" />
+        <p className="font-medium">Plano ainda não gerado</p>
+        <p className="text-sm">O plano narrativo aparecerá aqui quando estiver pronto.</p>
+      </div>
+    );
+  }
+
   const parsed = parsePlan(plan);
   
   // If parsing didn't find structured content, show raw
