@@ -594,10 +594,12 @@ Responda APENAS com a estrutura planejada para esta parte. Máximo 400 palavras.
             }
             
             plan = planParts.join("\n\n");
+            console.log(`[Pipeline] Planning complete. Total plan length: ${plan.length} chars, Parts: ${planParts.length}`);
             
             if (autoApprove) {
               sendEvent("planning", { status: "completed", result: plan, message: `Plano criado em ${planningBlocks} blocos (GPT-5)` });
             } else {
+              console.log(`[Pipeline] Sending awaiting_approval with plan (${plan.length} chars)`);
               sendEvent("planning", { 
                 status: "awaiting_approval", 
                 result: plan,
