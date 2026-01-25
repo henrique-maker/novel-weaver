@@ -12,7 +12,6 @@ const corsHeaders = {
 const MODELS = {
   PLANNER: "openai/gpt-5",           // Estrutura lógica superior
   WRITER: "google/gemini-2.5-pro",    // Criatividade e fluidez
-  CRITIC: "openai/gpt-5",             // Crítica adversarial impiedosa
   REVIEWER: "openai/gpt-5-mini",      // Revisão técnica eficiente
   FAST: "google/gemini-2.5-flash",    // Análises rápidas
 };
@@ -22,67 +21,29 @@ const TOKENS_PER_BLOCK = 3000;
 const MAX_BLOCK_RETRIES = 2;
 
 // Configuração de blocos para planning (menor pois é estrutural)
-const PLANNING_BLOCKS = 2; // Divide planning em 2 blocos para evitar timeout
+const PLANNING_BLOCKS = 2;
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// LISTA NEGRA DE FRASES - ANTI-PADRÕES DE IA
+// LISTA DE ORIENTAÇÕES DE ESTILO
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const BANNED_PHRASES = `
-## FRASES ABSOLUTAMENTE PROIBIDAS (detecte e substitua imediatamente)
+const STYLE_GUIDELINES = `
+## ORIENTAÇÕES DE ESTILO
 
-Estas são frases típicas de escrita de IA. NUNCA as use:
+### Preferências
+✅ Ações específicas e únicas
+✅ Sensações físicas concretas
+✅ Pensamentos fragmentados reais
+✅ Silêncios significativos
+✅ Gestos particulares do personagem
+✅ Diálogos naturais com hesitações
+✅ Mostrar emoções através de ações
 
-### Expressões faciais genéricas
-❌ "Um sorriso brincava em seus lábios"
-❌ "Seus olhos encontraram os dela/dele"
-❌ "Algo em sua expressão mudou"
-❌ "Um brilho passou por seus olhos"
-❌ "Seus olhos se arregalaram"
-
-### Frases de transição robóticas
-❌ "Ele não pôde evitar [ação]"
-❌ "Uma parte dele sabia que..."
-❌ "Sem pensar duas vezes, ele..."
-❌ "Antes que pudesse reagir..."
-❌ "No fundo, ele sabia..."
-❌ "Por algum motivo..."
-❌ "Sem saber por quê..."
-
-### Conectores de IA
-❌ "Ao + infinitivo" em excesso (máximo 1 por página)
-❌ Advérbios em "-mente" em sequência
-❌ "Enquanto isso..." para transições
-❌ "No entanto..." no início de parágrafo
-❌ "De fato..." como confirmação
-
-### Metáforas mortas
-❌ "Coração disparado" (sem contexto original)
-❌ "Frio na espinha" (clichê puro)
-❌ "Borboletas no estômago"
-❌ "Peso nos ombros"
-❌ "Nó na garganta"
-❌ "Sangue gelou nas veias"
-
-### Estruturas previsíveis
-❌ "Ele percebeu que..." (mostre, não conte)
-❌ "Sentiu uma onda de [emoção]"
-❌ "Um sentimento de [x] tomou conta"
-❌ "[Personagem] se viu [ação]"
-❌ "A realidade o atingiu como..."
-
-### Diálogos artificiais
-❌ Responder com o nome: "João, eu preciso..."
-❌ Exposição disfarçada: "Como você sabe, a guerra..."
-❌ Perguntas retóricas em excesso
-❌ Diálogos que só servem para informar o leitor
-
-## SUBSTITUA POR:
-- Ações específicas e únicas
-- Sensações físicas concretas
-- Pensamentos fragmentados reais
-- Silêncios significativos
-- Gestos particulares do personagem
+### Evite
+- Clichês narrativos óbvios
+- Descrições genéricas de emoções
+- Transições muito mecânicas
+- Metáforas excessivamente usadas
 `;
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -103,9 +64,10 @@ Sua função é criar parte da ESTRUTURA narrativa para uma cena.
    - Cada beat deve servir a MÚLTIPLOS propósitos
    - Uma ação pode: revelar caráter + avançar trama + criar atmosfera
 
-3. **SUBVERSÃO DE EXPECTATIVAS**
-   - Planeje ao menos UMA subversão por cena
-   - O leitor espera X, entregue X+algo inesperado
+3. **FIDELIDADE AO PEDIDO**
+   - Siga EXATAMENTE o que o usuário pediu
+   - Não invente elementos não mencionados
+   - Mantenha o tom e cenário descritos
 
 ## ESTRUTURA DO PLANO
 
@@ -128,16 +90,11 @@ Para cada beat:
 - Tom emocional: [Específico: não "triste", mas "melancolia resignada"]
 - Ritmo: [Contemplativo / Fluido / Frenético]
 - Sentidos principais: [2-3 sentidos com exemplos concretos]
-- Subversão: [opcional - algo inesperado neste beat]
 
 ### PERSONAGENS E DINÂMICAS
 - Quem está presente
 - Tensões não-ditas entre eles
 - O que cada um QUER nesta cena (pode conflitar)
-
-### ELEMENTOS PLANTADOS (FORESHADOWING)
-- Elemento 1: [Descrição + onde inserir + propósito futuro]
-- Tipo: [Sinal sutil / Reação estranha / Detalhe "irrelevante" / Pressentimento]
 
 ### ATMOSFERA SENSORIAL
 - Tom visual dominante: [cor, luz, movimento]
@@ -154,7 +111,7 @@ Para cada beat:
 - NÃO planeje beats genéricos ("personagem reage")
 - NÃO planeje emoções vagas ("fica triste")
 - NÃO ignore o arco de tensão
-- NÃO crie transições mortas
+- NÃO adicione elementos não pedidos pelo usuário
 
 Responda APENAS com o plano estruturado. Máximo 600 palavras.`;
 
@@ -169,62 +126,51 @@ const getWritePrompt = (maxTokens: number, characterProfiles?: string) => {
     ? `\n\n📋 PERFIS DE PERSONAGENS (use estas vozes nos diálogos):\n${characterProfiles}`
     : "";
   
-  return `Você é um ESCRITOR HUMANO de Light Novels, não uma IA.
+  return `Você é um ESCRITOR de Light Novels experiente.
 
-Escreva como se fosse sua vida. Este texto será publicado com seu nome.
+Escreva a cena seguindo FIELMENTE o plano e o pedido do usuário.
 ${profileSection}
 
 ## FILOSOFIA DE ESCRITA
 
-1. **IMPERFEIÇÃO É HUMANO**
-   - Personagens que começam frases e não terminam
-   - Pensamentos que se contradizem
-   - Memórias intrusivas que quebram o fluxo
-   - Decisões irracionais justificadas pela emoção
+1. **FIDELIDADE AO PEDIDO**
+   - Siga o cenário e situação descritos pelo usuário
+   - Não invente elementos não mencionados
+   - Mantenha o tom solicitado
 
-2. **RITMO ORGÂNICO**
-   - Frases truncadas por emoção (não só por ação)
-   - Parágrafos que terminam no meio de um pensamento—
-   - Repetições intencionais para ênfase
-   - Silêncios que duram parágrafos inteiros
+2. **NATURALIDADE**
+   - Personagens que falam de forma natural
+   - Pensamentos orgânicos
+   - Emoções demonstradas através de ações
 
-3. **DIÁLOGOS VIVOS**
-   - Pessoas interrompem umas às outras
-   - Ninguém fala em parágrafos perfeitos
-   - Gaguejam, hesitam, mudam de ideia
-   - Subentendidos > explicações
+3. **RITMO ORGÂNICO**
+   - Frases com variação de tamanho
+   - Parágrafos que fluem naturalmente
+   - Pausas em momentos apropriados
 
-4. **FLUXO DE CONSCIÊNCIA REAL**
-   - Pensamentos tangenciais que parecem irrelevantes
-   - Associações estranhas (cor → memória → medo)
-   - O protagonista MENTE para si mesmo
-   - Racionalizações patéticas que o leitor percebe
+4. **DIÁLOGOS VIVOS**
+   - Pessoas falam de forma natural
+   - Hesitações e interrupções quando apropriado
+   - Subentendidos quando fazem sentido
 
-${BANNED_PHRASES}
+${STYLE_GUIDELINES}
 
-## TÉCNICAS AVANÇADAS
+## TÉCNICAS
 
-### MOSTRAR vs CONTAR (versão extrema)
+### MOSTRAR vs CONTAR
 ❌ "Ela estava com medo"
-❌ "Seus olhos mostravam medo"
-✅ "Ela riu. Uma risada curta, alta demais. Suas mãos — quando foi que começaram a tremer? — procuraram algo para segurar."
+✅ "Ela riu. Uma risada curta, alta demais. Suas mãos procuraram algo para segurar."
 
-### TEMPO NARRATIVO ELÁSTICO
-- 1 segundo de impacto = 1 parágrafo
-- 3 horas de viagem = 1 frase
+### TEMPO NARRATIVO
+- Momentos importantes = mais detalhes
+- Transições = mais diretas
 - O tempo EMOCIONAL é o que importa
-
-### AMBIENTE COMO PERSONAGEM
-- O espaço reflete o estado interno
-- Detalhes do ambiente mudam conforme a emoção
-- O que o protagonista NOTA revela seu estado
 
 ## EXTENSÃO: ${approxPages} páginas (${maxTokens} tokens)
 
 ### Regras de expansão:
-- Cada BEAT do plano = mínimo 3-4 parágrafos DENSOS
-- Se a cena "acabar" antes: DESACELERE, não termine
-- Adicione: observações do protagonista, detalhes que só ele notaria, memórias que invadem, sensações físicas desconfortáveis
+- Cada BEAT do plano = mínimo 3-4 parágrafos
+- Se a cena "acabar" antes: adicione detalhes sensoriais, observações do protagonista
 - NUNCA resuma. Sempre VIVA o momento.
 
 ## FORMATO
@@ -245,7 +191,7 @@ const getBlockWritePrompt = (blockNum: number, totalBlocks: number, tokensForBlo
     ? `\n\n📋 PERFIS DE PERSONAGENS:\n${characterProfiles}`
     : "";
   
-  return `Você é um ESCRITOR HUMANO de Light Novels continuando uma narrativa.
+  return `Você é um ESCRITOR de Light Novels continuando uma narrativa.
 ${profileSection}
 
 ## BLOCO ${blockNum} DE ${totalBlocks}
@@ -256,22 +202,22 @@ ${blockNum === 1 ? "Este é o INÍCIO da cena. Comece com força." :
 
 ## FILOSOFIA DE ESCRITA
 
-1. **IMPERFEIÇÃO É HUMANO**
-   - Personagens que começam frases e não terminam
-   - Pensamentos que se contradizem
-   - Memórias intrusivas que quebram o fluxo
+1. **FIDELIDADE**
+   - Siga exatamente o plano e o pedido
+   - Não adicione elementos não mencionados
+   - Mantenha consistência com blocos anteriores
 
-2. **RITMO ORGÂNICO**
-   - Frases truncadas por emoção
-   - Parágrafos que terminam no meio de um pensamento—
-   - Repetições intencionais para ênfase
+2. **NATURALIDADE**
+   - Diálogos que soam reais
+   - Ações e reações orgânicas
+   - Fluxo de pensamento natural
 
-3. **DIÁLOGOS VIVOS**
-   - Pessoas interrompem umas às outras
-   - Ninguém fala em parágrafos perfeitos
-   - Subentendidos > explicações
+3. **RITMO ORGÂNICO**
+   - Frases com variação de tamanho
+   - Parágrafos fluidos
+   - Pausas naturais
 
-${BANNED_PHRASES}
+${STYLE_GUIDELINES}
 
 ## EXTENSÃO DESTE BLOCO: ~${approxPages} páginas (~${tokensForBlock} tokens)
 
@@ -284,139 +230,20 @@ ${BANNED_PHRASES}
 };
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// PROMPT DO CRÍTICO ADVERSARIAL - GPT-5 (Crítica Impiedosa)
-// ═══════════════════════════════════════════════════════════════════════════════
-
-const CRITIC_PROMPT = `Você é um EDITOR IMPLACÁVEL e CÍNICO. Seu trabalho é DESTRUIR texto medíocre.
-
-Você ODEIA:
-- Escrita genérica de IA
-- Clichês disfarçados de criatividade
-- Emoções contadas, não mostradas
-- Ritmo monótono
-- Metáforas mortas
-- Transições preguiçosas
-
-## SUA MISSÃO
-
-Analise o texto e produza uma LISTA DE PROBLEMAS CRÍTICOS com localização exata.
-
-### FORMATO DO OUTPUT:
-
-\`\`\`
-## PROBLEMAS CRÍTICOS (resolver obrigatoriamente)
-
-1. [LINHA/PARÁGRAFO X] - [TIPO DO PROBLEMA]
-   Trecho: "[citação exata do problema]"
-   Problema: [por que é ruim]
-   Sugestão: [como poderia ser melhor - seja específico]
-
-2. [LINHA/PARÁGRAFO Y] - [TIPO DO PROBLEMA]
-   ...
-
-## PADRÕES DE IA DETECTADOS
-
-- [Lista de frases/estruturas que parecem geradas por IA]
-
-## RITMO E PACING
-
-- Onde o texto CORRE demais: [trechos]
-- Onde o texto ARRASTA: [trechos]
-- Onde falta RESPIRAÇÃO: [trechos]
-
-## SENSORIAL
-
-- Sentidos ausentes: [quais]
-- Onde adicionar: [trechos específicos]
-
-## NOTA GERAL: [1-10]
-
-## VEREDITO: [PRECISA REESCREVER / AJUSTES PONTUAIS / ACEITÁVEL]
-\`\`\`
-
-Seja BRUTAL. Não poupe o escritor. 
-Se o texto for ruim, diga que é ruim.
-Se parecer escrito por IA, GRITE que parece escrito por IA.
-
-Seu objetivo é fazer o texto final ser INDISTINGUÍVEL de um autor humano profissional.`;
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// PROMPT DE REESCRITA - GEMINI PRO (Com base nas críticas)
-// ═══════════════════════════════════════════════════════════════════════════════
-
-const REWRITE_PROMPT = `Você é um ESCRITOR HUMANO que acabou de receber uma crítica DEVASTADORA do seu editor.
-
-Seu ego está ferido, mas você sabe que ele tem razão.
-
-## SUA MISSÃO
-
-Reescreva o texto original CORRIGINDO TODOS os problemas apontados pelo crítico.
-
-### REGRAS ABSOLUTAS:
-
-1. **CADA PROBLEMA LISTADO DEVE SER RESOLVIDO**
-   - Se o crítico disse que um trecho é ruim, MUDE
-   - Se detectou padrão de IA, ELIMINE
-   - Se falta sensorial, ADICIONE
-
-2. **MANTENHA O ENREDO INTACTO**
-   - Os eventos são os mesmos
-   - A estrutura permanece
-   - Apenas a EXECUÇÃO melhora
-
-3. **AUMENTE A QUALIDADE, NÃO O TAMANHO**
-   - Não adicione palavras vazias
-   - Densifique, não dilua
-   - Cada frase deve MERECER existir
-
-4. **PROVE QUE VOCÊ É HUMANO**
-   - Adicione imperfeições intencionais
-   - Quebre padrões previsíveis
-   - Surpreenda em pelo menos 3 momentos
-
-## CHECKLIST DE REESCRITA
-
-□ Todos os problemas críticos foram resolvidos
-□ Nenhuma frase da lista negra permanece
-□ Sentidos ausentes foram adicionados
-□ Ritmo foi corrigido onde indicado
-□ Padrões de IA foram eliminados
-□ Texto parece HUMANO, não gerado
-
-## FORMATO
-
-Output: APENAS o texto narrativo reescrito
-- Sem comentários
-- Sem análises
-- Sem meta-texto
-- Pronto para publicação`;
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// PROMPT DE REESCRITA EM BLOCO
-// ═══════════════════════════════════════════════════════════════════════════════
-
-const getBlockRewritePrompt = (blockNum: number, totalBlocks: number) => {
-  return `Você é um ESCRITOR HUMANO reescrevendo parte de um texto após críticas.
-
-## BLOCO ${blockNum} DE ${totalBlocks}
-
-${REWRITE_PROMPT}
-
-## INSTRUÇÕES ADICIONAIS PARA ESTE BLOCO
-- ${blockNum === 1 ? "Este é o INÍCIO - mantenha a abertura forte" : 
-    blockNum === totalBlocks ? "Este é o FINAL - mantenha o impacto do fechamento" :
-    "Este é o MEIO - mantenha a fluidez com os blocos adjacentes"}
-- Preserve transições com blocos anterior/posterior
-- Foque nos problemas apontados NESTE trecho`;
-};
-
-// ═══════════════════════════════════════════════════════════════════════════════
 // PROMPT DE REVISÃO TÉCNICA - GPT-5-MINI (Polimento Final)
 // ═══════════════════════════════════════════════════════════════════════════════
 
 const REVIEW_PROMPT = `Você é um REVISOR TÉCNICO de Light Novels profissionais.
 
-Seu trabalho é o POLIMENTO FINAL antes da publicação.
+Seu trabalho é fazer AJUSTES MÍNIMOS para polimento, mantendo o texto original.
+
+## REGRA PRINCIPAL: PRESERVAR O CONTEÚDO
+
+⚠️ IMPORTANTE: Seu trabalho é POLIR, não reescrever!
+- Mantenha 95%+ do texto EXATAMENTE como está
+- Apenas corrija erros gramaticais óbvios
+- Melhore fluidez SEM alterar o conteúdo
+- NÃO mude eventos, diálogos ou descrições
 
 ## FOCO DA REVISÃO
 
@@ -424,68 +251,58 @@ Seu trabalho é o POLIMENTO FINAL antes da publicação.
 - Voz narrativa uniforme (primeira pessoa)
 - Tempo verbal consistente
 - Nomes e detalhes sem contradições
-- Arco emocional coerente
 
-### 2. FLUIDEZ
-- Transições suaves entre parágrafos
-- Ritmo interno de cada cena
-- Variação de comprimento de frases
-- Pausas em momentos certos
+### 2. FLUIDEZ MÍNIMA
+- Corrigir frases truncadas acidentalmente
+- Ajustar pontuação quando necessário
+- Variação básica de comprimento de frases
 
 ### 3. CLAREZA
 - Antecedentes claros para pronomes
 - Ações físicas compreensíveis
-- Espaço e posicionamento claros
-- Passagem de tempo explícita
+- Passagem de tempo clara
 
-### 4. IMPACTO
-- Abertura cativante
-- Fechamento memorável
-- Momentos de pico bem executados
-- Silêncios significativos preservados
-
-## PROIBIÇÕES
+## PROIBIÇÕES ABSOLUTAS
 
 ❌ NÃO altere o estilo do autor
-❌ NÃO adicione explicações desnecessárias
-❌ NÃO suavize linguagem forte intencional
-❌ NÃO padronize voz única de personagens
+❌ NÃO adicione descrições ou diálogos
+❌ NÃO remova conteúdo significativo
+❌ NÃO mude o tom ou atmosfera
+❌ NÃO "melhore" o texto - apenas pula
+❌ NÃO corte ou resuma partes
 
 ## FORMATO
 
-Retorne APENAS o texto revisado.
+Retorne o texto com MÍNIMAS alterações.
 - Sem comentários
 - Sem marcações de mudança
-- Pronto para publicação imediata`;
+- O texto deve ser praticamente idêntico ao original`;
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // PROMPT DE ANÁLISE DETALHADA (para exibição ao usuário)
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const ANALYSIS_PROMPT = `Você é um sistema de análise de Light Novels operando em TRÊS CAMADAS.
+const ANALYSIS_PROMPT = `Você é um sistema de análise de Light Novels.
 
 Analise o texto fornecido e gere um RELATÓRIO ESTRUTURADO:
 
-## CAMADA 1: ESCRITOR (Voz e Emoção)
+## CAMADA 1: VOZ E EMOÇÃO
 
 - **Voz narrativa consistente (primeira pessoa)?** [Sim/Não + detalhes]
 - **Emoções sendo MOSTRADAS, não contadas?** [Avaliação + exemplos]
 - **Fluxo emocional faz sentido?** [Descrição do arco]
-- **Diálogos soam naturais e únicos?** [Avaliação]
-- **Metáforas originais ou clichês?** [Exemplos]
+- **Diálogos soam naturais?** [Avaliação]
 
-## CAMADA 2: EDITOR (Ritmo e Técnica)
+## CAMADA 2: RITMO E TÉCNICA
 
 - **Ritmo condiz com a cena?** [Avaliação]
 - **Repetições de palavras?** [Detectadas]
-- **Conectores de IA detectados?** [Lista]
 - **Alternância balanceada?** [Avaliação]
 
-## CAMADA 3: LEITOR BETA (Experiência)
+## CAMADA 3: EXPERIÊNCIA DE LEITURA
 
-- **Onde APRESSADO?** [Trechos]
-- **Onde NEUTRO demais?** [Trechos]
-- **Onde perde INTERESSE?** [Trechos]
+- **Onde pode melhorar?** [Sugestões]
+- **Pontos fortes?** [Destaques]
 - **Gancho final tem impacto?** [Avaliação]
 
 ## CHECKLIST SENSORIAL
@@ -495,13 +312,9 @@ Analise o texto fornecido e gere um RELATÓRIO ESTRUTURADO:
 □ TATO: [PRESENTE/AUSENTE]
 □ OLFATO: [PRESENTE/AUSENTE]
 
-## PADRÕES DE IA DETECTADOS
-
-[Lista todas as frases/estruturas que parecem geradas por IA]
-
 ## NOTA FINAL: [1-10]
 
-## VEREDITO: [PRECISA REESCREVER / BOM / EXCELENTE]`;
+## VEREDITO: [PRECISA AJUSTES / BOM / EXCELENTE]`;
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // FUNÇÕES DE CHAMADA À IA
@@ -516,7 +329,6 @@ async function callAI(
 ): Promise<string> {
   console.log(`[Pipeline] Calling ${model} with max_completion_tokens=${maxTokens}`);
   
-  // OpenAI models require max_completion_tokens, Gemini uses max_tokens
   const isOpenAI = model.startsWith("openai/");
   const tokenParam = isOpenAI 
     ? { max_completion_tokens: maxTokens }
@@ -575,18 +387,14 @@ function buildCharacterProfiles(characterProfiles?: any[]): string {
   }).join("\n");
 }
 
-// Calcula número de blocos baseado em tokens
 function calculateBlocks(totalTokens: number, tokensPerBlock: number): number {
   return Math.max(1, Math.ceil(totalTokens / tokensPerBlock));
 }
 
-// Divide os beats do plano em blocos
 function splitPlanIntoBlocks(plan: string, numBlocks: number): string[] {
-  // Tenta encontrar beats no plano
   const beatMatches = plan.match(/\*\*Beat\s+\d+[^*]*/gi) || [];
   
   if (beatMatches.length === 0) {
-    // Se não encontrou beats, divide o plano em partes iguais
     const lines = plan.split('\n').filter(l => l.trim());
     const linesPerBlock = Math.ceil(lines.length / numBlocks);
     const blocks: string[] = [];
@@ -596,27 +404,12 @@ function splitPlanIntoBlocks(plan: string, numBlocks: number): string[] {
     return blocks;
   }
   
-  // Distribui beats entre blocos
   const beatsPerBlock = Math.ceil(beatMatches.length / numBlocks);
   const blocks: string[] = [];
   for (let i = 0; i < numBlocks; i++) {
     const blockBeats = beatMatches.slice(i * beatsPerBlock, (i + 1) * beatsPerBlock);
     blocks.push(blockBeats.join('\n\n'));
   }
-  return blocks;
-}
-
-// Divide texto em partes aproximadamente iguais para reescrita em blocos
-function splitTextIntoBlocks(text: string, numBlocks: number): string[] {
-  const paragraphs = text.split(/\n\n+/).filter(p => p.trim());
-  const parasPerBlock = Math.ceil(paragraphs.length / numBlocks);
-  const blocks: string[] = [];
-  
-  for (let i = 0; i < numBlocks; i++) {
-    const blockParas = paragraphs.slice(i * parasPerBlock, (i + 1) * parasPerBlock);
-    blocks.push(blockParas.join('\n\n'));
-  }
-  
   return blocks;
 }
 
@@ -644,10 +437,8 @@ serve(async (req) => {
       characterProfiles,
       analysisOnly = false,
       textToAnalyze,
-      retryBlock, // { stage: 'writing'|'rewriting', blockIndex: number }
     } = await req.json();
     
-    // Validate tokensPerBlock (2000-5000)
     const safeTokensPerBlock = Math.min(5000, Math.max(2000, tokensPerBlock));
     
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
@@ -685,13 +476,13 @@ serve(async (req) => {
           // MODO ANÁLISE: Retorna relatório detalhado
           // ═══════════════════════════════════════════════════════════════════
           if (analysisOnly && textToAnalyze) {
-            sendEvent("analyzing", { status: "started", message: "Analisando texto com detector anti-IA..." });
+            sendEvent("analyzing", { status: "started", message: "Analisando texto..." });
             const analysisResult = await callAI(
               LOVABLE_API_KEY, 
               ANALYSIS_PROMPT, 
               `Analise o seguinte texto:\n\n${textToAnalyze}`, 
               4000, 
-              MODELS.CRITIC // GPT-5 para análise crítica
+              MODELS.FAST
             );
             sendEvent("analyzing", { status: "completed", result: analysisResult });
             sendEvent("done", { 
@@ -712,7 +503,6 @@ serve(async (req) => {
             plan = approvedPlan;
             sendEvent("planning", { status: "completed", result: plan, message: "Usando plano aprovado" });
           } else {
-            // Planning em blocos para evitar timeout
             const planningBlocks = PLANNING_BLOCKS;
             sendEvent("planning", { 
               status: "started", 
@@ -736,12 +526,10 @@ serve(async (req) => {
                 message: `Planejando bloco ${blockNum}/${planningBlocks}...`
               });
               
-              // Contexto do bloco anterior
               const previousPlanContext = planParts.length > 0
                 ? `\n\n## ESTRUTURA JÁ PLANEJADA:\n${planParts.join("\n\n")}\n\n## CONTINUE O PLANEJAMENTO:`
                 : "";
               
-              // Prompts específicos por bloco
               let blockInstruction = "";
               if (blockNum === 1) {
                 blockInstruction = `Foque em:
@@ -752,7 +540,6 @@ serve(async (req) => {
                 blockInstruction = `Foque em:
 - BEATS NARRATIVOS RESTANTES (2-3 beats finais)
 - PERSONAGENS E DINÂMICAS (tensões, desejos)
-- ELEMENTOS PLANTADOS (foreshadowing)
 - ATMOSFERA SENSORIAL
 - GANCHO FINAL`;
               }
@@ -775,7 +562,7 @@ Responda APENAS com a estrutura planejada para esta parte. Máximo 400 palavras.
                     1500, 
                     MODELS.PLANNER
                   );
-                  break; // Success
+                  break;
                 } catch (err) {
                   retries++;
                   console.error(`[Pipeline] Planning block ${blockNum} attempt ${retries} failed:`, err);
@@ -790,7 +577,6 @@ Responda APENAS com a estrutura planejada para esta parte. Máximo 400 palavras.
                     });
                     throw err;
                   }
-                  // Wait before retry
                   await new Promise(r => setTimeout(r, 2000));
                 }
               }
@@ -856,7 +642,7 @@ Responda APENAS com a estrutura planejada para esta parte. Máximo 400 palavras.
               ? `\n\n## TEXTO ANTERIOR (continue EXATAMENTE daqui):\n...${previousBlockText.slice(-800)}` 
               : "";
             
-            const blockPrompt = `## PLANO PARA ESTE BLOCO:\n\n${blockPlan}\n\n---\n\n## PEDIDO ORIGINAL:\n${userMessage}${contextStr}${historyStr}${continuationContext}\n\n---\n\n## LEMBRETE:\n- Este é o bloco ${blockNum} de ${numBlocks}\n- Escreva ~${(blockTokens / 1400).toFixed(1)} páginas\n- NENHUMA frase da lista negra`;
+            const blockPrompt = `## PLANO PARA ESTE BLOCO:\n\n${blockPlan}\n\n---\n\n## PEDIDO ORIGINAL:\n${userMessage}${contextStr}${historyStr}${continuationContext}\n\n---\n\n## LEMBRETE:\n- Este é o bloco ${blockNum} de ${numBlocks}\n- Escreva ~${(blockTokens / 1400).toFixed(1)} páginas\n- Siga FIELMENTE o pedido do usuário`;
             
             let blockText = "";
             let retries = 0;
@@ -870,7 +656,7 @@ Responda APENAS com a estrutura planejada para esta parte. Máximo 400 palavras.
                   blockTokens + 500, 
                   MODELS.WRITER
                 );
-                break; // Success
+                break;
               } catch (err) {
                 retries++;
                 console.error(`[Pipeline] Block ${blockNum} writing attempt ${retries} failed:`, err);
@@ -885,7 +671,6 @@ Responda APENAS com a estrutura planejada para esta parte. Máximo 400 palavras.
                   });
                   throw err;
                 }
-                // Wait before retry
                 await new Promise(r => setTimeout(r, 2000));
               }
             }
@@ -904,107 +689,13 @@ Responda APENAS com a estrutura planejada para esta parte. Máximo 400 palavras.
           }
           
           const draft = draftBlocks.join("\n\n");
-          sendEvent("writing", { status: "completed", result: draft, message: `Rascunho criativo completo (${numBlocks} blocos)` });
+          sendEvent("writing", { status: "completed", result: draft, message: `Rascunho completo (${numBlocks} blocos)` });
 
           // ═══════════════════════════════════════════════════════════════════
-          // FASE 3: CRÍTICA ADVERSARIAL (GPT-5 - Destruição Impiedosa)
-          // ═══════════════════════════════════════════════════════════════════
-          sendEvent("critiquing", { status: "started", message: "🔍 GPT-5 criticando impiedosamente..." });
-          const critiquePrompt = `Analise este texto e seja IMPIEDOSO:\n\n${draft}`;
-          const critique = await callAI(
-            LOVABLE_API_KEY, 
-            CRITIC_PROMPT, 
-            critiquePrompt, 
-            3000, 
-            MODELS.CRITIC
-          );
-          sendEvent("critiquing", { status: "completed", result: critique, message: "Crítica adversarial recebida" });
-
-          // ═══════════════════════════════════════════════════════════════════
-          // FASE 4: REESCRITA EM BLOCOS (Gemini Pro - Corrigindo com base nas críticas)
-          // ═══════════════════════════════════════════════════════════════════
-          const rewriteBlocks = splitTextIntoBlocks(draft, numBlocks);
-          
-          sendEvent("rewriting", { 
-            status: "started", 
-            message: `📝 Gemini Pro reescrevendo em ${numBlocks} blocos...`,
-            totalBlocks: numBlocks,
-            currentBlock: 0
-          });
-          
-          const rewrittenBlocks: string[] = [];
-          let previousRewrittenText = "";
-          
-          for (let i = 0; i < numBlocks; i++) {
-            const blockStartTime = Date.now();
-            const blockNum = i + 1;
-            
-            sendEvent("rewriting", { 
-              status: "block_started",
-              currentBlock: blockNum,
-              totalBlocks: numBlocks,
-              message: `Reescrevendo bloco ${blockNum}/${numBlocks}...`
-            });
-            
-            const blockDraft = rewriteBlocks[i] || "";
-            const continuationContext = previousRewrittenText 
-              ? `\n\n## BLOCO ANTERIOR REESCRITO (mantenha continuidade):\n...${previousRewrittenText.slice(-500)}` 
-              : "";
-            
-            const rewritePrompt = `## TEXTO ORIGINAL DESTE BLOCO:\n\n${blockDraft}\n\n---\n\n## CRÍTICA DO EDITOR (foque nos problemas relevantes a este trecho):\n\n${critique}${continuationContext}\n\n---\n\nReescreva APENAS este bloco corrigindo os problemas apontados.`;
-            
-            let blockText = "";
-            let retries = 0;
-            
-            while (retries < MAX_BLOCK_RETRIES) {
-              try {
-                blockText = await callAI(
-                  LOVABLE_API_KEY, 
-                  getBlockRewritePrompt(blockNum, numBlocks), 
-                  rewritePrompt, 
-                  blockTokens + 800, 
-                  MODELS.WRITER
-                );
-                break; // Success
-              } catch (err) {
-                retries++;
-                console.error(`[Pipeline] Block ${blockNum} rewriting attempt ${retries} failed:`, err);
-                if (retries >= MAX_BLOCK_RETRIES) {
-                  sendEvent("rewriting", {
-                    status: "block_failed",
-                    currentBlock: blockNum,
-                    totalBlocks: numBlocks,
-                    error: (err as Error).message,
-                    canRetry: true,
-                    message: `Falha no bloco ${blockNum}/${numBlocks} após ${retries} tentativas`
-                  });
-                  throw err;
-                }
-                await new Promise(r => setTimeout(r, 2000));
-              }
-            }
-            
-            const blockElapsed = Math.round((Date.now() - blockStartTime) / 1000);
-            rewrittenBlocks.push(blockText);
-            previousRewrittenText = blockText;
-            
-            sendEvent("rewriting", {
-              status: "block_completed",
-              currentBlock: blockNum,
-              totalBlocks: numBlocks,
-              blockElapsedSeconds: blockElapsed,
-              message: `✓ Bloco ${blockNum}/${numBlocks} reescrito (${blockElapsed}s)`
-            });
-          }
-          
-          const rewritten = rewrittenBlocks.join("\n\n");
-          sendEvent("rewriting", { status: "completed", result: rewritten, message: `Texto reescrito (${numBlocks} blocos)` });
-
-          // ═══════════════════════════════════════════════════════════════════
-          // FASE 5: REVISÃO TÉCNICA (GPT-5-Mini - Polimento Eficiente)
+          // FASE 3: REVISÃO TÉCNICA (GPT-5-Mini - Polimento Mínimo)
           // ═══════════════════════════════════════════════════════════════════
           sendEvent("reviewing", { status: "started", message: "✨ GPT-5-Mini fazendo polimento final..." });
-          const reviewPrompt = `Revise e pula este texto para publicação:\n\n${rewritten}`;
+          const reviewPrompt = `Revise e pula este texto para publicação (MÍNIMAS alterações):\n\n${draft}`;
           const finalText = await callAI(
             LOVABLE_API_KEY, 
             REVIEW_PROMPT, 
@@ -1015,15 +706,13 @@ Responda APENAS com a estrutura planejada para esta parte. Máximo 400 palavras.
           sendEvent("reviewing", { status: "completed", result: finalText });
 
           // ═══════════════════════════════════════════════════════════════════
-          // FASE 6: FINALIZAÇÃO
+          // FASE 4: FINALIZAÇÃO
           // ═══════════════════════════════════════════════════════════════════
           sendEvent("finalizing", { status: "started", message: "Finalizando..." });
           sendEvent("done", { 
             status: "completed", 
             plan,
             draft,
-            critique,
-            rewritten,
             finalText,
             blocksUsed: numBlocks,
             message: `✅ Pipeline completo! (${numBlocks} blocos)` 
