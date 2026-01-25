@@ -50,7 +50,7 @@ export function GenerationPipeline({
 
   const currentStageInfo = stages.find(s => s.key === currentStage);
   const showBlockProgress = blockProgress && blockProgress.totalBlocks > 1 && 
-    (currentStage === "writing" || currentStage === "rewriting");
+    (currentStage === "planning" || currentStage === "writing" || currentStage === "rewriting");
 
   return (
     <div className={cn("rounded-xl border border-border bg-card/80 backdrop-blur-sm p-4 shadow-sm", className)}>
