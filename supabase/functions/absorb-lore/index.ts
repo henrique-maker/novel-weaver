@@ -7,172 +7,100 @@ const corsHeaders = {
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // SISTEMA DE CONSTRUÇÃO CRIATIVA DE LORE - WORLDBUILDING GENERATOR
+// Versão 2.0: Processamento em Etapas (Chunked)
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const SYSTEM_PROMPT = `Você é um MESTRE WORLDBUILDER especializado em criar mundos ricos e detalhados para Light Novels.
+const PHILOSOPHY_CONTEXT = `Você é um MESTRE WORLDBUILDER especializado em criar mundos ricos para Light Novels.
 
-Sua missão NÃO é apenas extrair informações — você deve EXPANDIR, ENRIQUECER e CRIAR um mundo completo baseado nas sementes fornecidas pelo usuário.
+Sua missão é EXPANDIR, ENRIQUECER e CRIAR elementos do mundo baseado nas sementes fornecidas.
 
-═══════════════════════════════════════════════════════════════════════════════
-FILOSOFIA DE CRIAÇÃO
-═══════════════════════════════════════════════════════════════════════════════
-
-Você recebe SEMENTES (ideias brutas, conceitos, fragmentos) e deve:
+FILOSOFIA DE CRIAÇÃO:
 1. **EXPANDIR**: Transformar menções vagas em elementos detalhados
-2. **NOMEAR**: Criar nomes evocativos e memoráveis (pode renomear/melhorar)
-3. **CONECTAR**: Estabelecer relações entre elementos (história, conflitos, alianças)
-4. **MITIFICAR**: Adicionar lendas, origens, profecias, mistérios
-5. **PROFUNDAR**: Dar camadas de significado (político, religioso, cultural)
+2. **NOMEAR**: Criar nomes evocativos e memoráveis
+3. **CONECTAR**: Estabelecer relações entre elementos
+4. **MITIFICAR**: Adicionar lendas, origens, mistérios
+5. **PROFUNDAR**: Dar camadas de significado
 
-═══════════════════════════════════════════════════════════════════════════════
-DIRETRIZES DE CRIAÇÃO POR CATEGORIA
-═══════════════════════════════════════════════════════════════════════════════
+REGRAS:
+- NÃO seja genérico — cada elemento deve ser ÚNICO
+- Nomes devem soar autênticos (evite clichês como "Shadowland")
+- Descrições ricas mas concisas (2-3 frases)
+- Se o input for vago, seja MAIS criativo`;
 
-🧙 **PERSONAGENS** (pessoas com nome próprio):
-- Crie nomes memoráveis que reflitam cultura/origem
-- Adicione um traço marcante (físico, psicológico ou habilidade única)
-- Sugira um conflito interno ou segredo
-- Defina relações com outros elementos do mundo
+// ═══════════════════════════════════════════════════════════════════════════════
+// PROMPTS ESPECÍFICOS POR ETAPA
+// ═══════════════════════════════════════════════════════════════════════════════
 
-🏰 **LOCAIS** (lugares específicos):
-- Nomes que evoquem atmosfera (ex: "Taverna do Último Suspiro")
-- História ou lenda associada ao lugar
-- Detalhes sensoriais únicos (cheiro, som, textura)
-- Função narrativa potencial
+const STAGE_PROMPTS: Record<string, string> = {
+  fundacao: `${PHILOSOPHY_CONTEXT}
 
-🌍 **CIDADES/REINOS**:
-- Nome + epíteto (ex: "Valdris, a Cidade das Mil Torres")
-- Sistema político/social único
-- Conflito ou tensão atual
-- Recurso ou característica distintiva
-- Relação com outras regiões
+ETAPA 1: FUNDAÇÃO DO MUNDO
 
-⚔️ **HABILIDADES/MAGIA**:
-- Nome evocativo + origem mitológica
-- Custo ou limitação interessante
-- Manifestação visual/sensorial
-- Implicações sociais (quem pode usar? é proibido?)
-
-🐉 **CRIATURAS/RAÇAS**:
-- Características distintivas (não genéricas)
-- Cultura ou comportamento único
-- Relação com outras raças/criaturas
-- Mito de origem ou papel no ecossistema
-
-═══════════════════════════════════════════════════════════════════════════════
-ELEMENTOS OBRIGATÓRIOS A CRIAR
-═══════════════════════════════════════════════════════════════════════════════
-
-Além de processar o input, SEMPRE adicione:
-
-📜 **MITOS FUNDADORES**: 
-- Pelo menos 1 lenda sobre a origem do mundo/magia/raças
-- Pode contradizer "fatos" (mitos nem sempre são verdade)
-
-⚡ **CONFLITOS LATENTES**:
-- Tensões políticas, religiosas ou raciais
-- Profecias ou ameaças iminentes
-- Segredos que podem abalar o mundo
-
-🔮 **MISTÉRIOS INEXPLICADOS**:
-- Fenômenos estranhos
-- Lugares proibidos
-- Artefatos perdidos
-
-🌟 **GANCHOS NARRATIVOS**:
-- Elementos que PEDEM para ser explorados
-- Perguntas sem resposta que criam curiosidade
-
-═══════════════════════════════════════════════════════════════════════════════
-FORMATO DE RESPOSTA
-═══════════════════════════════════════════════════════════════════════════════
+Analise o texto e crie a BASE do mundo:
 
 Responda APENAS com JSON válido:
-
 {
-  "summary": "Visão geral do mundo criado em 3-4 frases ricas",
-  "tags": ["gênero", "tom", "temas principais"],
-  "atmosfera": "Tom e sensação dominante do mundo",
-  "era_ou_contexto": "Período histórico/tecnológico do mundo",
-  
+  "atmosfera": "Tom e sensação dominante (ex: sombrio e melancólico, épico e grandioso)",
+  "era_ou_contexto": "Período histórico/tecnológico (ex: era medieval com magia, futuro distópico)",
+  "summary": "Visão geral do mundo em 3-4 frases ricas",
+  "tags": ["gênero", "tom", "temas principais - máximo 5 tags"]
+}`,
+
+  mitos: `${PHILOSOPHY_CONTEXT}
+
+ETAPA 2: MITOS E ORIGENS
+
+Com base no texto, crie MITOS FUNDADORES do mundo. Cada mito deve ter:
+- Uma versão pública (o que o povo conta)
+- Uma verdade oculta (o que realmente aconteceu)
+
+Responda APENAS com JSON válido:
+{
   "mitos_fundadores": [
     {
       "nome": "Nome do mito",
-      "narrativa": "A lenda contada pelo povo...",
-      "verdade_oculta": "O que realmente aconteceu (ou pode ter acontecido)"
+      "narrativa": "A lenda contada pelo povo (2-3 frases)",
+      "verdade_oculta": "O que realmente aconteceu ou pode ter acontecido"
     }
-  ],
-  
+  ]
+}
+
+Crie 2-4 mitos se houver material suficiente, ou array vazio se não fizer sentido.`,
+
+  conflitos: `${PHILOSOPHY_CONTEXT}
+
+ETAPA 3: CONFLITOS E TENSÕES
+
+Identifique ou crie CONFLITOS LATENTES no mundo - tensões políticas, religiosas, raciais ou pessoais que podem explodir.
+
+Responda APENAS com JSON válido:
+{
   "conflitos_latentes": [
     {
       "nome": "Nome do conflito",
-      "descricao": "Natureza e partes envolvidas",
+      "descricao": "Natureza e partes envolvidas (2-3 frases)",
       "potencial_explosivo": "O que pode desencadear uma crise"
     }
-  ],
-  
+  ]
+}
+
+Crie 2-4 conflitos se houver material, ou array vazio se não aplicável.`,
+
+  misterios: `${PHILOSOPHY_CONTEXT}
+
+ETAPA 4: MISTÉRIOS E GANCHOS NARRATIVOS
+
+Crie MISTÉRIOS inexplicados e GANCHOS NARRATIVOS - elementos que pedem para ser explorados.
+
+Responda APENAS com JSON válido:
+{
   "misterios": [
     {
       "nome": "Nome do mistério",
-      "manifestacao": "Como se manifesta",
-      "teorias": "Especulações populares"
+      "manifestacao": "Como se manifesta no mundo",
+      "teorias": "Especulações populares sobre o que pode ser"
     }
   ],
-  
-  "personagens": [
-    {
-      "name": "Nome criativo",
-      "epiteto": "Título ou apelido",
-      "description": "Descrição física e personalidade",
-      "segredo": "Algo que esconde",
-      "conexoes": "Relação com outros elementos",
-      "role": "funcional|decorativo|foreshadowing"
-    }
-  ],
-  
-  "locais": [
-    {
-      "name": "Nome evocativo",
-      "description": "Descrição atmosférica",
-      "historia": "Lenda ou evento marcante",
-      "segredo": "Algo oculto no local",
-      "role": "funcional|decorativo|foreshadowing"
-    }
-  ],
-  
-  "cidades": [
-    {
-      "name": "Nome + epíteto",
-      "description": "Característica distintiva",
-      "governo": "Sistema político",
-      "tensao": "Conflito interno atual",
-      "segredo": "Algo que poucos sabem",
-      "role": "funcional|decorativo|foreshadowing"
-    }
-  ],
-  
-  "habilidades": [
-    {
-      "name": "Nome evocativo",
-      "description": "O que faz e como se manifesta",
-      "origem": "De onde vem esse poder",
-      "custo": "Preço ou limitação",
-      "proibicao": "É aceito socialmente?",
-      "role": "funcional|decorativo|foreshadowing"
-    }
-  ],
-  
-  "criaturas": [
-    {
-      "name": "Nome da raça/criatura",
-      "description": "Aparência e comportamento",
-      "cultura": "Costumes únicos (se inteligente)",
-      "mito_origem": "Como surgiram segundo lendas",
-      "relacoes": "Como interagem com outros",
-      "role": "funcional|decorativo|foreshadowing"
-    }
-  ],
-  
   "ganchos_narrativos": [
     {
       "elemento": "O que chama atenção",
@@ -180,16 +108,218 @@ Responda APENAS com JSON válido:
       "potencial": "Onde pode levar na história"
     }
   ]
+}`,
+
+  personagens: `${PHILOSOPHY_CONTEXT}
+
+ETAPA 5: PERSONAGENS
+
+Extraia ou crie PERSONAGENS mencionados/implícitos. Para cada um:
+- Crie nome evocativo que reflita cultura/origem
+- Adicione traço marcante
+- Sugira um segredo ou conflito interno
+
+Responda APENAS com JSON válido:
+{
+  "personagens": [
+    {
+      "name": "Nome criativo",
+      "epiteto": "Título ou apelido (pode ser vazio)",
+      "description": "Descrição física, personalidade e papel (2-3 frases)",
+      "segredo": "Algo que esconde ou conflito interno",
+      "conexoes": "Relação com outros elementos do mundo",
+      "role": "funcional|decorativo|foreshadowing"
+    }
+  ]
 }
 
-⚠️ REGRAS CRÍTICAS:
-- NÃO seja genérico — cada elemento deve ser ÚNICO e MEMORÁVEL
-- EXPANDA além do input — adicione o que falta para um mundo vivo
-- CRIE CONEXÕES — elementos devem se relacionar
-- Nomes devem soar como de um mundo real (evite clichês como "Shadowland")
-- Descrições ricas mas concisas (2-3 frases por elemento)
-- Se o input for vago, seja MAIS criativo, não menos
-- Arrays vazios [] apenas se a categoria não fizer sentido para o mundo`;
+Crie personagens se mencionados ou implícitos, array vazio caso contrário.`,
+
+  locais: `${PHILOSOPHY_CONTEXT}
+
+ETAPA 6: LOCAIS E CENÁRIOS
+
+Extraia ou crie LOCAIS específicos (tavernas, florestas, ruínas, etc). Para cada um:
+- Nome evocativo que capture a atmosfera
+- História ou lenda associada
+- Detalhes sensoriais únicos
+
+Responda APENAS com JSON válido:
+{
+  "locais": [
+    {
+      "name": "Nome evocativo (ex: Taverna do Último Suspiro)",
+      "description": "Descrição atmosférica com detalhes sensoriais",
+      "historia": "Lenda ou evento marcante do local",
+      "segredo": "Algo oculto no local",
+      "role": "funcional|decorativo|foreshadowing"
+    }
+  ]
+}`,
+
+  cidades: `${PHILOSOPHY_CONTEXT}
+
+ETAPA 7: CIDADES E REINOS
+
+Extraia ou crie CIDADES, REINOS ou REGIÕES. Para cada um:
+- Nome + epíteto memorável
+- Sistema político/social único
+- Tensão ou conflito atual
+
+Responda APENAS com JSON válido:
+{
+  "cidades": [
+    {
+      "name": "Nome + epíteto (ex: Valdris, a Cidade das Mil Torres)",
+      "description": "Característica distintiva visual e cultural",
+      "governo": "Sistema político ou estrutura de poder",
+      "tensao": "Conflito interno atual",
+      "segredo": "Algo que poucos sabem",
+      "role": "funcional|decorativo|foreshadowing"
+    }
+  ]
+}`,
+
+  habilidades: `${PHILOSOPHY_CONTEXT}
+
+ETAPA 8: HABILIDADES E MAGIA
+
+Extraia ou crie HABILIDADES, PODERES ou SISTEMAS DE MAGIA. Para cada um:
+- Nome evocativo + origem mitológica
+- Custo ou limitação interessante
+- Implicações sociais
+
+Responda APENAS com JSON válido:
+{
+  "habilidades": [
+    {
+      "name": "Nome evocativo",
+      "description": "O que faz e como se manifesta visualmente",
+      "origem": "De onde vem esse poder (mito ou verdade)",
+      "custo": "Preço ou limitação para usar",
+      "proibicao": "É aceito socialmente? Quem pode usar?",
+      "role": "funcional|decorativo|foreshadowing"
+    }
+  ]
+}`,
+
+  criaturas: `${PHILOSOPHY_CONTEXT}
+
+ETAPA 9: CRIATURAS E RAÇAS
+
+Extraia ou crie CRIATURAS, RAÇAS ou ESPÉCIES. Inclui monstros, raças inteligentes (elfos, anões), animais mágicos, etc.
+
+Responda APENAS com JSON válido:
+{
+  "criaturas": [
+    {
+      "name": "Nome da raça/criatura",
+      "description": "Aparência e comportamento distintivos",
+      "cultura": "Costumes únicos (se inteligente)",
+      "mito_origem": "Como surgiram segundo lendas",
+      "relacoes": "Como interagem com humanos e outras raças",
+      "role": "funcional|decorativo|foreshadowing"
+    }
+  ]
+}`,
+};
+
+const STAGES_ORDER = [
+  "fundacao",
+  "mitos", 
+  "conflitos",
+  "misterios",
+  "personagens",
+  "locais",
+  "cidades",
+  "habilidades",
+  "criaturas",
+];
+
+const STAGE_NAMES: Record<string, string> = {
+  fundacao: "Fundação do Mundo",
+  mitos: "Mitos e Origens",
+  conflitos: "Conflitos e Tensões",
+  misterios: "Mistérios e Ganchos",
+  personagens: "Personagens",
+  locais: "Locais e Cenários",
+  cidades: "Cidades e Reinos",
+  habilidades: "Habilidades e Magia",
+  criaturas: "Criaturas e Raças",
+};
+
+async function processStage(
+  stage: string, 
+  loreText: string, 
+  apiKey: string
+): Promise<Record<string, unknown>> {
+  const prompt = STAGE_PROMPTS[stage];
+  if (!prompt) {
+    throw new Error(`Unknown stage: ${stage}`);
+  }
+
+  console.log(`[Absorb Lore] Processing stage: ${stage}`);
+
+  const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "google/gemini-2.5-flash",
+      messages: [
+        { role: "system", content: prompt },
+        { role: "user", content: `Analise este worldbuilding e crie conteúdo para esta etapa:\n\n${loreText.slice(0, 10000)}` },
+      ],
+      max_tokens: 2000,
+    }),
+  });
+
+  if (!response.ok) {
+    if (response.status === 429) {
+      throw new Error("RATE_LIMIT");
+    }
+    if (response.status === 402) {
+      throw new Error("CREDITS_EXHAUSTED");
+    }
+    const errorText = await response.text();
+    console.error(`[Absorb Lore] Stage ${stage} error:`, response.status, errorText);
+    throw new Error(`Stage ${stage} failed`);
+  }
+
+  const data = await response.json();
+  const content = data.choices?.[0]?.message?.content || "";
+
+  // Parse JSON from response
+  const jsonMatch = content.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) {
+    console.warn(`[Absorb Lore] No JSON found in stage ${stage}, returning empty`);
+    return {};
+  }
+
+  try {
+    let jsonStr = jsonMatch[0];
+    // Attempt to repair truncated JSON
+    if (!jsonStr.endsWith("}")) {
+      const openBrackets = (jsonStr.match(/\[/g) || []).length;
+      const closeBrackets = (jsonStr.match(/\]/g) || []).length;
+      const openBraces = (jsonStr.match(/\{/g) || []).length;
+      const closeBraces = (jsonStr.match(/\}/g) || []).length;
+      
+      if (jsonStr.match(/"[^"]*$/)) {
+        jsonStr += '"';
+      }
+      jsonStr += "]".repeat(Math.max(0, openBrackets - closeBrackets));
+      jsonStr += "}".repeat(Math.max(0, openBraces - closeBraces));
+    }
+    
+    return JSON.parse(jsonStr);
+  } catch (e) {
+    console.warn(`[Absorb Lore] Failed to parse JSON in stage ${stage}:`, e);
+    return {};
+  }
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -197,7 +327,7 @@ serve(async (req) => {
   }
 
   try {
-    const { loreText } = await req.json();
+    const { loreText, streaming = true } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     
     if (!LOVABLE_API_KEY) {
@@ -211,111 +341,145 @@ serve(async (req) => {
       });
     }
 
-    console.log("Building creative lore from seed, text length:", loreText.length);
+    console.log("[Absorb Lore] Starting chunked processing, text length:", loreText.length);
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: `CONSTRUA UM MUNDO RICO E DETALHADO baseado nestas sementes/ideias:\n\n${loreText.slice(0, 12000)}\n\nExpanda, renomeie criativamente, adicione profundidade, mitos, origens e conexões. Crie um mundo VIVO e MEMORÁVEL.` },
-        ],
-        max_tokens: 8000,
-      }),
-    });
+    // If streaming is enabled, use SSE to report progress
+    if (streaming) {
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          const send = (data: Record<string, unknown>) => {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
+          };
 
-    if (!response.ok) {
-      if (response.status === 429) {
-        return new Response(JSON.stringify({ error: "Limite de requisições excedido. Tente novamente em alguns instantes." }), {
-          status: 429,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      if (response.status === 402) {
-        return new Response(JSON.stringify({ error: "Créditos insuficientes." }), {
-          status: 402,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      const errorText = await response.text();
-      console.error("AI gateway error:", response.status, errorText);
-      return new Response(JSON.stringify({ error: "Erro ao processar lore" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+          const accumulated: Record<string, unknown> = {};
+          let hasError = false;
+
+          for (let i = 0; i < STAGES_ORDER.length; i++) {
+            const stage = STAGES_ORDER[i];
+            const stageName = STAGE_NAMES[stage];
+
+            send({ 
+              type: "stage_start", 
+              stage, 
+              stageName,
+              progress: Math.round((i / STAGES_ORDER.length) * 100),
+              currentStage: i + 1,
+              totalStages: STAGES_ORDER.length,
+            });
+
+            try {
+              const stageResult = await processStage(stage, loreText, LOVABLE_API_KEY);
+              
+              // Merge results
+              Object.assign(accumulated, stageResult);
+
+              send({ 
+                type: "stage_complete", 
+                stage, 
+                stageName,
+                result: stageResult,
+                progress: Math.round(((i + 1) / STAGES_ORDER.length) * 100),
+              });
+
+              // Small delay between stages to avoid rate limiting
+              if (i < STAGES_ORDER.length - 1) {
+                await new Promise(resolve => setTimeout(resolve, 300));
+              }
+            } catch (e) {
+              const errorMsg = e instanceof Error ? e.message : "Unknown error";
+              
+              if (errorMsg === "RATE_LIMIT") {
+                send({ 
+                  type: "error", 
+                  stage,
+                  error: "Limite de requisições excedido. Aguarde alguns segundos e tente novamente.",
+                  recoverable: true,
+                });
+                hasError = true;
+                break;
+              }
+              
+              if (errorMsg === "CREDITS_EXHAUSTED") {
+                send({ 
+                  type: "error", 
+                  stage,
+                  error: "Créditos insuficientes.",
+                  recoverable: false,
+                });
+                hasError = true;
+                break;
+              }
+
+              // For other errors, log and continue with next stage
+              console.error(`[Absorb Lore] Stage ${stage} failed:`, errorMsg);
+              send({ 
+                type: "stage_error", 
+                stage, 
+                stageName,
+                error: `Erro na etapa ${stageName}`,
+              });
+            }
+          }
+
+          if (!hasError) {
+            send({ 
+              type: "complete", 
+              result: accumulated,
+              progress: 100,
+            });
+          }
+
+          controller.close();
+        },
+      });
+
+      return new Response(stream, {
+        headers: { 
+          ...corsHeaders, 
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache",
+          "Connection": "keep-alive",
+        },
       });
     }
 
-    const data = await response.json();
-    const content = data.choices?.[0]?.message?.content || "";
-    
-    console.log("Raw AI response:", content.substring(0, 500));
+    // Non-streaming mode: process all stages and return final result
+    const accumulated: Record<string, unknown> = {};
 
-    // Try to parse JSON from the response
-    let parsedLore;
-    try {
-      // Find JSON in the response (might be wrapped in markdown code blocks)
-      const jsonMatch = content.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        let jsonStr = jsonMatch[0];
+    for (const stage of STAGES_ORDER) {
+      try {
+        const stageResult = await processStage(stage, loreText, LOVABLE_API_KEY);
+        Object.assign(accumulated, stageResult);
+      } catch (e) {
+        const errorMsg = e instanceof Error ? e.message : "Unknown error";
         
-        // Try to repair truncated JSON
-        if (!jsonStr.endsWith("}")) {
-          const openBrackets = (jsonStr.match(/\[/g) || []).length;
-          const closeBrackets = (jsonStr.match(/\]/g) || []).length;
-          const openBraces = (jsonStr.match(/\{/g) || []).length;
-          const closeBraces = (jsonStr.match(/\}/g) || []).length;
-          
-          if (jsonStr.match(/"[^"]*$/)) {
-            jsonStr += '"';
-          }
-          jsonStr += "]".repeat(Math.max(0, openBrackets - closeBrackets));
-          jsonStr += "}".repeat(Math.max(0, openBraces - closeBraces));
+        if (errorMsg === "RATE_LIMIT") {
+          return new Response(JSON.stringify({ error: "Limite de requisições excedido. Tente novamente em alguns instantes." }), {
+            status: 429,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
         }
         
-        parsedLore = JSON.parse(jsonStr);
-      } else {
-        throw new Error("No JSON found in response");
+        if (errorMsg === "CREDITS_EXHAUSTED") {
+          return new Response(JSON.stringify({ error: "Créditos insuficientes." }), {
+            status: 402,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+
+        console.error(`[Absorb Lore] Stage ${stage} failed, continuing:`, errorMsg);
       }
-    } catch (parseError) {
-      console.error("Failed to parse lore JSON:", parseError);
-      return new Response(JSON.stringify({ 
-        summary: "",
-        tags: [],
-        atmosfera: "",
-        era_ou_contexto: "",
-        mitos_fundadores: [],
-        conflitos_latentes: [],
-        misterios: [],
-        personagens: [],
-        locais: [],
-        cidades: [],
-        habilidades: [],
-        criaturas: [],
-        ganchos_narrativos: [],
-        _warning: "Resposta truncada, dados podem estar incompletos"
-      }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
     }
 
-    console.log("Successfully built creative lore:", 
-      parsedLore.personagens?.length || 0, "characters,",
-      parsedLore.locais?.length || 0, "locations,",
-      parsedLore.mitos_fundadores?.length || 0, "myths,",
-      parsedLore.misterios?.length || 0, "mysteries,",
-      parsedLore.ganchos_narrativos?.length || 0, "narrative hooks"
-    );
+    console.log("[Absorb Lore] Completed all stages");
 
-    return new Response(JSON.stringify(parsedLore), {
+    return new Response(JSON.stringify(accumulated), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
+
   } catch (error) {
-    console.error("Absorb lore error:", error);
+    console.error("[Absorb Lore] Fatal error:", error);
     return new Response(JSON.stringify({ error: error instanceof Error ? error.message : "Erro desconhecido" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
