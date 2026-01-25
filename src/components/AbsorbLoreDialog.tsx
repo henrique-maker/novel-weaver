@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -18,9 +18,10 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { Progress } from "@/components/ui/progress";
 import { 
   Loader2, Sparkles, Plus, Trash2, ChevronRight, BookOpen, RefreshCw,
-  Scroll, Swords, HelpCircle, Lightbulb, Clock
+  Scroll, Swords, HelpCircle, Lightbulb, Clock, CheckCircle2, XCircle, AlertCircle
 } from "lucide-react";
 import { StoryContextData, ContextItem } from "@/components/StoryContextSection";
 import { Message } from "@/hooks/useChat";
@@ -41,26 +42,35 @@ interface LorePart {
 }
 
 interface MitoFundador {
-  titulo: string;
-  narrativa_publica: string;
-  verdade_oculta: string;
+  nome?: string;
+  titulo?: string;
+  narrativa?: string;
+  narrativa_publica?: string;
+  verdade_oculta?: string;
 }
 
 interface ConflitoLatente {
   nome: string;
-  tensao: string;
+  descricao?: string;
+  tensao?: string;
   potencial_explosivo: string;
 }
 
 interface Misterio {
-  questao: string;
-  pistas_disponiveis: string[];
-  importancia_narrativa: string;
+  nome?: string;
+  questao?: string;
+  manifestacao?: string;
+  teorias?: string;
+  pistas_disponiveis?: string[];
+  importancia_narrativa?: string;
 }
 
 interface GanchoNarrativo {
-  descricao: string;
-  conexoes: string[];
+  elemento?: string;
+  descricao?: string;
+  pergunta?: string;
+  potencial?: string;
+  conexoes?: string[];
 }
 
 interface CreativeWorldData {
@@ -68,10 +78,32 @@ interface CreativeWorldData {
   conflitos_latentes: ConflitoLatente[];
   misterios: Misterio[];
   era_ou_contexto: string;
+  atmosfera?: string;
+  summary?: string;
+  tags?: string[];
   ganchos_narrativos: GanchoNarrativo[];
 }
 
+interface StageProgress {
+  stage: string;
+  stageName: string;
+  status: "pending" | "running" | "completed" | "error";
+  error?: string;
+}
+
 const ABSORB_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/absorb-lore`;
+
+const STAGES_ORDER = [
+  { id: "fundacao", name: "Fundação do Mundo", icon: "🌍" },
+  { id: "mitos", name: "Mitos e Origens", icon: "📜" },
+  { id: "conflitos", name: "Conflitos e Tensões", icon: "⚔️" },
+  { id: "misterios", name: "Mistérios e Ganchos", icon: "❓" },
+  { id: "personagens", name: "Personagens", icon: "👤" },
+  { id: "locais", name: "Locais e Cenários", icon: "🏰" },
+  { id: "cidades", name: "Cidades e Reinos", icon: "🏙️" },
+  { id: "habilidades", name: "Habilidades e Magia", icon: "✨" },
+  { id: "criaturas", name: "Criaturas e Raças", icon: "🐉" },
+];
 
 const mergeByName = (base: ContextItem[], incoming: ContextItem[]): ContextItem[] => {
   const map = new Map<string, ContextItem>();
@@ -96,6 +128,12 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
   const [activeTab, setActiveTab] = useState<string>("manual");
   const [rereadProgress, setRereadProgress] = useState(0);
   
+  // Streaming progress state
+  const [stageProgress, setStageProgress] = useState<StageProgress[]>([]);
+  const [overallProgress, setOverallProgress] = useState(0);
+  const [currentStageName, setCurrentStageName] = useState<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  
   // New creative world data
   const [creativeWorld, setCreativeWorld] = useState<CreativeWorldData | null>(null);
 
@@ -112,35 +150,170 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
     setParts(parts.map((p) => (p.id === id ? { ...p, text, processed: false } : p)));
   };
 
-  const processPart = async (part: LorePart): Promise<{
-    personagens?: ContextItem[];
-    locais?: ContextItem[];
-    cidades?: ContextItem[];
-    habilidades?: ContextItem[];
-    criaturas?: ContextItem[];
-    summary?: string;
-    tags?: string[];
-    mitos_fundadores?: MitoFundador[];
-    conflitos_latentes?: ConflitoLatente[];
-    misterios?: Misterio[];
-    era_ou_contexto?: string;
-    ganchos_narrativos?: GanchoNarrativo[];
-  }> => {
-    const resp = await fetch(ABSORB_URL, {
+  // Initialize stage progress
+  const initStageProgress = () => {
+    setStageProgress(STAGES_ORDER.map(s => ({
+      stage: s.id,
+      stageName: s.name,
+      status: "pending",
+    })));
+  };
+
+  // Process lore with streaming SSE
+  const processLoreStreaming = async (loreText: string): Promise<void> => {
+    abortControllerRef.current = new AbortController();
+    
+    const response = await fetch(ABSORB_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
       },
-      body: JSON.stringify({ loreText: part.text }),
+      body: JSON.stringify({ loreText, streaming: true }),
+      signal: abortControllerRef.current.signal,
     });
 
-    if (!resp.ok) {
-      const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error || "Erro ao processar parte");
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || "Erro ao processar lore");
     }
 
-    return await resp.json();
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error("No reader available");
+
+    const decoder = new TextDecoder();
+    let buffer = "";
+    
+    let accumulated: StoryContextData = {
+      characters: [],
+      locations: [],
+      cities: [],
+      abilities: [],
+      creatures: [],
+    };
+    
+    let accumulatedCreative: CreativeWorldData = {
+      mitos_fundadores: [],
+      conflitos_latentes: [],
+      misterios: [],
+      era_ou_contexto: "",
+      ganchos_narrativos: [],
+    };
+    
+    let summaries: string[] = [];
+    let allTags: string[] = [];
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n\n");
+      buffer = lines.pop() || "";
+
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+        
+        try {
+          const data = JSON.parse(line.slice(6));
+          
+          switch (data.type) {
+            case "stage_start":
+              setCurrentStageName(data.stageName);
+              setOverallProgress(data.progress);
+              setStageProgress(prev => prev.map(s => 
+                s.stage === data.stage 
+                  ? { ...s, status: "running" }
+                  : s
+              ));
+              break;
+              
+            case "stage_complete":
+              setOverallProgress(data.progress);
+              setStageProgress(prev => prev.map(s => 
+                s.stage === data.stage 
+                  ? { ...s, status: "completed" }
+                  : s
+              ));
+              
+              // Merge stage results into accumulated data
+              if (data.result) {
+                const r = data.result;
+                
+                // Context items
+                if (r.personagens) {
+                  accumulated.characters = mergeByName(accumulated.characters, r.personagens);
+                }
+                if (r.locais) {
+                  accumulated.locations = mergeByName(accumulated.locations, r.locais);
+                }
+                if (r.cidades) {
+                  accumulated.cities = mergeByName(accumulated.cities, r.cidades);
+                }
+                if (r.habilidades) {
+                  accumulated.abilities = mergeByName(accumulated.abilities, r.habilidades);
+                }
+                if (r.criaturas) {
+                  accumulated.creatures = mergeByName(accumulated.creatures, r.criaturas);
+                }
+                
+                // Creative world data
+                if (r.mitos_fundadores) {
+                  accumulatedCreative.mitos_fundadores.push(...r.mitos_fundadores);
+                }
+                if (r.conflitos_latentes) {
+                  accumulatedCreative.conflitos_latentes.push(...r.conflitos_latentes);
+                }
+                if (r.misterios) {
+                  accumulatedCreative.misterios.push(...r.misterios);
+                }
+                if (r.ganchos_narrativos) {
+                  accumulatedCreative.ganchos_narrativos.push(...r.ganchos_narrativos);
+                }
+                if (r.era_ou_contexto) {
+                  accumulatedCreative.era_ou_contexto = r.era_ou_contexto;
+                }
+                if (r.atmosfera) {
+                  accumulatedCreative.atmosfera = r.atmosfera;
+                }
+                if (r.summary) {
+                  summaries.push(r.summary);
+                }
+                if (r.tags) {
+                  allTags.push(...r.tags);
+                }
+              }
+              break;
+              
+            case "stage_error":
+              setStageProgress(prev => prev.map(s => 
+                s.stage === data.stage 
+                  ? { ...s, status: "error", error: data.error }
+                  : s
+              ));
+              break;
+              
+            case "error":
+              throw new Error(data.error);
+              
+            case "complete":
+              setOverallProgress(100);
+              setCurrentStageName(null);
+              
+              // Set final results
+              setMergedContext(accumulated);
+              setMergedSummary(summaries.join("\n\n"));
+              setMergedTags([...new Set(allTags)]);
+              setCreativeWorld(accumulatedCreative);
+              break;
+          }
+        } catch (e) {
+          if (e instanceof Error && e.message !== "Unexpected end of JSON input") {
+            console.warn("SSE parse error:", e);
+          }
+        }
+      }
+    }
   };
 
   const handleAbsorbAll = async () => {
@@ -152,81 +325,26 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
 
     setIsLoading(true);
     setError(null);
+    initStageProgress();
 
-    let accumulated: StoryContextData = {
-      characters: [],
-      locations: [],
-      cities: [],
-      abilities: [],
-      creatures: [],
-    };
-    let summaries: string[] = [];
-    let allTags: string[] = [];
-    
-    // Accumulate creative world data
-    let accumulatedCreative: CreativeWorldData = {
-      mitos_fundadores: [],
-      conflitos_latentes: [],
-      misterios: [],
-      era_ou_contexto: "",
-      ganchos_narrativos: [],
-    };
+    // Combine all parts into single text
+    const combinedText = validParts.map(p => p.text).join("\n\n---\n\n");
 
     try {
-      for (let i = 0; i < validParts.length; i++) {
-        setCurrentPartIndex(i);
-        const part = validParts[i];
-        const result = await processPart(part);
-
-        // Merge results
-        accumulated = {
-          characters: mergeByName(accumulated.characters, (result.personagens || []) as ContextItem[]),
-          locations: mergeByName(accumulated.locations, (result.locais || []) as ContextItem[]),
-          cities: mergeByName(accumulated.cities, (result.cidades || []) as ContextItem[]),
-          abilities: mergeByName(accumulated.abilities, (result.habilidades || []) as ContextItem[]),
-          creatures: mergeByName(accumulated.creatures, (result.criaturas || []) as ContextItem[]),
-        };
-        
-        // Merge creative world data
-        if (result.mitos_fundadores) {
-          accumulatedCreative.mitos_fundadores.push(...result.mitos_fundadores);
-        }
-        if (result.conflitos_latentes) {
-          accumulatedCreative.conflitos_latentes.push(...result.conflitos_latentes);
-        }
-        if (result.misterios) {
-          accumulatedCreative.misterios.push(...result.misterios);
-        }
-        if (result.era_ou_contexto) {
-          accumulatedCreative.era_ou_contexto = result.era_ou_contexto;
-        }
-        if (result.ganchos_narrativos) {
-          accumulatedCreative.ganchos_narrativos.push(...result.ganchos_narrativos);
-        }
-
-        if (result.summary) summaries.push(result.summary);
-        if (result.tags) allTags.push(...result.tags);
-
-        // Mark part as processed
-        setParts((prev) =>
-          prev.map((p) => (p.id === part.id ? { ...p, processed: true, result: accumulated } : p))
-        );
-      }
-
-      // Dedupe tags
-      const uniqueTags = [...new Set(allTags)];
-      const combinedSummary = summaries.join("\n\n");
-
-      setMergedContext(accumulated);
-      setMergedSummary(combinedSummary);
-      setMergedTags(uniqueTags);
-      setCreativeWorld(accumulatedCreative);
+      await processLoreStreaming(combinedText);
+      
+      // Mark all parts as processed
+      setParts(prev => prev.map(p => 
+        validParts.find(vp => vp.id === p.id) 
+          ? { ...p, processed: true }
+          : p
+      ));
     } catch (e) {
       console.error("Absorb error:", e);
       setError(e instanceof Error ? e.message : "Erro desconhecido");
     } finally {
       setIsLoading(false);
-      setCurrentPartIndex(null);
+      setCurrentStageName(null);
     }
   };
 
@@ -398,52 +516,93 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
           </TabsList>
 
           <TabsContent value="manual" className="flex-1 flex flex-col space-y-3 mt-4 min-h-0 overflow-hidden">
-            <ScrollArea className="flex-1 min-h-0">
-              <div className="space-y-4 p-1 pr-4">
-                {parts.map((part, index) => (
-                  <div key={part.id} className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Badge variant={part.processed ? "default" : "secondary"} className="text-xs">
-                          Parte {index + 1}
-                        </Badge>
-                        {part.processed && <span className="text-xs text-green-500">✓ Processada</span>}
-                        {isLoading && currentPartIndex === index && (
-                          <span className="text-xs text-primary flex items-center gap-1">
-                            <Loader2 className="w-3 h-3 animate-spin" />
-                            Processando...
-                          </span>
+            {/* Stage Progress Display */}
+            {isLoading && stageProgress.length > 0 && (
+              <div className="p-3 rounded-lg bg-muted/50 border space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">Construindo mundo...</span>
+                  <span className="text-xs text-muted-foreground">{overallProgress}%</span>
+                </div>
+                <Progress value={overallProgress} className="h-2" />
+                
+                <div className="grid grid-cols-3 gap-2">
+                  {stageProgress.map((stage) => {
+                    const stageInfo = STAGES_ORDER.find(s => s.id === stage.stage);
+                    return (
+                      <div 
+                        key={stage.stage}
+                        className={`text-xs p-2 rounded flex items-center gap-1.5 ${
+                          stage.status === "running" 
+                            ? "bg-primary/20 text-primary animate-pulse" 
+                            : stage.status === "completed"
+                            ? "bg-green-500/10 text-green-600"
+                            : stage.status === "error"
+                            ? "bg-destructive/10 text-destructive"
+                            : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {stage.status === "running" && <Loader2 className="w-3 h-3 animate-spin" />}
+                        {stage.status === "completed" && <CheckCircle2 className="w-3 h-3" />}
+                        {stage.status === "error" && <XCircle className="w-3 h-3" />}
+                        {stage.status === "pending" && <span className="w-3 h-3 text-center">{stageInfo?.icon}</span>}
+                        <span className="truncate">{stageInfo?.name || stage.stageName}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+                
+                {currentStageName && (
+                  <p className="text-xs text-center text-muted-foreground">
+                    Processando: {currentStageName}
+                  </p>
+                )}
+              </div>
+            )}
+            
+            {!isLoading && (
+              <ScrollArea className="flex-1 min-h-0">
+                <div className="space-y-4 p-1 pr-4">
+                  {parts.map((part, index) => (
+                    <div key={part.id} className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Badge variant={part.processed ? "default" : "secondary"} className="text-xs">
+                            Parte {index + 1}
+                          </Badge>
+                          {part.processed && <span className="text-xs text-green-500">✓ Processada</span>}
+                        </div>
+                        {parts.length > 1 && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6"
+                            onClick={() => removePart(part.id)}
+                            disabled={isLoading}
+                          >
+                            <Trash2 className="w-3 h-3 text-destructive" />
+                          </Button>
                         )}
                       </div>
-                      {parts.length > 1 && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6"
-                          onClick={() => removePart(part.id)}
-                          disabled={isLoading}
-                        >
-                          <Trash2 className="w-3 h-3 text-destructive" />
-                        </Button>
-                      )}
+                      <Textarea
+                        value={part.text}
+                        onChange={(e) => updatePartText(part.id, e.target.value)}
+                        placeholder={`Cole aqui a parte ${index + 1} do seu worldbuilding...`}
+                        className="min-h-[150px] bg-background resize-none"
+                        disabled={isLoading}
+                      />
+                      <p className="text-xs text-muted-foreground">{part.text.length} caracteres</p>
                     </div>
-                    <Textarea
-                      value={part.text}
-                      onChange={(e) => updatePartText(part.id, e.target.value)}
-                      placeholder={`Cole aqui a parte ${index + 1} do seu worldbuilding...`}
-                      className="min-h-[150px] bg-background resize-none"
-                      disabled={isLoading}
-                    />
-                    <p className="text-xs text-muted-foreground">{part.text.length} caracteres</p>
-                  </div>
-                ))}
-              </div>
-            </ScrollArea>
+                  ))}
+                </div>
+              </ScrollArea>
+            )}
 
-            <Button variant="outline" onClick={addPart} disabled={isLoading}>
-              <Plus className="w-4 h-4 mr-2" />
-              Adicionar Parte
-            </Button>
+            {!isLoading && (
+              <Button variant="outline" onClick={addPart} disabled={isLoading}>
+                <Plus className="w-4 h-4 mr-2" />
+                Adicionar Parte
+              </Button>
+            )}
 
             <div className="flex items-center justify-between text-xs text-muted-foreground py-2 border-t">
               <span>{parts.length} parte(s) • {totalChars} caracteres total</span>
