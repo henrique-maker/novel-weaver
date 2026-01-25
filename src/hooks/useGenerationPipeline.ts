@@ -331,8 +331,6 @@ export function useGenerationPipeline() {
         let localPlan = "";
         let localDraft = "";
         let localFinalText = "";
-        let localCritique = "";
-        let localRewritten = "";
 
         let streamDone = false;
         while (!streamDone) {
@@ -435,31 +433,6 @@ export function useGenerationPipeline() {
                 setBlockProgress(null);
                 addLog(event.message || "✓ Rascunho criativo (Gemini Pro)");
                 options.onStageChange?.("writing", event.result);
-              }
-            } else if (stage === "critiquing") {
-              setStage("critiquing" as any);
-              setBlockProgress(null);
-              if (event.status === "started") addLog(event.message || "Criticando...");
-              if (event.status === "completed" && event.result) {
-                localCritique = event.result;
-                addLog("✓ Crítica adversarial (GPT-5)");
-              }
-            } else if (stage === "rewriting") {
-              setStage("rewriting" as any);
-              if (event.status === "started") {
-                addLog(event.message || "Reescrevendo...");
-                if (event.totalBlocks) {
-                  setBlockProgress({
-                    currentBlock: 0,
-                    totalBlocks: event.totalBlocks,
-                    status: "pending",
-                  });
-                }
-              }
-              if (event.status === "completed" && event.result) {
-                localRewritten = event.result;
-                setBlockProgress(null);
-                addLog(event.message || "✓ Texto reescrito (Gemini Pro)");
               }
             } else if (stage === "reviewing") {
               setStage("reviewing");

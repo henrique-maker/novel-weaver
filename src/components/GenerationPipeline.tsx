@@ -3,7 +3,7 @@ import { Check, Circle, Loader2, Brain, PenTool, Search, RefreshCw, Sparkles, Ta
 import { Button } from "@/components/ui/button";
 import { BlockProgress } from "@/hooks/useGenerationPipeline";
 
-export type PipelineStage = "idle" | "planning" | "writing" | "critiquing" | "rewriting" | "reviewing" | "finalizing" | "done";
+export type PipelineStage = "idle" | "planning" | "writing" | "reviewing" | "finalizing" | "done";
 
 interface StageInfo {
   key: PipelineStage;
@@ -16,8 +16,6 @@ interface StageInfo {
 const stages: StageInfo[] = [
   { key: "planning", label: "Arquitetando", model: "GPT-5", estimatedSeconds: 8, icon: Brain },
   { key: "writing", label: "Escrevendo", model: "Gemini Pro", estimatedSeconds: 35, icon: PenTool },
-  { key: "critiquing", label: "Criticando", model: "GPT-5", estimatedSeconds: 12, icon: Search },
-  { key: "rewriting", label: "Reescrevendo", model: "Gemini Pro", estimatedSeconds: 30, icon: RefreshCw },
   { key: "reviewing", label: "Polindo", model: "GPT-5-Mini", estimatedSeconds: 15, icon: Sparkles },
   { key: "finalizing", label: "Finalizando", model: "", estimatedSeconds: 2, icon: Target },
 ];
@@ -50,7 +48,7 @@ export function GenerationPipeline({
 
   const currentStageInfo = stages.find(s => s.key === currentStage);
   const showBlockProgress = blockProgress && blockProgress.totalBlocks > 1 && 
-    (currentStage === "planning" || currentStage === "writing" || currentStage === "rewriting");
+    (currentStage === "planning" || currentStage === "writing");
 
   return (
     <div className={cn("rounded-xl border border-border bg-card/80 backdrop-blur-sm p-4 shadow-sm", className)}>
@@ -72,8 +70,6 @@ export function GenerationPipeline({
             <p className="text-xs text-muted-foreground mt-0.5">
               {currentStage === "planning" && "Estruturando arco narrativo e beats..."}
               {currentStage === "writing" && "Criando texto com voz humana..."}
-              {currentStage === "critiquing" && "Analisando padrões de IA e clichês..."}
-              {currentStage === "rewriting" && "Corrigindo com base nas críticas..."}
               {currentStage === "reviewing" && "Polimento técnico final..."}
               {currentStage === "finalizing" && "Preparando resultado..."}
             </p>
