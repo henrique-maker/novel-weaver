@@ -438,6 +438,9 @@ export function useGenerationPipeline() {
               setStage("reviewing");
               setBlockProgress(null);
               if (event.status === "started") addLog(event.message || "Revisando...");
+              if (event.status === "progress" && event.message) {
+                addLog(event.message);
+              }
               if (event.status === "completed" && event.result) {
                 localFinalText = event.result;
                 setFinalText(event.result);

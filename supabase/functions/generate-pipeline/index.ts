@@ -366,6 +366,90 @@ async function callAI(
   return data.choices?.[0]?.message?.content || "";
 }
 
+// Versão streaming de callAI para fases longas
+async function callAIStreaming(
+  apiKey: string,
+  systemPrompt: string,
+  userPrompt: string,
+  maxTokens: number,
+  model: string,
+  onChunk: (chunk: string) => void
+): Promise<string> {
+  console.log(`[Pipeline] Calling ${model} with streaming, max_completion_tokens=${maxTokens}`);
+  
+  const isOpenAI = model.startsWith("openai/");
+  const tokenParam = isOpenAI 
+    ? { max_completion_tokens: maxTokens }
+    : { max_tokens: maxTokens };
+  
+  const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+      stream: true,
+      ...tokenParam,
+    }),
+  });
+
+  if (!response.ok) {
+    const err = await response.text();
+    console.error("AI streaming error:", response.status, err);
+    if (response.status === 429) {
+      throw new Error("Rate limit atingido. Aguarde um momento e tente novamente.");
+    }
+    if (response.status === 402) {
+      throw new Error("Créditos insuficientes. Adicione créditos ao workspace.");
+    }
+    throw new Error(`AI error: ${response.status}`);
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("No response body");
+
+  const decoder = new TextDecoder();
+  let fullText = "";
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || "";
+
+    for (let line of lines) {
+      line = line.trim();
+      if (!line || line.startsWith(":")) continue;
+      if (!line.startsWith("data: ")) continue;
+
+      const data = line.slice(6);
+      if (data === "[DONE]") continue;
+
+      try {
+        const parsed = JSON.parse(data);
+        const content = parsed.choices?.[0]?.delta?.content;
+        if (content) {
+          fullText += content;
+          onChunk(content);
+        }
+      } catch (e) {
+        // Ignore JSON parse errors
+      }
+    }
+  }
+
+  return fullText;
+}
+
 function buildContextString(storyContext: any): string {
   if (!storyContext) return "";
   const parts: string[] = [];
@@ -697,14 +781,34 @@ Responda APENAS com a estrutura planejada para esta parte. Máximo 400 palavras.
           // FASE 3: REVISÃO TÉCNICA (GPT-5-Mini - Polimento Mínimo)
           // ═══════════════════════════════════════════════════════════════════
           sendEvent("reviewing", { status: "started", message: "✨ GPT-5-Mini fazendo polimento final..." });
+          
+          let reviewedText = "";
+          let lastProgressSent = Date.now();
+          const PROGRESS_INTERVAL = 3000; // Send progress every 3s
+          
           const reviewPrompt = `Revise e pula este texto para publicação (MÍNIMAS alterações):\n\n${draft}`;
-          const finalText = await callAI(
+          const finalText = await callAIStreaming(
             LOVABLE_API_KEY, 
             REVIEW_PROMPT, 
             reviewPrompt, 
             safeMaxTokens + 2000, 
-            MODELS.REVIEWER
+            MODELS.REVIEWER,
+            (chunk: string) => {
+              reviewedText += chunk;
+              const now = Date.now();
+              // Send periodic progress events to prevent stall detection
+              if (now - lastProgressSent > PROGRESS_INTERVAL) {
+                const approxProgress = Math.min(95, Math.floor((reviewedText.length / (draft.length * 1.1)) * 100));
+                sendEvent("reviewing", { 
+                  status: "progress", 
+                  message: `Revisando... ${approxProgress}%`,
+                  progress: approxProgress
+                });
+                lastProgressSent = now;
+              }
+            }
           );
+          
           sendEvent("reviewing", { status: "completed", result: finalText });
 
           // ═══════════════════════════════════════════════════════════════════
