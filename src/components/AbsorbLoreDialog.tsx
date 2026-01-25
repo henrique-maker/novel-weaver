@@ -516,22 +516,25 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
           </TabsList>
 
           <TabsContent value="manual" className="flex-1 flex flex-col space-y-3 mt-4 min-h-0 overflow-hidden">
-            {/* Stage Progress Display */}
-            {isLoading && stageProgress.length > 0 && (
-              <div className="p-3 rounded-lg bg-muted/50 border space-y-3">
+            {/* Stage Progress Display - Show during loading OR after completion until results are dismissed */}
+            {(isLoading || (stageProgress.length > 0 && overallProgress === 100 && mergedContext)) && stageProgress.length > 0 && (
+              <div className="p-3 rounded-lg bg-muted/50 border space-y-3 flex-shrink-0">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">Construindo mundo...</span>
+                  <span className="text-sm font-medium">
+                    {overallProgress === 100 ? "Mundo construído!" : "Construindo mundo..."}
+                  </span>
                   <span className="text-xs text-muted-foreground">{overallProgress}%</span>
                 </div>
                 <Progress value={overallProgress} className="h-2" />
                 
-                <div className="grid grid-cols-3 gap-2">
+                {/* Grid responsivo: 2 colunas no mobile, 3 no tablet+ */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 sm:gap-2">
                   {stageProgress.map((stage) => {
                     const stageInfo = STAGES_ORDER.find(s => s.id === stage.stage);
                     return (
                       <div 
                         key={stage.stage}
-                        className={`text-xs p-2 rounded flex items-center gap-1.5 ${
+                        className={`text-xs p-1.5 sm:p-2 rounded flex items-center gap-1 sm:gap-1.5 ${
                           stage.status === "running" 
                             ? "bg-primary/20 text-primary animate-pulse" 
                             : stage.status === "completed"
@@ -541,11 +544,11 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
                             : "bg-muted text-muted-foreground"
                         }`}
                       >
-                        {stage.status === "running" && <Loader2 className="w-3 h-3 animate-spin" />}
-                        {stage.status === "completed" && <CheckCircle2 className="w-3 h-3" />}
-                        {stage.status === "error" && <XCircle className="w-3 h-3" />}
-                        {stage.status === "pending" && <span className="w-3 h-3 text-center">{stageInfo?.icon}</span>}
-                        <span className="truncate">{stageInfo?.name || stage.stageName}</span>
+                        {stage.status === "running" && <Loader2 className="w-3 h-3 animate-spin flex-shrink-0" />}
+                        {stage.status === "completed" && <CheckCircle2 className="w-3 h-3 flex-shrink-0" />}
+                        {stage.status === "error" && <XCircle className="w-3 h-3 flex-shrink-0" />}
+                        {stage.status === "pending" && <span className="w-3 h-3 text-center flex-shrink-0 text-[10px]">{stageInfo?.icon}</span>}
+                        <span className="truncate text-[10px] sm:text-xs">{stageInfo?.name || stage.stageName}</span>
                       </div>
                     );
                   })}
@@ -559,7 +562,8 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
               </div>
             )}
             
-            {!isLoading && (
+            {/* Input area - hide only during loading, show after completion */}
+            {!isLoading && !mergedContext && (
               <ScrollArea className="flex-1 min-h-0">
                 <div className="space-y-4 p-1 pr-4">
                   {parts.map((part, index) => (
@@ -597,17 +601,19 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
               </ScrollArea>
             )}
 
-            {!isLoading && (
-              <Button variant="outline" onClick={addPart} disabled={isLoading}>
+            {!isLoading && !mergedContext && (
+              <Button variant="outline" onClick={addPart} disabled={isLoading} className="flex-shrink-0">
                 <Plus className="w-4 h-4 mr-2" />
                 Adicionar Parte
               </Button>
             )}
 
-            <div className="flex items-center justify-between text-xs text-muted-foreground py-2 border-t">
-              <span>{parts.length} parte(s) • {totalChars} caracteres total</span>
-              {processedCount > 0 && <span>{processedCount}/{parts.length} processadas</span>}
-            </div>
+            {!mergedContext && (
+              <div className="flex items-center justify-between text-xs text-muted-foreground py-2 border-t flex-shrink-0">
+                <span>{parts.length} parte(s) • {totalChars} caracteres total</span>
+                {processedCount > 0 && <span>{processedCount}/{parts.length} processadas</span>}
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="reread" className="flex-1 flex flex-col space-y-3 mt-4">
@@ -682,20 +688,24 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
                           className="border rounded-lg bg-card/50 px-4"
                         >
                           <AccordionTrigger className="hover:no-underline py-3">
-                            <span className="font-medium text-sm text-left">{mito.titulo}</span>
+                            <span className="font-medium text-sm text-left">{mito.titulo || mito.nome || "Mito sem nome"}</span>
                           </AccordionTrigger>
                           <AccordionContent className="space-y-3 pb-4">
-                            <div>
-                              <p className="text-xs font-medium text-muted-foreground mb-1">Narrativa Pública</p>
-                              <p className="text-sm text-foreground/90">{mito.narrativa_publica}</p>
-                            </div>
-                            <div className="p-3 rounded bg-destructive/10 border border-destructive/20">
-                              <p className="text-xs font-medium text-destructive mb-1 flex items-center gap-1">
-                                <HelpCircle className="w-3 h-3" />
-                                Verdade Oculta
-                              </p>
-                              <p className="text-sm text-foreground/90">{mito.verdade_oculta}</p>
-                            </div>
+                            {(mito.narrativa_publica || mito.narrativa) && (
+                              <div>
+                                <p className="text-xs font-medium text-muted-foreground mb-1">Narrativa Pública</p>
+                                <p className="text-sm text-foreground/90">{mito.narrativa_publica || mito.narrativa}</p>
+                              </div>
+                            )}
+                            {mito.verdade_oculta && (
+                              <div className="p-3 rounded bg-destructive/10 border border-destructive/20">
+                                <p className="text-xs font-medium text-destructive mb-1 flex items-center gap-1">
+                                  <HelpCircle className="w-3 h-3" />
+                                  Verdade Oculta
+                                </p>
+                                <p className="text-sm text-foreground/90">{mito.verdade_oculta}</p>
+                              </div>
+                            )}
                           </AccordionContent>
                         </AccordionItem>
                       ))}
@@ -756,21 +766,37 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
                             <span className="font-medium text-sm text-left">{misterio.questao}</span>
                           </AccordionTrigger>
                           <AccordionContent className="space-y-3 pb-4">
-                            <div>
-                              <p className="text-xs font-medium text-muted-foreground mb-1">Pistas Disponíveis</p>
-                              <ul className="space-y-1">
-                                {misterio.pistas_disponiveis.map((pista, j) => (
-                                  <li key={j} className="text-sm text-foreground/90 flex items-start gap-2">
-                                    <span className="text-primary mt-1">•</span>
-                                    <span>{pista}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                            <div className="p-3 rounded bg-purple-500/10 border border-purple-500/20">
-                              <p className="text-xs font-medium text-purple-500 mb-1">Importância Narrativa</p>
-                              <p className="text-sm text-foreground/90">{misterio.importancia_narrativa}</p>
-                            </div>
+                            {misterio.pistas_disponiveis && misterio.pistas_disponiveis.length > 0 && (
+                              <div>
+                                <p className="text-xs font-medium text-muted-foreground mb-1">Pistas Disponíveis</p>
+                                <ul className="space-y-1">
+                                  {misterio.pistas_disponiveis.map((pista, j) => (
+                                    <li key={j} className="text-sm text-foreground/90 flex items-start gap-2">
+                                      <span className="text-primary mt-1">•</span>
+                                      <span>{pista}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                            {misterio.manifestacao && (
+                              <div>
+                                <p className="text-xs font-medium text-muted-foreground mb-1">Manifestação</p>
+                                <p className="text-sm text-foreground/90">{misterio.manifestacao}</p>
+                              </div>
+                            )}
+                            {misterio.teorias && (
+                              <div>
+                                <p className="text-xs font-medium text-muted-foreground mb-1">Teorias</p>
+                                <p className="text-sm text-foreground/90">{misterio.teorias}</p>
+                              </div>
+                            )}
+                            {misterio.importancia_narrativa && (
+                              <div className="p-3 rounded bg-purple-500/10 border border-purple-500/20">
+                                <p className="text-xs font-medium text-purple-500 mb-1">Importância Narrativa</p>
+                                <p className="text-sm text-foreground/90">{misterio.importancia_narrativa}</p>
+                              </div>
+                            )}
                           </AccordionContent>
                         </AccordionItem>
                       ))}
