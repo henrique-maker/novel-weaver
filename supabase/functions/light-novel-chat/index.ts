@@ -288,6 +288,39 @@ function buildContextSummary(storyContext: {
   return `\n\n===== CONTEXTO DA HISTÓRIA =====\n${parts.join("\n\n")}\n================================\n\nUse estas informações para manter a coerência narrativa. Nunca contradiga fatos estabelecidos. Mantenha continuidade emocional e temporal.`;
 }
 
+// Build history context that respects approved chapters
+function buildApprovedContext(messages: any[]): string {
+  if (!messages?.length) return "";
+  
+  // Find approved chapters
+  const approvedChapters = messages.filter((m: any) => m.role === "assistant" && m.approved);
+  
+  if (approvedChapters.length === 0) return "";
+  
+  const parts: string[] = [];
+  
+  parts.push(`\n\n═══════════════════════════════════════════════════════════════════════════════
+CAPÍTULOS APROVADOS (${approvedChapters.length} - CONTEÚDO FINALIZADO)
+═══════════════════════════════════════════════════════════════════════════════
+
+⚠️ CRÍTICO: Os capítulos marcados como APROVADOS são conteúdo FINALIZADO.
+- NÃO repita, resuma ou reescreva este conteúdo
+- CONTINUE a história A PARTIR de onde parou
+- Sua primeira frase deve conectar-se naturalmente ao último parágrafo
+- Se o usuário forneceu um novo cenário, crie uma TRANSIÇÃO NATURAL\n`);
+  
+  // Include the last approved chapter with more detail
+  const lastApproved = approvedChapters[approvedChapters.length - 1];
+  const content = lastApproved.content;
+  const lastPart = content.length > 2000 
+    ? "...\n\n" + content.slice(-2000) 
+    : content;
+  
+  parts.push(`📗 ÚLTIMO CAPÍTULO APROVADO (continue a partir daqui):\n"""\n${lastPart}\n"""\n`);
+  
+  return parts.join("\n");
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -304,6 +337,9 @@ serve(async (req) => {
     // Build enhanced system prompt with story context
     const contextSummary = storyContext ? buildContextSummary(storyContext) : "";
     
+    // Build approved chapters context
+    const approvedContext = buildApprovedContext(messages);
+    
     // Calculate approximate pages and add length instruction
     const safeMaxTokens = Math.min(16000, Math.max(500, maxTokens));
     const approxPages = (safeMaxTokens / 1400).toFixed(1);
@@ -317,9 +353,10 @@ EXTENSÃO OBRIGATÓRIA PARA ESTA RESPOSTA
 • Divida em parágrafos de 3-5 linhas para melhor leitura
 • Use TODO o espaço disponível para criar uma narrativa rica e detalhada
 • Quanto mais você escrever, mais ritmado e imersivo será o worldbuilding
-• LEMBRE-SE: Nenhuma frase da lista negra!`;
+• LEMBRE-SE: Nenhuma frase da lista negra!
+• CRÍTICO: NÃO repita conteúdo de CAPÍTULOS APROVADOS - apenas CONTINUE a partir deles`;
 
-    const enhancedSystemPrompt = SYSTEM_PROMPT + contextSummary + lengthInstruction;
+    const enhancedSystemPrompt = SYSTEM_PROMPT + contextSummary + approvedContext + lengthInstruction;
 
     console.log("Sending request to Lovable AI with", messages.length, "messages");
     console.log("Story context:", storyContext ? "provided" : "none");

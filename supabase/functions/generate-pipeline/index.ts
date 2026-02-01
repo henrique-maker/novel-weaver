@@ -54,22 +54,40 @@ const PLAN_PROMPT = `Você é um ARQUITETO NARRATIVO especializado em Light Nove
 
 Sua função é criar parte da ESTRUTURA narrativa para uma cena.
 
+## PRINCÍPIO FUNDAMENTAL: CONTINUIDADE
+
+⚠️ CRÍTICO: Se houver CAPÍTULOS APROVADOS no contexto, eles são conteúdo FINALIZADO.
+- NÃO planeje beats que repitam eventos já narrados
+- NÃO resuma ou reescreva o que já foi aprovado
+- CONTINUE a partir do ponto exato onde a narrativa parou
+- O primeiro beat DEVE conectar-se naturalmente ao último parágrafo aprovado
+- Se o usuário forneceu um cenário, crie uma TRANSIÇÃO NATURAL para ele
+
 ## PRINCÍPIOS DE ARQUITETURA NARRATIVA
 
-1. **TENSÃO ESCALÁVEL**
+1. **CONTINUIDADE NARRATIVA**
+   - Identifique onde a história PAROU (último capítulo aprovado)
+   - O primeiro beat deve fluir naturalmente do ponto de parada
+   - Se o usuário pediu um cenário específico, crie a transição necessária
+
+2. **TENSÃO ESCALÁVEL**
    - Toda cena deve ter um arco de tensão interno
    - Identifique: tensão inicial → pico → resolução/cliffhanger
 
-2. **ECONOMIA NARRATIVA**
+3. **ECONOMIA NARRATIVA**
    - Cada beat deve servir a MÚLTIPLOS propósitos
    - Uma ação pode: revelar caráter + avançar trama + criar atmosfera
 
-3. **FIDELIDADE AO PEDIDO**
+4. **FIDELIDADE AO PEDIDO**
    - Siga EXATAMENTE o que o usuário pediu
    - Não invente elementos não mencionados
    - Mantenha o tom e cenário descritos
 
 ## ESTRUTURA DO PLANO
+
+### PONTO DE CONTINUIDADE
+- Onde a narrativa anterior PAROU: [descreva em 1-2 linhas]
+- Como esta cena CONECTA ao que já foi escrito: [transição]
 
 ### CLASSIFICAÇÃO DA CENA
 - Tipo: [Dramática / Funcional / Respiro]
@@ -108,6 +126,7 @@ Para cada beat:
 - [ ] Imagem final memorável
 
 ## PROIBIÇÕES NO PLANEJAMENTO
+- NÃO planeje beats que repitam conteúdo APROVADO
 - NÃO planeje beats genéricos ("personagem reage")
 - NÃO planeje emoções vagas ("fica triste")
 - NÃO ignore o arco de tensão
@@ -131,24 +150,37 @@ const getWritePrompt = (maxTokens: number, characterProfiles?: string) => {
 Escreva a cena seguindo FIELMENTE o plano e o pedido do usuário.
 ${profileSection}
 
+## REGRA CRÍTICA: CONTINUIDADE
+
+⚠️ Se houver CAPÍTULOS APROVADOS no contexto:
+- Este conteúdo está FINALIZADO - NÃO repita nenhuma parte dele
+- CONTINUE a história exatamente de onde parou
+- Sua primeira frase deve conectar-se ao último parágrafo do capítulo anterior
+- Se há um novo cenário, crie uma TRANSIÇÃO NATURAL
+
 ## FILOSOFIA DE ESCRITA
 
-1. **FIDELIDADE AO PEDIDO**
+1. **CONTINUIDADE PERFEITA**
+   - Conecte-se ao que já foi escrito
+   - Não repita eventos ou descrições já feitas
+   - Mantenha consistência de detalhes e personagens
+
+2. **FIDELIDADE AO PEDIDO**
    - Siga o cenário e situação descritos pelo usuário
    - Não invente elementos não mencionados
    - Mantenha o tom solicitado
 
-2. **NATURALIDADE**
+3. **NATURALIDADE**
    - Personagens que falam de forma natural
    - Pensamentos orgânicos
    - Emoções demonstradas através de ações
 
-3. **RITMO ORGÂNICO**
+4. **RITMO ORGÂNICO**
    - Frases com variação de tamanho
    - Parágrafos que fluem naturalmente
    - Pausas em momentos apropriados
 
-4. **DIÁLOGOS VIVOS**
+5. **DIÁLOGOS VIVOS**
    - Pessoas falam de forma natural
    - Hesitações e interrupções quando apropriado
    - Subentendidos quando fazem sentido
@@ -191,21 +223,26 @@ const getBlockWritePrompt = (blockNum: number, totalBlocks: number, tokensForBlo
     ? `\n\n📋 PERFIS DE PERSONAGENS:\n${characterProfiles}`
     : "";
   
+  const continuityWarning = blockNum === 1 
+    ? `\n⚠️ IMPORTANTE: Se houver CAPÍTULOS APROVADOS no contexto, eles são conteúdo FINALIZADO.
+NÃO repita esse conteúdo. Continue a história A PARTIR de onde parou.\n`
+    : "";
+  
   return `Você é um ESCRITOR de Light Novels continuando uma narrativa.
 ${profileSection}
 
 ## BLOCO ${blockNum} DE ${totalBlocks}
 
-${blockNum === 1 ? "Este é o INÍCIO da cena. Comece com força." : 
+${blockNum === 1 ? "Este é o INÍCIO da cena. Conecte-se naturalmente ao que veio antes." : 
   blockNum === totalBlocks ? "Este é o FINAL da cena. Termine com impacto memorável." :
   "Este é o MEIO da cena. Mantenha o ritmo e a tensão."}
-
+${continuityWarning}
 ## FILOSOFIA DE ESCRITA
 
-1. **FIDELIDADE**
+1. **CONTINUIDADE**
+   - NÃO repita conteúdo já escrito (capítulos aprovados ou blocos anteriores)
+   - Mantenha consistência com o que veio antes
    - Siga exatamente o plano e o pedido
-   - Não adicione elementos não mencionados
-   - Mantenha consistência com blocos anteriores
 
 2. **NATURALIDADE**
    - Diálogos que soam reais
@@ -225,7 +262,7 @@ ${STYLE_GUIDELINES}
 - Primeira pessoa, SEMPRE
 - Sem cabeçalhos ou meta-comentários
 - Texto PRONTO para concatenar
-- ${blockNum === 1 ? "Comece diretamente com a narrativa" : "Continue EXATAMENTE de onde o texto anterior parou"}
+- ${blockNum === 1 ? "Conecte-se ao último parágrafo do contexto anterior" : "Continue EXATAMENTE de onde o texto anterior parou"}
 - ${blockNum < totalBlocks ? "NÃO termine a cena - deixe em um ponto que permita continuação" : ""}`;
 };
 
@@ -453,10 +490,85 @@ async function callAIStreaming(
 function buildContextString(storyContext: any): string {
   if (!storyContext) return "";
   const parts: string[] = [];
-  if (storyContext.summary) parts.push(`Resumo: ${storyContext.summary}`);
-  if (storyContext.characters?.length) parts.push(`Personagens: ${storyContext.characters.join(", ")}`);
-  if (storyContext.scenarios?.length) parts.push(`Cenários: ${storyContext.scenarios.join(", ")}`);
-  return parts.length ? `\n\nCONTEXTO:\n${parts.join("\n")}` : "";
+  if (storyContext.summary) parts.push(`📖 Resumo: ${storyContext.summary}`);
+  if (storyContext.characters?.length) parts.push(`👥 Personagens: ${storyContext.characters.join(", ")}`);
+  if (storyContext.scenarios?.length) parts.push(`🗺️ Cenários: ${storyContext.scenarios.join(", ")}`);
+  return parts.length ? `\n\nCONTEXTO DO MUNDO:\n${parts.join("\n")}` : "";
+}
+
+// Build a smart history summary that respects approved chapters
+function buildHistoryContext(previousMessages: any[]): string {
+  if (!previousMessages?.length) return "";
+  
+  // Separate approved chapters from regular messages
+  const approvedChapters: any[] = [];
+  const pendingMessages: any[] = [];
+  
+  for (const m of previousMessages) {
+    if (m.role === "assistant" && m.approved) {
+      approvedChapters.push(m);
+    } else {
+      pendingMessages.push(m);
+    }
+  }
+  
+  const parts: string[] = [];
+  
+  // For approved chapters, create a summary that marks them as COMPLETED
+  if (approvedChapters.length > 0) {
+    parts.push(`\n═══════════════════════════════════════════════════════════════════════════════
+CAPÍTULOS APROVADOS (${approvedChapters.length} capítulos - NÃO REPETIR)
+═══════════════════════════════════════════════════════════════════════════════
+
+⚠️ IMPORTANTE: Os capítulos abaixo já foram APROVADOS pelo usuário e estão CONCLUÍDOS.
+NÃO repita, resuma ou reescreva este conteúdo. Continue a história A PARTIR DE ONDE PAROU.
+
+`);
+    
+    // Include the last approved chapter in more detail (last 2000 chars)
+    // and summaries of earlier ones
+    for (let i = 0; i < approvedChapters.length; i++) {
+      const chapter = approvedChapters[i];
+      const isLast = i === approvedChapters.length - 1;
+      
+      if (isLast) {
+        // Last approved chapter - include more context
+        const content = chapter.content;
+        const lastPart = content.length > 2500 
+          ? "..." + content.slice(-2500) 
+          : content;
+        parts.push(`📗 ÚLTIMO CAPÍTULO APROVADO (continue a partir daqui):\n"""${lastPart}"""\n`);
+      } else if (i >= approvedChapters.length - 3) {
+        // Recent approved chapters - include last paragraph
+        const content = chapter.content;
+        const paragraphs = content.split(/\n\n+/);
+        const lastParagraph = paragraphs[paragraphs.length - 1] || content.slice(-300);
+        parts.push(`📘 Capítulo ${i + 1} (aprovado) - Final: "${lastParagraph.slice(-200)}..."\n`);
+      }
+    }
+  }
+  
+  // For pending messages (including user's latest request), include more context
+  if (pendingMessages.length > 0) {
+    // Get last 3 pending messages with better context
+    const recent = pendingMessages.slice(-4);
+    
+    if (recent.length > 0) {
+      parts.push(`\n═══════════════════════════════════════════════════════════════════════════════
+INTERAÇÕES RECENTES
+═══════════════════════════════════════════════════════════════════════════════\n`);
+      
+      for (const m of recent) {
+        const role = m.role === "user" ? "👤 USUÁRIO" : "📝 NARRATIVA";
+        const content = m.content.length > 800 
+          ? m.content.slice(0, 800) + "..." 
+          : m.content;
+        parts.push(`${role}: ${content}\n`);
+      }
+    }
+  }
+  
+  return parts.join("\n");
 }
 
 function buildCharacterProfiles(characterProfiles?: any[]): string {
@@ -532,9 +644,7 @@ serve(async (req) => {
     }
 
     const contextStr = buildContextString(storyContext);
-    const historyStr = previousMessages?.length
-      ? `\n\nÚLTIMAS MENSAGENS:\n${previousMessages.slice(-3).map((m: any) => `${m.role}: ${m.content.slice(0, 500)}...`).join("\n")}`
-      : "";
+    const historyStr = buildHistoryContext(previousMessages);
     const profilesStr = buildCharacterProfiles(characterProfiles);
 
     const stream = new ReadableStream({

@@ -293,6 +293,9 @@ const Index = () => {
     const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
     if (!lastAssistant) return;
     
+    // Count approved chapters
+    const approvedCount = messages.filter((m) => m.role === "assistant" && m.approved).length;
+    
     // Build context summary for the AI
     const contextSummary = [
       storyContext.characters.length > 0 ? `Personagens: ${storyContext.characters.map(c => c.name).join(", ")}` : "",
@@ -301,9 +304,11 @@ const Index = () => {
       storyContext.cities.length > 0 ? `Cidades: ${storyContext.cities.map(c => c.name).join(", ")}` : "",
     ].filter(Boolean).join("\n");
     
-    const prompt = `Continue a história de onde parou, mantendo o mesmo tom, ritmo e consistência. Não repita o que já foi escrito, apenas prossiga naturalmente com a narrativa.
+    const prompt = `Continue a história EXATAMENTE de onde parou. 
+${approvedCount > 0 ? `\n⚠️ IMPORTANTE: Existem ${approvedCount} capítulo(s) APROVADO(s) que são conteúdo FINALIZADO - NÃO repita esse conteúdo, apenas continue a partir dele.\n` : ""}
+Mantenha o mesmo tom, ritmo e consistência. Prossiga naturalmente com a narrativa, criando transições fluidas para novos eventos ou cenários.
 
-${contextSummary ? `\n[Contexto do mundo para referência:\n${contextSummary}]` : ""}`;
+${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : ""}`;
     
     // Always use pipeline for continue - better quality with plan/write/review
     handlePipelineSend(prompt);
