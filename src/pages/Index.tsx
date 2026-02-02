@@ -475,7 +475,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
 
   const handleToggleApproval = useCallback((index: number) => {
     const newMessages = messages.map((msg, i) => 
-      i === index ? { ...msg, approved: !msg.approved } : msg
+      i === index ? { ...msg, approved: !msg.approved, rejected: false } : msg
     );
     setMessages(newMessages);
     const msg = messages[index];
@@ -487,6 +487,17 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
           : "Este trecho será incluído na exportação de aprovados.",
       });
     }
+  }, [messages, setMessages]);
+
+  const handleRejectMessage = useCallback((index: number, reason?: string) => {
+    const newMessages = messages.map((msg, i) => 
+      i === index ? { ...msg, rejected: true, approved: false, rejectionReason: reason } : msg
+    );
+    setMessages(newMessages);
+    toast({
+      title: "Trecho descartado",
+      description: "Este trecho será ignorado em futuras gerações. A IA aprenderá a evitar este estilo.",
+    });
   }, [messages, setMessages]);
 
   const handleCopyLast = useCallback(async () => {
@@ -622,6 +633,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
                         onRequestEdit={handleRequestEdit}
                         onRequestPipelineEdit={handleRequestPipelineEdit}
                         onToggleApproval={handleToggleApproval}
+                        onRejectMessage={handleRejectMessage}
                         showActions={!isLoading && !pipeline.isRunning && isLastAssistant}
                         isEditingViaoPipeline={isEditingMessage && editTargetIndexRef.current === index}
                         canUndo={isLastAssistant && previousMessageContent !== null}

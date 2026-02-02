@@ -288,16 +288,38 @@ function buildContextSummary(storyContext: {
   return `\n\n===== CONTEXTO DA HISTÓRIA =====\n${parts.join("\n\n")}\n================================\n\nUse estas informações para manter a coerência narrativa. Nunca contradiga fatos estabelecidos. Mantenha continuidade emocional e temporal.`;
 }
 
-// Build history context that respects approved chapters
+// Build history context that respects approved chapters and rejected content
 function buildApprovedContext(messages: any[]): string {
   if (!messages?.length) return "";
   
-  // Find approved chapters
-  const approvedChapters = messages.filter((m: any) => m.role === "assistant" && m.approved);
+  // Find approved chapters (exclude rejected)
+  const approvedChapters = messages.filter((m: any) => m.role === "assistant" && m.approved && !m.rejected);
   
-  if (approvedChapters.length === 0) return "";
+  // Find rejected content to warn AI
+  const rejectedContent = messages.filter((m: any) => m.role === "assistant" && m.rejected);
   
   const parts: string[] = [];
+  
+  // If there are rejected messages, warn AI about what to avoid
+  if (rejectedContent.length > 0) {
+    parts.push(`\n\n═══════════════════════════════════════════════════════════════════════════════
+CONTEÚDO DESCARTADO (EVITAR ESTE ESTILO)
+═══════════════════════════════════════════════════════════════════════════════
+
+⚠️ CRÍTICO: O usuário REJEITOU os trechos abaixo por não atenderem às expectativas.
+Analise os problemas e NÃO repita o mesmo estilo, abordagem ou estrutura.\n`);
+    
+    for (let i = 0; i < rejectedContent.length; i++) {
+      const rejected = rejectedContent[i];
+      const reason = rejected.rejectionReason ? ` - Motivo: "${rejected.rejectionReason}"` : "";
+      const preview = rejected.content.slice(0, 300);
+      parts.push(`❌ Trecho rejeitado ${i + 1}${reason}:\n"${preview}..."\n`);
+    }
+    
+    parts.push(`\n🔴 Aprenda com estes erros. Faça diferente na nova geração.\n`);
+  }
+  
+  if (approvedChapters.length === 0) return parts.join("\n");
   
   parts.push(`\n\n═══════════════════════════════════════════════════════════════════════════════
 CAPÍTULOS APROVADOS (${approvedChapters.length} - CONTEÚDO FINALIZADO)
