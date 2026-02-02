@@ -1,7 +1,7 @@
 import { memo, useMemo, useState, useCallback, useRef, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { Message } from "@/hooks/useChat";
-import { BookOpen, User, RefreshCw, Sparkles, MessageSquare, Copy, Check, Pencil, Undo2, CheckCircle2, Circle } from "lucide-react";
+import { BookOpen, User, RefreshCw, Sparkles, MessageSquare, Copy, Check, Pencil, Undo2, CheckCircle2, Circle, Trash2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -14,6 +14,7 @@ interface ChatMessageProps {
   onRequestEdit?: (editType: string, context?: string) => void;
   onRequestPipelineEdit?: (editPrompt: string) => void;
   onToggleApproval?: (index: number) => void;
+  onRejectMessage?: (index: number, reason?: string) => void;
   showActions?: boolean;
   isEditingViaoPipeline?: boolean;
   canUndo?: boolean;
@@ -48,6 +49,7 @@ export const ChatMessage = memo(function ChatMessage({
   onRequestEdit,
   onRequestPipelineEdit,
   onToggleApproval,
+  onRejectMessage,
   showActions = true,
   isEditingViaoPipeline = false,
   canUndo = false,
@@ -69,6 +71,10 @@ export const ChatMessage = memo(function ChatMessage({
   const [mobileEditOpen, setMobileEditOpen] = useState(false);
   const [mobileEditType, setMobileEditType] = useState<"rewrite" | "expand" | "custom" | "selection">("custom");
   const [mobileSelectedText, setMobileSelectedText] = useState("");
+  
+  // Rejection state
+  const [showRejectConfirm, setShowRejectConfirm] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
 
   // Memoize formatted content to prevent re-renders
   const formattedContent = useMemo(() => {
@@ -266,10 +272,29 @@ IMPORTANTE: Retorne o texto COMPLETO reescrito, mantendo tudo igual exceto pelo 
                   Aprovado
                 </span>
               )}
+              {/* Rejected badge */}
+              {message.rejected && (
+                <span className="text-xs text-destructive bg-destructive/10 px-2 py-0.5 rounded-full flex items-center gap-1">
+                  <XCircle className="w-3 h-3" />
+                  Descartado
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-1">
+              {/* Reject button */}
+              {onRejectMessage && !isStreaming && !message.rejected && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowRejectConfirm(true)}
+                  className="h-7 px-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                  title="Descartar geração (marcar como rejeitado)"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              )}
               {/* Approval toggle button */}
-              {onToggleApproval && !isStreaming && (
+              {onToggleApproval && !isStreaming && !message.rejected && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -300,19 +325,95 @@ IMPORTANTE: Retorne o texto COMPLETO reescrito, mantendo tudo igual exceto pelo 
             </div>
           </div>
           
-          <div 
-            ref={narrativeRef}
-            className="narrative-text"
-            style={{ 
-              willChange: isStreaming ? "contents" : "auto",
-              contain: "layout style"
-            }}
-          >
-            {formattedContent}
-            {isStreaming && (
-              <span className="inline-block w-2 h-5 ml-1 bg-primary/80 animate-pulse-soft align-middle" />
-            )}
-          </div>
+          {/* Rejection confirmation dialog */}
+          {showRejectConfirm && (
+            <div className="mb-4 p-4 bg-destructive/5 border border-destructive/20 rounded-lg animate-in fade-in zoom-in-95">
+              <div className="flex items-start gap-3 mb-3">
+                <XCircle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-medium text-foreground">Descartar esta geração?</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    A IA entenderá que este trecho não agradou e não deve repetir o mesmo estilo/abordagem.
+                  </p>
+                </div>
+              </div>
+              <div className="mb-3">
+                <input
+                  type="text"
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  placeholder="Opcional: Por que não gostou? (ex: 'muito genérico', 'fora de personagem')"
+                  className="w-full h-9 px-3 text-sm bg-background border border-border rounded-lg focus:outline-none focus:ring-1 focus:ring-destructive"
+                />
+              </div>
+              <div className="flex gap-2 justify-end">
+                <Button 
+                  size="sm" 
+                  variant="ghost" 
+                  onClick={() => { setShowRejectConfirm(false); setRejectReason(""); }}
+                  className="h-8"
+                >
+                  Cancelar
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant="destructive"
+                  onClick={() => {
+                    onRejectMessage?.(messageIndex, rejectReason || undefined);
+                    setShowRejectConfirm(false);
+                    setRejectReason("");
+                  }}
+                  className="h-8"
+                >
+                  <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+                  Descartar
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Rejected message display */}
+          {message.rejected ? (
+            <div className="opacity-50">
+              <div className="p-4 bg-muted/30 rounded-lg border border-dashed border-border">
+                <div className="flex items-center gap-2 mb-2 text-muted-foreground">
+                  <XCircle className="w-4 h-4" />
+                  <span className="text-sm font-medium">Geração descartada</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {message.rejectionReason 
+                    ? `Motivo: ${message.rejectionReason}` 
+                    : "Este trecho foi descartado e será desconsiderado em futuras gerações."
+                  }
+                </p>
+                <details className="mt-3">
+                  <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground">
+                    Ver conteúdo original
+                  </summary>
+                  <div 
+                    ref={narrativeRef}
+                    className="narrative-text mt-2 text-sm opacity-70"
+                  >
+                    {formattedContent}
+                  </div>
+                </details>
+              </div>
+            </div>
+          ) : (
+            <div 
+              ref={narrativeRef}
+              className="narrative-text"
+              style={{ 
+                willChange: isStreaming ? "contents" : "auto",
+                contain: "layout style"
+              }}
+            >
+              {formattedContent}
+              {isStreaming && (
+                <span className="inline-block w-2 h-5 ml-1 bg-primary/80 animate-pulse-soft align-middle" />
+              )}
+            </div>
+          )}
 
           {/* Quick Edit Actions */}
           {!isStreaming && showActions && onRequestPipelineEdit && (

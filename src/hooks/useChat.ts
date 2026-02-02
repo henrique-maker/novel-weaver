@@ -5,6 +5,8 @@ export type Message = {
   role: "user" | "assistant";
   content: string;
   approved?: boolean; // For manual approval of story chapters
+  rejected?: boolean; // For marking content as rejected/discarded
+  rejectionReason?: string; // Optional reason for rejection
 };
 
 export interface StoryContext {

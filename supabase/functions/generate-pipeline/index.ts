@@ -496,16 +496,19 @@ function buildContextString(storyContext: any): string {
   return parts.length ? `\n\nCONTEXTO DO MUNDO:\n${parts.join("\n")}` : "";
 }
 
-// Build a smart history summary that respects approved chapters
+// Build a smart history summary that respects approved chapters and rejected content
 function buildHistoryContext(previousMessages: any[]): string {
   if (!previousMessages?.length) return "";
   
-  // Separate approved chapters from regular messages
+  // Separate approved chapters, rejected content, and regular messages
   const approvedChapters: any[] = [];
+  const rejectedContent: any[] = [];
   const pendingMessages: any[] = [];
   
   for (const m of previousMessages) {
-    if (m.role === "assistant" && m.approved) {
+    if (m.role === "assistant" && m.rejected) {
+      rejectedContent.push(m);
+    } else if (m.role === "assistant" && m.approved) {
       approvedChapters.push(m);
     } else {
       pendingMessages.push(m);
@@ -513,6 +516,27 @@ function buildHistoryContext(previousMessages: any[]): string {
   }
   
   const parts: string[] = [];
+  
+  // First, warn about rejected content so AI knows what to avoid
+  if (rejectedContent.length > 0) {
+    parts.push(`\n═══════════════════════════════════════════════════════════════════════════════
+CONTEÚDO DESCARTADO (${rejectedContent.length} trechos - EVITAR ESTE ESTILO)
+═══════════════════════════════════════════════════════════════════════════════
+
+⚠️ CRÍTICO: O usuário REJEITOU os trechos abaixo por não atenderem às expectativas.
+Analise os problemas e NÃO repita o mesmo estilo, abordagem ou estrutura.
+
+`);
+    
+    for (let i = 0; i < rejectedContent.length; i++) {
+      const rejected = rejectedContent[i];
+      const reason = rejected.rejectionReason ? ` (Motivo: "${rejected.rejectionReason}")` : "";
+      const preview = rejected.content.slice(0, 300);
+      parts.push(`❌ Trecho rejeitado ${i + 1}${reason}:\n"${preview}..."\n`);
+    }
+    
+    parts.push(`\n🔴 APRENDA COM ESTES ERROS. Faça diferente na nova geração.\n`);
+  }
   
   // For approved chapters, create a summary that marks them as COMPLETED
   if (approvedChapters.length > 0) {
@@ -548,10 +572,11 @@ NÃO repita, resuma ou reescreva este conteúdo. Continue a história A PARTIR D
     }
   }
   
-  // For pending messages (including user's latest request), include more context
-  if (pendingMessages.length > 0) {
+  // For pending messages (excluding rejected), include more context
+  const validPending = pendingMessages.filter(m => !m.rejected);
+  if (validPending.length > 0) {
     // Get last 3 pending messages with better context
-    const recent = pendingMessages.slice(-4);
+    const recent = validPending.slice(-4);
     
     if (recent.length > 0) {
       parts.push(`\n═══════════════════════════════════════════════════════════════════════════════
