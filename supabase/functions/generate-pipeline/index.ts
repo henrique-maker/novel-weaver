@@ -986,12 +986,32 @@ Responda APENAS com a estrutura planejada para esta parte. Máximo 400 palavras.
             
             while (retries < MAX_BLOCK_RETRIES) {
               try {
-                blockText = await callAI(
+                // Use streaming for writing to send keepalive events and prevent timeout
+                let writingProgress = "";
+                let lastKeepalive = Date.now();
+                const KEEPALIVE_INTERVAL = 8000; // Send keepalive every 8s
+                
+                blockText = await callAIStreaming(
                   LOVABLE_API_KEY, 
                   getBlockWritePrompt(blockNum, numBlocks, blockTokens, profilesStr), 
                   blockPrompt, 
                   blockTokens + 500, 
-                  MODELS.WRITER
+                  MODELS.WRITER,
+                  (chunk: string) => {
+                    writingProgress += chunk;
+                    const now = Date.now();
+                    if (now - lastKeepalive > KEEPALIVE_INTERVAL) {
+                      const approxProgress = Math.min(95, Math.floor((writingProgress.length / (blockTokens * 4)) * 100));
+                      sendEvent("writing", { 
+                        status: "progress", 
+                        currentBlock: blockNum,
+                        totalBlocks: numBlocks,
+                        message: `Escrevendo bloco ${blockNum}... ${approxProgress}%`,
+                        progress: approxProgress
+                      });
+                      lastKeepalive = now;
+                    }
+                  }
                 );
                 break;
               } catch (err) {
