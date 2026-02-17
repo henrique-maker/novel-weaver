@@ -10,9 +10,9 @@ const corsHeaders = {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 const MODELS = {
-  PLANNER: "openai/gpt-5",           // Estrutura lógica superior
+  PLANNER: "google/gemini-2.5-pro",   // Estrutura lógica + criatividade
   WRITER: "google/gemini-2.5-pro",    // Criatividade e fluidez
-  REVIEWER: "openai/gpt-5-mini",      // Revisão técnica eficiente
+  REVIEWER: "google/gemini-2.5-flash", // Revisão técnica eficiente
   FAST: "google/gemini-2.5-flash",    // Análises rápidas
 };
 
