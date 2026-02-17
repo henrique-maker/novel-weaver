@@ -150,51 +150,73 @@ ${existingContext ? `**Contexto do mundo:**\n${existingContext}` : ""}
 Gere o arquétipo completo em JSON.`;
     }
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: regenerateField ? "google/gemini-2.5-flash" : "openai/gpt-5",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-        max_completion_tokens: regenerateField === "powers" ? 2000 : (regenerateField ? 800 : 3000),
-      }),
-    });
+    const models = regenerateField 
+      ? ["google/gemini-2.5-flash", "google/gemini-2.5-pro"] 
+      : ["google/gemini-2.5-pro", "google/gemini-2.5-flash"];
+    
+    let parsed = null;
+    let lastError = "";
 
-    if (!response.ok) {
-      if (response.status === 429) {
-        return new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
-          status: 429,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+    for (const model of models) {
+      try {
+        console.log(`Trying model: ${model}`);
+        const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${LOVABLE_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model,
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: userPrompt },
+            ],
+            max_completion_tokens: regenerateField === "powers" ? 2000 : (regenerateField ? 800 : 3000),
+          }),
         });
+
+        if (!response.ok) {
+          if (response.status === 429) {
+            return new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
+              status: 429,
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+            });
+          }
+          if (response.status === 402) {
+            return new Response(JSON.stringify({ error: "Payment required" }), {
+              status: 402,
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+            });
+          }
+          const err = await response.text();
+          console.error(`AI error with ${model}:`, response.status, err);
+          lastError = `AI error ${response.status} with ${model}`;
+          continue;
+        }
+
+        const data = await response.json();
+        const content = data.choices?.[0]?.message?.content || "";
+        
+        if (!content || content.trim().length === 0) {
+          console.error(`Empty response from ${model}`);
+          lastError = `Empty response from ${model}`;
+          continue;
+        }
+
+        const jsonStr = content.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+        const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
+        parsed = JSON.parse(jsonMatch ? jsonMatch[0] : jsonStr);
+        break; // success
+      } catch (e) {
+        console.error(`Failed with model ${model}:`, e);
+        lastError = e instanceof Error ? e.message : String(e);
+        continue;
       }
-      if (response.status === 402) {
-        return new Response(JSON.stringify({ error: "Payment required" }), {
-          status: 402,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      const err = await response.text();
-      console.error("AI error:", response.status, err);
-      throw new Error(`AI error: ${response.status}`);
     }
 
-    const data = await response.json();
-    const content = data.choices?.[0]?.message?.content || "";
-    
-    let parsed;
-    try {
-      const jsonStr = content.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-      const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
-      parsed = JSON.parse(jsonMatch ? jsonMatch[0] : jsonStr);
-    } catch {
-      console.error("Failed to parse AI response as JSON:", content);
-      throw new Error("Resposta da IA não é JSON válido");
+    if (!parsed) {
+      throw new Error(`Falha ao gerar arquétipo: ${lastError}`);
     }
 
     return new Response(JSON.stringify(parsed), {
