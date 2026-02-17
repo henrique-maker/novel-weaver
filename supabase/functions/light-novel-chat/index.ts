@@ -349,7 +349,7 @@ serve(async (req) => {
   }
 
   try {
-    const { messages, storyContext, maxTokens = 4000 } = await req.json();
+    const { messages, storyContext, maxTokens = 4000, characterProfiles } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     
     if (!LOVABLE_API_KEY) {
@@ -378,7 +378,35 @@ EXTENSÃO OBRIGATÓRIA PARA ESTA RESPOSTA
 • LEMBRE-SE: Nenhuma frase da lista negra!
 • CRÍTICO: NÃO repita conteúdo de CAPÍTULOS APROVADOS - apenas CONTINUE a partir deles`;
 
-    const enhancedSystemPrompt = SYSTEM_PROMPT + contextSummary + approvedContext + lengthInstruction;
+    // Build character profiles section
+    let profilesSection = "";
+    if (characterProfiles?.length) {
+      const profileStr = characterProfiles.map((p: any) => {
+        const parts = [`**${p.name}** (${p.role || "personagem"})`];
+        if (p.archetype) parts.push(`Arquétipo: ${p.archetype}`);
+        if (p.archetypeReferences) parts.push(`Inspirado em: ${p.archetypeReferences}`);
+        if (p.voiceStyle) parts.push(`Estilo de fala: ${p.voiceStyle}`);
+        if (p.personality) parts.push(`Personalidade: ${p.personality}`);
+        if (p.speechPatterns) parts.push(`Padrões: ${p.speechPatterns}`);
+        if (p.motivations) parts.push(`Motivações: ${p.motivations}`);
+        if (p.powers?.length) {
+          const powersStr = p.powers.map((pw: any) => `• ${pw.name} (${pw.type}): ${pw.description}`).join("\n");
+          parts.push(`Poderes:\n${powersStr}`);
+        }
+        return parts.join("\n");
+      }).join("\n\n---\n\n");
+      profilesSection = `\n\n═══════════════════════════════════════════════════════════════════════════════
+PERFIS DE PERSONAGENS (ARQUÉTIPOS E PODERES)
+═══════════════════════════════════════════════════════════════════════════════
+
+⚠️ USE ESTES ARQUÉTIPOS para guiar TODAS as interações dos personagens.
+Cada personagem deve agir, falar e reagir de acordo com seu arquétipo.
+Os poderes devem ser usados de forma consistente com suas limitações.
+
+${profileStr}`;
+    }
+
+    const enhancedSystemPrompt = SYSTEM_PROMPT + contextSummary + approvedContext + profilesSection + lengthInstruction;
 
     console.log("Sending request to Lovable AI with", messages.length, "messages");
     console.log("Story context:", storyContext ? "provided" : "none");

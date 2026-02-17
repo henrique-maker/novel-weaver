@@ -113,6 +113,8 @@ Para cada beat:
 - Quem está presente
 - Tensões não-ditas entre eles
 - O que cada um QUER nesta cena (pode conflitar)
+- Como seus ARQUÉTIPOS influenciam suas reações
+- Que PODERES/HABILIDADES podem ser relevantes nesta cena
 
 ### ATMOSFERA SENSORIAL
 - Tom visual dominante: [cor, luz, movimento]
@@ -142,7 +144,7 @@ const getWritePrompt = (maxTokens: number, characterProfiles?: string) => {
   const approxPages = (maxTokens / 1400).toFixed(1);
   
   const profileSection = characterProfiles 
-    ? `\n\n📋 PERFIS DE PERSONAGENS (use estas vozes nos diálogos):\n${characterProfiles}`
+    ? `\n\n📋 PERFIS DE PERSONAGENS (use arquétipos e poderes nas interações):\n${characterProfiles}\n\n⚠️ REGRA: Cada personagem DEVE agir de acordo com seu ARQUÉTIPO. Poderes devem respeitar suas LIMITAÇÕES e CUSTOS. Quando personagens interagem, seus arquétipos devem COLIDIR de forma orgânica.`
     : "";
   
   return `Você é um ESCRITOR de Light Novels experiente.
@@ -600,12 +602,25 @@ function buildCharacterProfiles(characterProfiles?: any[]): string {
   if (!characterProfiles?.length) return "";
   
   return characterProfiles.map(p => {
-    const parts = [`**${p.name}**`];
+    const parts = [`**${p.name}** (${p.role || "personagem"})`];
+    if (p.archetype) parts.push(`Arquétipo: ${p.archetype}`);
+    if (p.archetypeReferences) parts.push(`Inspirado em: ${p.archetypeReferences}`);
     if (p.voiceStyle) parts.push(`Estilo de fala: ${p.voiceStyle}`);
     if (p.personality) parts.push(`Personalidade: ${p.personality}`);
     if (p.speechPatterns) parts.push(`Padrões: ${p.speechPatterns}`);
-    return parts.join(" | ");
-  }).join("\n");
+    if (p.motivations) parts.push(`Motivações: ${p.motivations}`);
+    if (p.backstory) parts.push(`Backstory: ${p.backstory}`);
+    if (p.powers?.length) {
+      const powersStr = p.powers.map((pw: any) => {
+        const pwParts = [`• ${pw.name} (${pw.type}): ${pw.description}`];
+        if (pw.limitations) pwParts.push(`  Limitações: ${pw.limitations}`);
+        if (pw.cost) pwParts.push(`  Custo: ${pw.cost}`);
+        return pwParts.join("\n");
+      }).join("\n");
+      parts.push(`Poderes/Habilidades:\n${powersStr}`);
+    }
+    return parts.join("\n");
+  }).join("\n\n---\n\n");
 }
 
 function calculateBlocks(totalTokens: number, tokensPerBlock: number): number {

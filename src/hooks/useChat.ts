@@ -21,6 +21,7 @@ const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/light-novel-
 interface UseChatOptions {
   initialMessages?: Message[];
   storyContext?: StoryContext;
+  characterProfiles?: any[];
   onMessagesChange?: (messages: Message[]) => void;
   updateInterval?: number; // ms between UI updates (default 60)
   maxTokens?: number;      // max tokens for response (default 4000)
@@ -34,6 +35,7 @@ type StreamState = {
 export function useChat({
   initialMessages = [],
   storyContext,
+  characterProfiles,
   onMessagesChange,
   updateInterval = 60,
   maxTokens = 4000,
@@ -58,6 +60,7 @@ export function useChat({
     maxTokensRef.current = maxTokens;
   }, [maxTokens]);
   const storyContextRef = useRef(storyContext);
+  const characterProfilesRef = useRef(characterProfiles);
 
   // Sync refs
   useEffect(() => {
@@ -67,6 +70,10 @@ export function useChat({
   useEffect(() => {
     storyContextRef.current = storyContext;
   }, [storyContext]);
+
+  useEffect(() => {
+    characterProfilesRef.current = characterProfiles;
+  }, [characterProfiles]);
 
   // Notify parent of changes
   useEffect(() => {
@@ -160,6 +167,7 @@ export function useChat({
           messages: currentMessages,
           storyContext: storyContextRef.current,
           maxTokens: maxTokensRef.current,
+          characterProfiles: characterProfilesRef.current,
         }),
       });
 
