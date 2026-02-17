@@ -410,6 +410,10 @@ export function useGenerationPipeline() {
                 localPlan = event.result;
                 setPlan(event.result);
                 setAwaitingApproval(true);
+                // CRITICAL: Clear all timeouts while awaiting user approval
+                clearStageTimeout();
+                clearHardTimeout();
+                clearStallTimeout();
                 addLog("✓ Plano criado - aguardando aprovação");
                 options.onPlanReady?.(event.result);
               }
