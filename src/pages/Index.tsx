@@ -73,6 +73,7 @@ const Index = () => {
   const [showSaveIndicator, setShowSaveIndicator] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [detectedCharacters, setDetectedCharacters] = useState<any[]>([]);
+  const [suggestedRelationships, setSuggestedRelationships] = useState<any[]>([]);
   const [generatingArchetypeFor, setGeneratingArchetypeFor] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const prevMessageCountRef = useRef(0);
@@ -137,11 +138,13 @@ const Index = () => {
       });
       setTimelineEvents(currentStory.timeline_events || []);
       setDetectedCharacters([]);
+      setSuggestedRelationships([]);
     } else {
       setMessages([]);
       setStoryContext(EMPTY_CONTEXT);
       setTimelineEvents([]);
       setDetectedCharacters([]);
+      setSuggestedRelationships([]);
     }
   }, [currentStory?.id]);
 
@@ -517,6 +520,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
             body: JSON.stringify({
               text: lastMsg.content,
               knownCharacters: knownNames,
+              existingRelationships: currentStory.character_relationships || [],
             }),
           }
         );
@@ -524,6 +528,9 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
         const data = await resp.json();
         if (data.new_characters?.length > 0) {
           setDetectedCharacters(data.new_characters);
+        }
+        if (data.suggested_relationships?.length > 0) {
+          setSuggestedRelationships(data.suggested_relationships);
         }
       } catch {
         // Silent - detection is non-critical
@@ -590,6 +597,24 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
 
   const handleDismissDetectedCharacter = useCallback((name: string) => {
     setDetectedCharacters(prev => prev.filter(c => c.name !== name));
+  }, []);
+
+  const handleAcceptRelationship = useCallback((rel: any) => {
+    if (!currentStory) return;
+    const newRel: CharacterRelationship = {
+      from: rel.from,
+      to: rel.to,
+      type: rel.type,
+      description: rel.description || "",
+    };
+    const updated = [...(currentStory.character_relationships || []), newRel];
+    updateStory(currentStory.id, { character_relationships: updated } as any);
+    setSuggestedRelationships(prev => prev.filter(r => !(r.from === rel.from && r.to === rel.to && r.type === rel.type)));
+    toast({ title: `Relacionamento adicionado`, description: `${rel.from} ↔ ${rel.to} (${rel.type})` });
+  }, [currentStory, updateStory]);
+
+  const handleDismissRelationship = useCallback((index: number) => {
+    setSuggestedRelationships(prev => prev.filter((_, i) => i !== index));
   }, []);
 
   // Export handlers
@@ -823,9 +848,12 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
               {/* Detected new characters */}
               <NewCharacterDetector
                 detectedCharacters={detectedCharacters}
-                onDismiss={() => setDetectedCharacters([])}
+                suggestedRelationships={suggestedRelationships}
+                onDismiss={() => { setDetectedCharacters([]); setSuggestedRelationships([]); }}
                 onGenerateArchetype={handleGenerateArchetypeForDetected}
                 onDismissCharacter={handleDismissDetectedCharacter}
+                onAcceptRelationship={handleAcceptRelationship}
+                onDismissRelationship={handleDismissRelationship}
                 generatingFor={generatingArchetypeFor}
               />
 
