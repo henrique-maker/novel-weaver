@@ -25,6 +25,7 @@ import { CharacterProfilesDialog, CharacterProfile } from "@/components/Characte
 import { NewStoryWizard } from "@/components/NewStoryWizard";
 import { PipelineAnalysisDialog } from "@/components/PipelineAnalysisDialog";
 import { RelationshipGraphDialog, CharacterRelationship } from "@/components/RelationshipGraphDialog";
+import { NewCharacterDetector } from "@/components/NewCharacterDetector";
 import { MobileDrawer, MobileMenuTrigger } from "@/components/MobileDrawer";
 import { MobileFAB } from "@/components/MobileFAB";
 import { MobileReadingControls } from "@/components/MobileReadingControls";
@@ -71,6 +72,8 @@ const Index = () => {
   const [showReadingControls, setShowReadingControls] = useState(false);
   const [showSaveIndicator, setShowSaveIndicator] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [detectedCharacters, setDetectedCharacters] = useState<any[]>([]);
+  const [generatingArchetypeFor, setGeneratingArchetypeFor] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const prevMessageCountRef = useRef(0);
 
@@ -132,10 +135,12 @@ const Index = () => {
         creatures: currentStory.context_creatures || [],
       });
       setTimelineEvents(currentStory.timeline_events || []);
+      setDetectedCharacters([]);
     } else {
       setMessages([]);
       setStoryContext(EMPTY_CONTEXT);
       setTimelineEvents([]);
+      setDetectedCharacters([]);
     }
   }, [currentStory?.id]);
 
@@ -468,6 +473,120 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
     }
   }, [isLoading, currentStory?.id, updateStory]);
 
+  // Detect new characters after generation completes
+  useEffect(() => {
+    const wasLoading2 = wasLoadingRef.current;
+    if (wasLoading2 || isLoading || pipeline.isRunning) return;
+    // Only run once when loading transitions from true to false (handled by wasLoadingRef in previous effect)
+  }, []);
+
+  // Separate effect: detect characters when a new assistant message appears
+  const lastDetectRef = useRef<number>(0);
+  useEffect(() => {
+    if (!currentStory || isLoading || pipeline.isRunning) return;
+    
+    const assistantMsgs = messages.filter(m => m.role === "assistant" && !m.rejected);
+    if (assistantMsgs.length === 0) return;
+    
+    const lastMsg = assistantMsgs[assistantMsgs.length - 1];
+    const msgHash = lastMsg.content.length; // Simple change detection
+    if (msgHash === lastDetectRef.current) return;
+    lastDetectRef.current = msgHash;
+
+    // Debounce: wait 2s after generation completes
+    const timer = setTimeout(async () => {
+      try {
+        const knownNames = [
+          ...(currentStory.character_profiles || []).map((p: any) => p.name),
+          ...storyContext.characters.map(c => c.name),
+        ].filter(Boolean);
+
+        const resp = await fetch(
+          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/detect-characters`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+            },
+            body: JSON.stringify({
+              text: lastMsg.content,
+              knownCharacters: knownNames,
+            }),
+          }
+        );
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (data.new_characters?.length > 0) {
+          setDetectedCharacters(data.new_characters);
+        }
+      } catch {
+        // Silent - detection is non-critical
+      }
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, [messages, isLoading, pipeline.isRunning, currentStory?.id, storyContext.characters]);
+
+  const handleGenerateArchetypeForDetected = useCallback(async (char: any) => {
+    if (!currentStory) return;
+    setGeneratingArchetypeFor(char.name);
+    try {
+      const resp = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/build-archetype`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+          },
+          body: JSON.stringify({
+            characterName: char.name,
+            references: "",
+            description: char.brief_description,
+            role: char.apparent_role,
+            existingContext: currentStory.summary || "",
+          }),
+        }
+      );
+      if (!resp.ok) throw new Error("Erro");
+      const data = await resp.json();
+
+      const newProfile: CharacterProfile = {
+        id: crypto.randomUUID(),
+        name: char.name,
+        role: char.apparent_role,
+        archetype: data.archetype || "",
+        archetypeReferences: "",
+        personality: data.personality || "",
+        voiceStyle: data.voiceStyle || "",
+        speechPatterns: data.speechPatterns || "",
+        motivations: data.motivations || "",
+        backstory: data.backstory_suggestion || "",
+        powers: (data.suggested_powers || []).map((p: any) => ({
+          name: p.name || "", type: p.type || "offensive",
+          description: p.description || "", limitations: p.limitations || "",
+          cost: p.cost || "", evolution: p.evolution || "",
+        })),
+      };
+
+      const updatedProfiles = [...(currentStory.character_profiles || []), newProfile];
+      updateStory(currentStory.id, { character_profiles: updatedProfiles } as any);
+
+      // Remove from detected list
+      setDetectedCharacters(prev => prev.filter(c => c.name !== char.name));
+      toast({ title: `Arquétipo de ${char.name} criado!`, description: "Perfil adicionado à história." });
+    } catch {
+      toast({ variant: "destructive", title: "Erro ao gerar arquétipo" });
+    } finally {
+      setGeneratingArchetypeFor(null);
+    }
+  }, [currentStory, updateStory]);
+
+  const handleDismissDetectedCharacter = useCallback((name: string) => {
+    setDetectedCharacters(prev => prev.filter(c => c.name !== name));
+  }, []);
+
   // Export handlers
   const handleExportTxt = useCallback(() => {
     if (currentStory && messages.length > 0) {
@@ -695,6 +814,15 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
                   Salvo automaticamente
                 </div>
               )}
+
+              {/* Detected new characters */}
+              <NewCharacterDetector
+                detectedCharacters={detectedCharacters}
+                onDismiss={() => setDetectedCharacters([])}
+                onGenerateArchetype={handleGenerateArchetypeForDetected}
+                onDismissCharacter={handleDismissDetectedCharacter}
+                generatingFor={generatingArchetypeFor}
+              />
 
               {/* Pipeline status */}
               {pipeline.isRunning && (
