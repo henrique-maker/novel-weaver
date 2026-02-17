@@ -366,43 +366,71 @@ async function callAI(
   maxTokens: number = 4000,
   model: string = MODELS.FAST
 ): Promise<string> {
-  console.log(`[Pipeline] Calling ${model} with max_completion_tokens=${maxTokens}`);
+  // Define fallback models
+  const fallbackMap: Record<string, string[]> = {
+    "openai/gpt-5": ["openai/gpt-5", "google/gemini-2.5-pro", "google/gemini-2.5-flash"],
+    "openai/gpt-5-mini": ["openai/gpt-5-mini", "google/gemini-2.5-flash"],
+  };
+  const modelsToTry = fallbackMap[model] || [model];
   
-  const isOpenAI = model.startsWith("openai/");
-  const tokenParam = isOpenAI 
-    ? { max_completion_tokens: maxTokens }
-    : { max_tokens: maxTokens };
-  
-  const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-      ...tokenParam,
-    }),
-  });
+  for (const currentModel of modelsToTry) {
+    try {
+      console.log(`[Pipeline] Calling ${currentModel} with max_tokens=${maxTokens}`);
+      
+      const isOpenAI = currentModel.startsWith("openai/");
+      const tokenParam = isOpenAI 
+        ? { max_completion_tokens: maxTokens }
+        : { max_tokens: maxTokens };
+      
+      const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: currentModel,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
+          ],
+          ...tokenParam,
+        }),
+      });
 
-  if (!response.ok) {
-    const err = await response.text();
-    console.error("AI error:", response.status, err);
-    if (response.status === 429) {
-      throw new Error("Rate limit atingido. Aguarde um momento e tente novamente.");
+      if (!response.ok) {
+        const err = await response.text();
+        console.error(`AI error with ${currentModel}:`, response.status, err);
+        if (response.status === 429) {
+          throw new Error("Rate limit atingido. Aguarde um momento e tente novamente.");
+        }
+        if (response.status === 402) {
+          throw new Error("Créditos insuficientes. Adicione créditos ao workspace.");
+        }
+        continue; // try next model
+      }
+
+      const data = await response.json();
+      const content = data.choices?.[0]?.message?.content || "";
+      
+      if (!content || content.trim().length < 10) {
+        console.error(`[Pipeline] Empty/short response from ${currentModel} (${content.length} chars)`);
+        continue; // try next model
+      }
+      
+      console.log(`[Pipeline] Success with ${currentModel}, response length: ${content.length}`);
+      return content;
+    } catch (e) {
+      // Re-throw rate limit and payment errors
+      if ((e as Error).message.includes("Rate limit") || (e as Error).message.includes("Créditos")) {
+        throw e;
+      }
+      console.error(`[Pipeline] Failed with ${currentModel}:`, e);
+      continue;
     }
-    if (response.status === 402) {
-      throw new Error("Créditos insuficientes. Adicione créditos ao workspace.");
-    }
-    throw new Error(`AI error: ${response.status}`);
   }
-
-  const data = await response.json();
-  return data.choices?.[0]?.message?.content || "";
+  
+  throw new Error(`Todos os modelos falharam para esta chamada (tentados: ${modelsToTry.join(", ")})`);
 }
 
 // Versão streaming de callAI para fases longas
