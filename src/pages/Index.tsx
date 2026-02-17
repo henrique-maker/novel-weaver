@@ -110,7 +110,16 @@ const Index = () => {
   });
 
   const aiStoryContext: StoryContext | undefined = currentStory
-    ? { summary: currentStory.summary || undefined, characters: storyContext.characters.map((c) => c.name), scenarios: [...storyContext.locations.map((l) => l.name), ...storyContext.cities.map((c) => c.name)], tags: currentStory.tags }
+    ? { 
+        summary: currentStory.summary || undefined, 
+        characters: storyContext.characters.map((c) => c.name), 
+        scenarios: [...storyContext.locations.map((l) => l.name), ...storyContext.cities.map((c) => c.name)], 
+        tags: currentStory.tags,
+        abilities: storyContext.abilities || [],
+        locations: storyContext.locations || [],
+        cities: storyContext.cities || [],
+        creatures: storyContext.creatures || [],
+      }
     : undefined;
 
   const handleMessagesChange = useCallback((messages: Message[]) => {
