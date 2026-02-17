@@ -10,6 +10,7 @@ const DETECT_PROMPT = `Você é um especialista em análise de texto narrativo d
 Sua tarefa é:
 1. Identificar NOVOS PERSONAGENS mencionados no texto que ainda NÃO estão na lista de personagens conhecidos.
 2. Sugerir RELACIONAMENTOS entre os novos personagens e os personagens CONHECIDOS, baseado nas interações no texto.
+3. Sugerir EVOLUÇÕES de relacionamentos existentes quando o texto indicar mudanças na dinâmica (ex: rivais que se tornam aliados após lutarem juntos).
 
 ## REGRAS PARA PERSONAGENS
 - Identifique apenas PERSONAGENS (seres com nome próprio que agem na história)
@@ -21,9 +22,13 @@ Sua tarefa é:
 ## REGRAS PARA RELACIONAMENTOS
 - Sugira relacionamentos APENAS quando houver evidência clara no texto
 - Tipos válidos: ally, rival, mentor, student, enemy, lover, family, neutral
-- "from" e "to" devem ser nomes de personagens (novos OU conhecidos)
-- A descrição deve ser curta e baseada no contexto do texto
 - NÃO invente relacionamentos sem evidência textual
+
+## REGRAS PARA EVOLUÇÕES
+- Sugira evolução APENAS quando o texto mostrar MUDANÇA CLARA na dinâmica entre dois personagens
+- A evolução deve ser justificada por eventos concretos no texto
+- Exemplos: rival que salva a vida do outro → ally, neutro que trai → enemy, mentor que reconhece o aluno como igual → ally
+- NÃO sugira evolução se a dinâmica permanece a mesma
 
 ## FORMATO DE RESPOSTA (JSON)
 Responda APENAS com JSON válido:
@@ -44,10 +49,20 @@ Responda APENAS com JSON válido:
       "description": "Breve justificativa baseada no texto",
       "confidence": "high|medium|low"
     }
+  ],
+  "suggested_evolutions": [
+    {
+      "from": "Nome personagem A",
+      "to": "Nome personagem B",
+      "currentType": "tipo atual do relacionamento",
+      "newType": "novo tipo sugerido",
+      "reason": "Justificativa baseada nos eventos do texto",
+      "confidence": "high|medium|low"
+    }
   ]
 }
 
-Se não houver novos personagens, retorne: {"new_characters": [], "suggested_relationships": []}`;
+Se não houver novos personagens/relacionamentos/evoluções, retorne arrays vazios.`;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -63,7 +78,7 @@ serve(async (req) => {
     }
 
     if (!text || text.trim().length < 50) {
-      return new Response(JSON.stringify({ new_characters: [], suggested_relationships: [] }), {
+      return new Response(JSON.stringify({ new_characters: [], suggested_relationships: [], suggested_evolutions: [] }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -71,19 +86,20 @@ serve(async (req) => {
     const knownList = (knownCharacters || []).join(", ") || "Nenhum";
     
     const existingRels = (existingRelationships || [])
-      .map((r: any) => `${r.from} ↔ ${r.to} [${r.type}]`)
-      .join("; ") || "Nenhum";
+      .map((r: any) => `${r.from} ↔ ${r.to} [${r.type}]${r.description ? ` "${r.description}"` : ""}`)
+      .join("\n") || "Nenhum";
 
     const userPrompt = `Personagens já conhecidos (NÃO incluir como novos): ${knownList}
 
-Relacionamentos já existentes (NÃO duplicar): ${existingRels}
+Relacionamentos já existentes (NÃO duplicar, mas PODE sugerir evoluções):
+${existingRels}
 
 Texto a analisar:
 """
 ${text.slice(0, 8000)}
 """
 
-Identifique NOVOS personagens e sugira RELACIONAMENTOS baseados nas interações no texto.`;
+Identifique NOVOS personagens, sugira RELACIONAMENTOS e detecte EVOLUÇÕES de relacionamentos existentes baseados nas interações no texto.`;
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -97,7 +113,7 @@ Identifique NOVOS personagens e sugira RELACIONAMENTOS baseados nas interações
           { role: "system", content: DETECT_PROMPT },
           { role: "user", content: userPrompt },
         ],
-        max_tokens: 2000,
+        max_tokens: 2500,
       }),
     });
 
@@ -123,14 +139,14 @@ Identifique NOVOS personagens e sugira RELACIONAMENTOS baseados nas interações
       parsed = JSON.parse(jsonMatch ? jsonMatch[0] : jsonStr);
     } catch {
       console.error("Failed to parse:", content);
-      parsed = { new_characters: [], suggested_relationships: [] };
+      parsed = { new_characters: [], suggested_relationships: [], suggested_evolutions: [] };
     }
 
-    // Ensure both fields exist
     parsed.new_characters = parsed.new_characters || [];
     parsed.suggested_relationships = parsed.suggested_relationships || [];
+    parsed.suggested_evolutions = parsed.suggested_evolutions || [];
 
-    // Filter out relationships that already exist
+    // Filter out duplicate relationships
     if (existingRelationships?.length && parsed.suggested_relationships.length) {
       const existingSet = new Set(
         existingRelationships.map((r: any) => `${r.from}|${r.to}|${r.type}`)
@@ -138,6 +154,19 @@ Identifique NOVOS personagens e sugira RELACIONAMENTOS baseados nas interações
       parsed.suggested_relationships = parsed.suggested_relationships.filter(
         (r: any) => !existingSet.has(`${r.from}|${r.to}|${r.type}`) && !existingSet.has(`${r.to}|${r.from}|${r.type}`)
       );
+    }
+
+    // Validate evolutions against existing relationships
+    if (existingRelationships?.length && parsed.suggested_evolutions.length) {
+      parsed.suggested_evolutions = parsed.suggested_evolutions.filter((ev: any) => {
+        return existingRelationships.some((r: any) =>
+          ((r.from === ev.from && r.to === ev.to) || (r.from === ev.to && r.to === ev.from)) &&
+          r.type === ev.currentType &&
+          r.type !== ev.newType
+        );
+      });
+    } else {
+      parsed.suggested_evolutions = [];
     }
 
     return new Response(JSON.stringify(parsed), {

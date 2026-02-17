@@ -1,9 +1,6 @@
-import { useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Sparkles, UserPlus, X, Check, Link2, ArrowRight } from "lucide-react";
-import { toast } from "@/hooks/use-toast";
-import { CharacterProfile } from "@/components/CharacterProfilesDialog";
+import { Loader2, Sparkles, UserPlus, X, Check, Link2, ArrowRight, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface DetectedCharacter {
@@ -21,14 +18,26 @@ export interface SuggestedRelationship {
   confidence: "high" | "medium" | "low";
 }
 
+export interface SuggestedEvolution {
+  from: string;
+  to: string;
+  currentType: string;
+  newType: string;
+  reason: string;
+  confidence: "high" | "medium" | "low";
+}
+
 interface NewCharacterDetectorProps {
   detectedCharacters: DetectedCharacter[];
   suggestedRelationships: SuggestedRelationship[];
+  suggestedEvolutions: SuggestedEvolution[];
   onDismiss: () => void;
   onGenerateArchetype: (character: DetectedCharacter) => void;
   onDismissCharacter: (name: string) => void;
   onAcceptRelationship: (rel: SuggestedRelationship) => void;
   onDismissRelationship: (index: number) => void;
+  onAcceptEvolution: (ev: SuggestedEvolution) => void;
+  onDismissEvolution: (index: number) => void;
   generatingFor: string | null;
 }
 
@@ -79,14 +88,20 @@ const CONFIDENCE_LABELS: Record<string, string> = {
 export function NewCharacterDetector({
   detectedCharacters,
   suggestedRelationships,
+  suggestedEvolutions,
   onDismiss,
   onGenerateArchetype,
   onDismissCharacter,
   onAcceptRelationship,
   onDismissRelationship,
+  onAcceptEvolution,
+  onDismissEvolution,
   generatingFor,
 }: NewCharacterDetectorProps) {
-  if (detectedCharacters.length === 0 && suggestedRelationships.length === 0) return null;
+  const hasContent = detectedCharacters.length > 0 || suggestedRelationships.length > 0 || suggestedEvolutions.length > 0;
+  if (!hasContent) return null;
+
+  const totalItems = detectedCharacters.length + suggestedRelationships.length + suggestedEvolutions.length;
 
   return (
     <div className="mx-auto max-w-3xl mb-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
@@ -95,13 +110,7 @@ export function NewCharacterDetector({
           <div className="flex items-center gap-2">
             <UserPlus className="w-4 h-4 text-primary" />
             <span className="text-sm font-medium">
-              {detectedCharacters.length > 0 && suggestedRelationships.length > 0
-                ? `${detectedCharacters.length} personagem(ns) + ${suggestedRelationships.length} relacionamento(s)`
-                : detectedCharacters.length > 0
-                ? detectedCharacters.length === 1
-                  ? "Novo personagem detectado!"
-                  : `${detectedCharacters.length} novos personagens detectados!`
-                : `${suggestedRelationships.length} relacionamento(s) sugerido(s)`}
+              {totalItems} detecção(ões) na narrativa
             </span>
           </div>
           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onDismiss}>
@@ -109,12 +118,12 @@ export function NewCharacterDetector({
           </Button>
         </div>
 
+        {/* New characters */}
         {detectedCharacters.length > 0 && (
           <>
-            <p className="text-xs text-muted-foreground mb-3">
-              Esses personagens apareceram no texto mas não têm perfil. Gere um arquétipo para torná-los consistentes.
+            <p className="text-xs text-muted-foreground mb-2">
+              Novos personagens sem perfil:
             </p>
-
             <div className="space-y-2 mb-3">
               {detectedCharacters.map((char) => (
                 <div
@@ -167,17 +176,17 @@ export function NewCharacterDetector({
           </>
         )}
 
+        {/* Suggested relationships */}
         {suggestedRelationships.length > 0 && (
           <>
             <div className="flex items-center gap-2 mb-2">
               <Link2 className="w-3.5 h-3.5 text-primary" />
               <span className="text-xs font-medium text-muted-foreground">Relacionamentos sugeridos</span>
             </div>
-
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 mb-3">
               {suggestedRelationships.map((rel, idx) => (
                 <div
-                  key={`${rel.from}-${rel.to}-${idx}`}
+                  key={`rel-${rel.from}-${rel.to}-${idx}`}
                   className="flex items-center gap-2 p-2 rounded-md bg-background/50 border border-border/50"
                 >
                   <div className="flex-1 min-w-0">
@@ -214,6 +223,71 @@ export function NewCharacterDetector({
                       variant="ghost"
                       className="h-6 w-6 p-0 text-muted-foreground"
                       onClick={() => onDismissRelationship(idx)}
+                      title="Ignorar"
+                    >
+                      <X className="w-3 h-3" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* Suggested evolutions */}
+        {suggestedEvolutions.length > 0 && (
+          <>
+            <div className="flex items-center gap-2 mb-2">
+              <RefreshCw className="w-3.5 h-3.5 text-primary" />
+              <span className="text-xs font-medium text-muted-foreground">Evoluções de relacionamento detectadas</span>
+            </div>
+            <div className="space-y-1.5">
+              {suggestedEvolutions.map((ev, idx) => (
+                <div
+                  key={`evo-${ev.from}-${ev.to}-${idx}`}
+                  className="flex items-center gap-2 p-2 rounded-md bg-background/50 border border-amber-500/20"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
+                      <span className="text-xs font-medium">{ev.from}</span>
+                      <span className="text-[10px] text-muted-foreground">↔</span>
+                      <span className="text-xs font-medium">{ev.to}</span>
+                      <Badge
+                        variant="outline"
+                        className={cn("text-[10px] px-1.5 py-0", REL_TYPE_COLORS[ev.currentType] || "bg-muted text-muted-foreground border-border")}
+                      >
+                        {REL_TYPE_LABELS[ev.currentType] || ev.currentType}
+                      </Badge>
+                      <ArrowRight className="w-3 h-3 text-amber-400 flex-shrink-0" />
+                      <Badge
+                        variant="outline"
+                        className={cn("text-[10px] px-1.5 py-0", REL_TYPE_COLORS[ev.newType] || "bg-muted text-muted-foreground border-border")}
+                      >
+                        {REL_TYPE_LABELS[ev.newType] || ev.newType}
+                      </Badge>
+                      {ev.confidence && ev.confidence !== "high" && (
+                        <span className="text-[10px] text-muted-foreground/60">
+                          ({CONFIDENCE_LABELS[ev.confidence]})
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground line-clamp-1">{ev.reason}</p>
+                  </div>
+                  <div className="flex gap-1 flex-shrink-0">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-6 w-6 p-0 border-amber-500/30 text-amber-400 hover:bg-amber-500/10"
+                      onClick={() => onAcceptEvolution(ev)}
+                      title="Aplicar evolução"
+                    >
+                      <Check className="w-3 h-3" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 w-6 p-0 text-muted-foreground"
+                      onClick={() => onDismissEvolution(idx)}
                       title="Ignorar"
                     >
                       <X className="w-3 h-3" />

@@ -24,8 +24,8 @@ import { PlanPreviewDialog } from "@/components/PlanPreviewDialog";
 import { CharacterProfilesDialog, CharacterProfile } from "@/components/CharacterProfilesDialog";
 import { NewStoryWizard } from "@/components/NewStoryWizard";
 import { PipelineAnalysisDialog } from "@/components/PipelineAnalysisDialog";
-import { RelationshipGraphDialog, CharacterRelationship } from "@/components/RelationshipGraphDialog";
-import { NewCharacterDetector } from "@/components/NewCharacterDetector";
+import { RelationshipGraphDialog, CharacterRelationship, RelationshipHistoryEntry } from "@/components/RelationshipGraphDialog";
+import { NewCharacterDetector, SuggestedEvolution } from "@/components/NewCharacterDetector";
 import { MobileDrawer, MobileMenuTrigger } from "@/components/MobileDrawer";
 import { MobileFAB } from "@/components/MobileFAB";
 import { MobileReadingControls } from "@/components/MobileReadingControls";
@@ -74,6 +74,7 @@ const Index = () => {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [detectedCharacters, setDetectedCharacters] = useState<any[]>([]);
   const [suggestedRelationships, setSuggestedRelationships] = useState<any[]>([]);
+  const [suggestedEvolutions, setSuggestedEvolutions] = useState<SuggestedEvolution[]>([]);
   const [generatingArchetypeFor, setGeneratingArchetypeFor] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const prevMessageCountRef = useRef(0);
@@ -139,12 +140,14 @@ const Index = () => {
       setTimelineEvents(currentStory.timeline_events || []);
       setDetectedCharacters([]);
       setSuggestedRelationships([]);
+      setSuggestedEvolutions([]);
     } else {
       setMessages([]);
       setStoryContext(EMPTY_CONTEXT);
       setTimelineEvents([]);
       setDetectedCharacters([]);
       setSuggestedRelationships([]);
+      setSuggestedEvolutions([]);
     }
   }, [currentStory?.id]);
 
@@ -532,6 +535,9 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
         if (data.suggested_relationships?.length > 0) {
           setSuggestedRelationships(data.suggested_relationships);
         }
+        if (data.suggested_evolutions?.length > 0) {
+          setSuggestedEvolutions(data.suggested_evolutions);
+        }
       } catch {
         // Silent - detection is non-critical
       }
@@ -615,6 +621,36 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
 
   const handleDismissRelationship = useCallback((index: number) => {
     setSuggestedRelationships(prev => prev.filter((_, i) => i !== index));
+  }, []);
+
+  const handleAcceptEvolution = useCallback((ev: SuggestedEvolution) => {
+    if (!currentStory) return;
+    const rels = [...(currentStory.character_relationships || [])];
+    const idx = rels.findIndex((r: any) =>
+      ((r.from === ev.from && r.to === ev.to) || (r.from === ev.to && r.to === ev.from)) &&
+      r.type === ev.currentType
+    );
+    if (idx === -1) return;
+    const rel = rels[idx];
+    const entry: RelationshipHistoryEntry = {
+      fromType: ev.currentType,
+      toType: ev.newType,
+      reason: ev.reason,
+      timestamp: new Date().toISOString(),
+    };
+    rels[idx] = {
+      ...rel,
+      type: ev.newType as CharacterRelationship["type"],
+      description: ev.reason || rel.description,
+      history: [...(rel.history || []), entry],
+    };
+    updateStory(currentStory.id, { character_relationships: rels } as any);
+    setSuggestedEvolutions(prev => prev.filter((_, i) => !(prev[i].from === ev.from && prev[i].to === ev.to)));
+    toast({ title: "Relacionamento evoluiu!", description: `${ev.from} ↔ ${ev.to}: ${ev.currentType} → ${ev.newType}` });
+  }, [currentStory, updateStory]);
+
+  const handleDismissEvolution = useCallback((index: number) => {
+    setSuggestedEvolutions(prev => prev.filter((_, i) => i !== index));
   }, []);
 
   // Export handlers
@@ -849,11 +885,14 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
               <NewCharacterDetector
                 detectedCharacters={detectedCharacters}
                 suggestedRelationships={suggestedRelationships}
-                onDismiss={() => { setDetectedCharacters([]); setSuggestedRelationships([]); }}
+                suggestedEvolutions={suggestedEvolutions}
+                onDismiss={() => { setDetectedCharacters([]); setSuggestedRelationships([]); setSuggestedEvolutions([]); }}
                 onGenerateArchetype={handleGenerateArchetypeForDetected}
                 onDismissCharacter={handleDismissDetectedCharacter}
                 onAcceptRelationship={handleAcceptRelationship}
                 onDismissRelationship={handleDismissRelationship}
+                onAcceptEvolution={handleAcceptEvolution}
+                onDismissEvolution={handleDismissEvolution}
                 generatingFor={generatingArchetypeFor}
               />
 
