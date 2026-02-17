@@ -7,15 +7,23 @@ const corsHeaders = {
 
 const DETECT_PROMPT = `Você é um especialista em análise de texto narrativo de Light Novels.
 
-Sua tarefa é identificar NOVOS PERSONAGENS mencionados no texto que ainda NÃO estão na lista de personagens conhecidos.
+Sua tarefa é:
+1. Identificar NOVOS PERSONAGENS mencionados no texto que ainda NÃO estão na lista de personagens conhecidos.
+2. Sugerir RELACIONAMENTOS entre os novos personagens e os personagens CONHECIDOS, baseado nas interações no texto.
 
-## REGRAS
+## REGRAS PARA PERSONAGENS
 - Identifique apenas PERSONAGENS (seres com nome próprio que agem na história)
 - NÃO inclua locais, habilidades, criaturas genéricas ou objetos
 - NÃO inclua personagens que já estão na lista de conhecidos
 - NÃO inclua pronomes ou referências vagas ("ele", "a garota", "o velho")
 - Inclua apenas personagens com NOME PRÓPRIO explícito no texto
-- Para cada personagem, extraia o papel aparente e uma breve descrição baseada no contexto
+
+## REGRAS PARA RELACIONAMENTOS
+- Sugira relacionamentos APENAS quando houver evidência clara no texto
+- Tipos válidos: ally, rival, mentor, student, enemy, lover, family, neutral
+- "from" e "to" devem ser nomes de personagens (novos OU conhecidos)
+- A descrição deve ser curta e baseada no contexto do texto
+- NÃO invente relacionamentos sem evidência textual
 
 ## FORMATO DE RESPOSTA (JSON)
 Responda APENAS com JSON válido:
@@ -24,13 +32,22 @@ Responda APENAS com JSON válido:
     {
       "name": "Nome do personagem",
       "apparent_role": "protagonist|antagonist|supporting|mentor|rival",
-      "brief_description": "Breve descrição baseada no contexto do texto (1-2 frases)",
-      "first_mention_context": "Frase ou trecho onde aparece pela primeira vez"
+      "brief_description": "Breve descrição (1-2 frases)",
+      "first_mention_context": "Frase onde aparece pela primeira vez"
+    }
+  ],
+  "suggested_relationships": [
+    {
+      "from": "Nome personagem A",
+      "to": "Nome personagem B",
+      "type": "ally|rival|mentor|student|enemy|lover|family|neutral",
+      "description": "Breve justificativa baseada no texto",
+      "confidence": "high|medium|low"
     }
   ]
 }
 
-Se não houver novos personagens, retorne: {"new_characters": []}`;
+Se não houver novos personagens, retorne: {"new_characters": [], "suggested_relationships": []}`;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -38,7 +55,7 @@ serve(async (req) => {
   }
 
   try {
-    const { text, knownCharacters } = await req.json();
+    const { text, knownCharacters, existingRelationships } = await req.json();
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {
@@ -46,21 +63,27 @@ serve(async (req) => {
     }
 
     if (!text || text.trim().length < 50) {
-      return new Response(JSON.stringify({ new_characters: [] }), {
+      return new Response(JSON.stringify({ new_characters: [], suggested_relationships: [] }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     const knownList = (knownCharacters || []).join(", ") || "Nenhum";
+    
+    const existingRels = (existingRelationships || [])
+      .map((r: any) => `${r.from} ↔ ${r.to} [${r.type}]`)
+      .join("; ") || "Nenhum";
 
-    const userPrompt = `Personagens já conhecidos (NÃO incluir esses): ${knownList}
+    const userPrompt = `Personagens já conhecidos (NÃO incluir como novos): ${knownList}
+
+Relacionamentos já existentes (NÃO duplicar): ${existingRels}
 
 Texto a analisar:
 """
 ${text.slice(0, 8000)}
 """
 
-Identifique NOVOS personagens com nome próprio que aparecem neste texto.`;
+Identifique NOVOS personagens e sugira RELACIONAMENTOS baseados nas interações no texto.`;
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -74,7 +97,7 @@ Identifique NOVOS personagens com nome próprio que aparecem neste texto.`;
           { role: "system", content: DETECT_PROMPT },
           { role: "user", content: userPrompt },
         ],
-        max_tokens: 1500,
+        max_tokens: 2000,
       }),
     });
 
@@ -100,7 +123,21 @@ Identifique NOVOS personagens com nome próprio que aparecem neste texto.`;
       parsed = JSON.parse(jsonMatch ? jsonMatch[0] : jsonStr);
     } catch {
       console.error("Failed to parse:", content);
-      parsed = { new_characters: [] };
+      parsed = { new_characters: [], suggested_relationships: [] };
+    }
+
+    // Ensure both fields exist
+    parsed.new_characters = parsed.new_characters || [];
+    parsed.suggested_relationships = parsed.suggested_relationships || [];
+
+    // Filter out relationships that already exist
+    if (existingRelationships?.length && parsed.suggested_relationships.length) {
+      const existingSet = new Set(
+        existingRelationships.map((r: any) => `${r.from}|${r.to}|${r.type}`)
+      );
+      parsed.suggested_relationships = parsed.suggested_relationships.filter(
+        (r: any) => !existingSet.has(`${r.from}|${r.to}|${r.type}`) && !existingSet.has(`${r.to}|${r.from}|${r.type}`)
+      );
     }
 
     return new Response(JSON.stringify(parsed), {

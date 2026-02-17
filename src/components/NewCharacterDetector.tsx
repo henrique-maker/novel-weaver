@@ -1,7 +1,7 @@
 import { useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Sparkles, UserPlus, X, Check } from "lucide-react";
+import { Loader2, Sparkles, UserPlus, X, Check, Link2, ArrowRight } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { CharacterProfile } from "@/components/CharacterProfilesDialog";
 import { cn } from "@/lib/utils";
@@ -13,11 +13,22 @@ interface DetectedCharacter {
   first_mention_context: string;
 }
 
+export interface SuggestedRelationship {
+  from: string;
+  to: string;
+  type: "ally" | "rival" | "mentor" | "student" | "enemy" | "lover" | "family" | "neutral";
+  description: string;
+  confidence: "high" | "medium" | "low";
+}
+
 interface NewCharacterDetectorProps {
   detectedCharacters: DetectedCharacter[];
+  suggestedRelationships: SuggestedRelationship[];
   onDismiss: () => void;
   onGenerateArchetype: (character: DetectedCharacter) => void;
   onDismissCharacter: (name: string) => void;
+  onAcceptRelationship: (rel: SuggestedRelationship) => void;
+  onDismissRelationship: (index: number) => void;
   generatingFor: string | null;
 }
 
@@ -37,14 +48,45 @@ const ROLE_COLORS: Record<string, string> = {
   rival: "bg-amber-500/10 text-amber-400 border-amber-500/30",
 };
 
+const REL_TYPE_LABELS: Record<string, string> = {
+  ally: "Aliado",
+  rival: "Rival",
+  mentor: "Mentor",
+  student: "Aluno",
+  enemy: "Inimigo",
+  lover: "Amante",
+  family: "Família",
+  neutral: "Neutro",
+};
+
+const REL_TYPE_COLORS: Record<string, string> = {
+  ally: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
+  rival: "bg-amber-500/10 text-amber-400 border-amber-500/30",
+  mentor: "bg-blue-500/10 text-blue-400 border-blue-500/30",
+  student: "bg-cyan-500/10 text-cyan-400 border-cyan-500/30",
+  enemy: "bg-destructive/10 text-destructive border-destructive/30",
+  lover: "bg-pink-500/10 text-pink-400 border-pink-500/30",
+  family: "bg-purple-500/10 text-purple-400 border-purple-500/30",
+  neutral: "bg-muted text-muted-foreground border-border",
+};
+
+const CONFIDENCE_LABELS: Record<string, string> = {
+  high: "Alta",
+  medium: "Média",
+  low: "Baixa",
+};
+
 export function NewCharacterDetector({
   detectedCharacters,
+  suggestedRelationships,
   onDismiss,
   onGenerateArchetype,
   onDismissCharacter,
+  onAcceptRelationship,
+  onDismissRelationship,
   generatingFor,
 }: NewCharacterDetectorProps) {
-  if (detectedCharacters.length === 0) return null;
+  if (detectedCharacters.length === 0 && suggestedRelationships.length === 0) return null;
 
   return (
     <div className="mx-auto max-w-3xl mb-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
@@ -53,9 +95,13 @@ export function NewCharacterDetector({
           <div className="flex items-center gap-2">
             <UserPlus className="w-4 h-4 text-primary" />
             <span className="text-sm font-medium">
-              {detectedCharacters.length === 1
-                ? "Novo personagem detectado!"
-                : `${detectedCharacters.length} novos personagens detectados!`}
+              {detectedCharacters.length > 0 && suggestedRelationships.length > 0
+                ? `${detectedCharacters.length} personagem(ns) + ${suggestedRelationships.length} relacionamento(s)`
+                : detectedCharacters.length > 0
+                ? detectedCharacters.length === 1
+                  ? "Novo personagem detectado!"
+                  : `${detectedCharacters.length} novos personagens detectados!`
+                : `${suggestedRelationships.length} relacionamento(s) sugerido(s)`}
             </span>
           </div>
           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onDismiss}>
@@ -63,59 +109,121 @@ export function NewCharacterDetector({
           </Button>
         </div>
 
-        <p className="text-xs text-muted-foreground mb-3">
-          Esses personagens apareceram no texto mas não têm perfil. Gere um arquétipo para torná-los consistentes.
-        </p>
+        {detectedCharacters.length > 0 && (
+          <>
+            <p className="text-xs text-muted-foreground mb-3">
+              Esses personagens apareceram no texto mas não têm perfil. Gere um arquétipo para torná-los consistentes.
+            </p>
 
-        <div className="space-y-2">
-          {detectedCharacters.map((char) => (
-            <div
-              key={char.name}
-              className="flex items-center gap-3 p-2 rounded-md bg-background/50 border border-border/50"
-            >
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-0.5">
-                  <span className="font-medium text-sm truncate">{char.name}</span>
-                  <Badge
-                    variant="outline"
-                    className={cn("text-[10px] px-1.5 py-0", ROLE_COLORS[char.apparent_role])}
-                  >
-                    {ROLE_LABELS[char.apparent_role] || char.apparent_role}
-                  </Badge>
+            <div className="space-y-2 mb-3">
+              {detectedCharacters.map((char) => (
+                <div
+                  key={char.name}
+                  className="flex items-center gap-3 p-2 rounded-md bg-background/50 border border-border/50"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span className="font-medium text-sm truncate">{char.name}</span>
+                      <Badge
+                        variant="outline"
+                        className={cn("text-[10px] px-1.5 py-0", ROLE_COLORS[char.apparent_role])}
+                      >
+                        {ROLE_LABELS[char.apparent_role] || char.apparent_role}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground line-clamp-1">
+                      {char.brief_description}
+                    </p>
+                  </div>
+                  <div className="flex gap-1 flex-shrink-0">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2 text-xs gap-1 border-primary/30 text-primary hover:bg-primary/10"
+                      onClick={() => onGenerateArchetype(char)}
+                      disabled={generatingFor !== null}
+                    >
+                      {generatingFor === char.name ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3 h-3" />
+                      )}
+                      {generatingFor === char.name ? "Gerando..." : "Gerar Arquétipo"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 w-7 p-0 text-muted-foreground"
+                      onClick={() => onDismissCharacter(char.name)}
+                      disabled={generatingFor !== null}
+                      title="Ignorar"
+                    >
+                      <X className="w-3 h-3" />
+                    </Button>
+                  </div>
                 </div>
-                <p className="text-xs text-muted-foreground line-clamp-1">
-                  {char.brief_description}
-                </p>
-              </div>
-              <div className="flex gap-1 flex-shrink-0">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 px-2 text-xs gap-1 border-primary/30 text-primary hover:bg-primary/10"
-                  onClick={() => onGenerateArchetype(char)}
-                  disabled={generatingFor !== null}
-                >
-                  {generatingFor === char.name ? (
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                  ) : (
-                    <Sparkles className="w-3 h-3" />
-                  )}
-                  {generatingFor === char.name ? "Gerando..." : "Gerar Arquétipo"}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-7 w-7 p-0 text-muted-foreground"
-                  onClick={() => onDismissCharacter(char.name)}
-                  disabled={generatingFor !== null}
-                  title="Ignorar"
-                >
-                  <X className="w-3 h-3" />
-                </Button>
-              </div>
+              ))}
             </div>
-          ))}
-        </div>
+          </>
+        )}
+
+        {suggestedRelationships.length > 0 && (
+          <>
+            <div className="flex items-center gap-2 mb-2">
+              <Link2 className="w-3.5 h-3.5 text-primary" />
+              <span className="text-xs font-medium text-muted-foreground">Relacionamentos sugeridos</span>
+            </div>
+
+            <div className="space-y-1.5">
+              {suggestedRelationships.map((rel, idx) => (
+                <div
+                  key={`${rel.from}-${rel.to}-${idx}`}
+                  className="flex items-center gap-2 p-2 rounded-md bg-background/50 border border-border/50"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
+                      <span className="text-xs font-medium">{rel.from}</span>
+                      <ArrowRight className="w-3 h-3 text-muted-foreground flex-shrink-0" />
+                      <span className="text-xs font-medium">{rel.to}</span>
+                      <Badge
+                        variant="outline"
+                        className={cn("text-[10px] px-1.5 py-0", REL_TYPE_COLORS[rel.type])}
+                      >
+                        {REL_TYPE_LABELS[rel.type] || rel.type}
+                      </Badge>
+                      {rel.confidence && rel.confidence !== "high" && (
+                        <span className="text-[10px] text-muted-foreground/60">
+                          ({CONFIDENCE_LABELS[rel.confidence]})
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground line-clamp-1">{rel.description}</p>
+                  </div>
+                  <div className="flex gap-1 flex-shrink-0">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-6 w-6 p-0 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10"
+                      onClick={() => onAcceptRelationship(rel)}
+                      title="Aceitar"
+                    >
+                      <Check className="w-3 h-3" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 w-6 p-0 text-muted-foreground"
+                      onClick={() => onDismissRelationship(idx)}
+                      title="Ignorar"
+                    >
+                      <X className="w-3 h-3" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
