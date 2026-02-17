@@ -76,6 +76,7 @@ const Index = () => {
   const [suggestedRelationships, setSuggestedRelationships] = useState<any[]>([]);
   const [suggestedEvolutions, setSuggestedEvolutions] = useState<SuggestedEvolution[]>([]);
   const [generatingArchetypeFor, setGeneratingArchetypeFor] = useState<string | null>(null);
+  const [pendingProfile, setPendingProfile] = useState<CharacterProfile | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const prevMessageCountRef = useRef(0);
 
@@ -588,18 +589,27 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
         })),
       };
 
-      const updatedProfiles = [...(currentStory.character_profiles || []), newProfile];
-      updateStory(currentStory.id, { character_profiles: updatedProfiles } as any);
-
-      // Remove from detected list
+      // Show preview instead of saving immediately
+      setPendingProfile(newProfile);
       setDetectedCharacters(prev => prev.filter(c => c.name !== char.name));
-      toast({ title: `Arquétipo de ${char.name} criado!`, description: "Perfil adicionado à história." });
     } catch {
       toast({ variant: "destructive", title: "Erro ao gerar arquétipo" });
     } finally {
       setGeneratingArchetypeFor(null);
     }
+  }, [currentStory]);
+
+  const handleSavePendingProfile = useCallback((profile: CharacterProfile) => {
+    if (!currentStory) return;
+    const updatedProfiles = [...(currentStory.character_profiles || []), profile];
+    updateStory(currentStory.id, { character_profiles: updatedProfiles } as any);
+    setPendingProfile(null);
+    toast({ title: `Arquétipo de ${profile.name} salvo!`, description: "Perfil adicionado à história." });
   }, [currentStory, updateStory]);
+
+  const handleDiscardPendingProfile = useCallback(() => {
+    setPendingProfile(null);
+  }, []);
 
   const handleDismissDetectedCharacter = useCallback((name: string) => {
     setDetectedCharacters(prev => prev.filter(c => c.name !== name));
@@ -886,13 +896,16 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
                 detectedCharacters={detectedCharacters}
                 suggestedRelationships={suggestedRelationships}
                 suggestedEvolutions={suggestedEvolutions}
-                onDismiss={() => { setDetectedCharacters([]); setSuggestedRelationships([]); setSuggestedEvolutions([]); }}
+                pendingProfile={pendingProfile}
+                onDismiss={() => { setDetectedCharacters([]); setSuggestedRelationships([]); setSuggestedEvolutions([]); setPendingProfile(null); }}
                 onGenerateArchetype={handleGenerateArchetypeForDetected}
                 onDismissCharacter={handleDismissDetectedCharacter}
                 onAcceptRelationship={handleAcceptRelationship}
                 onDismissRelationship={handleDismissRelationship}
                 onAcceptEvolution={handleAcceptEvolution}
                 onDismissEvolution={handleDismissEvolution}
+                onSaveProfile={handleSavePendingProfile}
+                onDiscardProfile={handleDiscardPendingProfile}
                 generatingFor={generatingArchetypeFor}
               />
 

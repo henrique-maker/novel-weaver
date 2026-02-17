@@ -1,6 +1,12 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Sparkles, UserPlus, X, Check, Link2, ArrowRight, RefreshCw } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Loader2, Sparkles, UserPlus, X, Check, Link2, ArrowRight, RefreshCw, Pencil, Save } from "lucide-react";
+import { CharacterProfile } from "@/components/CharacterProfilesDialog";
 import { cn } from "@/lib/utils";
 
 interface DetectedCharacter {
@@ -31,6 +37,7 @@ interface NewCharacterDetectorProps {
   detectedCharacters: DetectedCharacter[];
   suggestedRelationships: SuggestedRelationship[];
   suggestedEvolutions: SuggestedEvolution[];
+  pendingProfile: CharacterProfile | null;
   onDismiss: () => void;
   onGenerateArchetype: (character: DetectedCharacter) => void;
   onDismissCharacter: (name: string) => void;
@@ -38,6 +45,8 @@ interface NewCharacterDetectorProps {
   onDismissRelationship: (index: number) => void;
   onAcceptEvolution: (ev: SuggestedEvolution) => void;
   onDismissEvolution: (index: number) => void;
+  onSaveProfile: (profile: CharacterProfile) => void;
+  onDiscardProfile: () => void;
   generatingFor: string | null;
 }
 
@@ -85,10 +94,157 @@ const CONFIDENCE_LABELS: Record<string, string> = {
   low: "Baixa",
 };
 
+function ProfilePreview({
+  profile,
+  onSave,
+  onDiscard,
+}: {
+  profile: CharacterProfile;
+  onSave: (p: CharacterProfile) => void;
+  onDiscard: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<CharacterProfile>(profile);
+
+  const updateField = (field: keyof CharacterProfile, value: string) => {
+    setDraft(prev => ({ ...prev, [field]: value }));
+  };
+
+  return (
+    <div className="mt-2 rounded-lg border border-primary/30 bg-primary/5 p-3 animate-in fade-in slide-in-from-top-2 duration-300">
+      <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-primary" />
+          <span className="text-sm font-medium">Arquétipo gerado: {profile.name}</span>
+          <Badge variant="outline" className={cn("text-[10px] px-1.5 py-0", ROLE_COLORS[profile.role])}>
+            {ROLE_LABELS[profile.role] || profile.role}
+          </Badge>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-6 px-2 text-xs gap-1"
+          onClick={() => setEditing(!editing)}
+        >
+          <Pencil className="w-3 h-3" />
+          {editing ? "Fechar editor" : "Editar"}
+        </Button>
+      </div>
+
+      {editing ? (
+        <ScrollArea className="max-h-[300px]">
+          <div className="space-y-2 pr-2">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label className="text-[11px] text-muted-foreground">Arquétipo</Label>
+                <Input
+                  value={draft.archetype}
+                  onChange={(e) => updateField("archetype", e.target.value)}
+                  className="h-7 text-xs"
+                />
+              </div>
+              <div>
+                <Label className="text-[11px] text-muted-foreground">Estilo de voz</Label>
+                <Input
+                  value={draft.voiceStyle}
+                  onChange={(e) => updateField("voiceStyle", e.target.value)}
+                  className="h-7 text-xs"
+                />
+              </div>
+            </div>
+            <div>
+              <Label className="text-[11px] text-muted-foreground">Personalidade</Label>
+              <Textarea
+                value={draft.personality}
+                onChange={(e) => updateField("personality", e.target.value)}
+                className="text-xs min-h-[50px] resize-none"
+                rows={2}
+              />
+            </div>
+            <div>
+              <Label className="text-[11px] text-muted-foreground">Padrões de fala</Label>
+              <Input
+                value={draft.speechPatterns}
+                onChange={(e) => updateField("speechPatterns", e.target.value)}
+                className="h-7 text-xs"
+              />
+            </div>
+            <div>
+              <Label className="text-[11px] text-muted-foreground">Motivações</Label>
+              <Textarea
+                value={draft.motivations}
+                onChange={(e) => updateField("motivations", e.target.value)}
+                className="text-xs min-h-[50px] resize-none"
+                rows={2}
+              />
+            </div>
+            <div>
+              <Label className="text-[11px] text-muted-foreground">Backstory</Label>
+              <Textarea
+                value={draft.backstory}
+                onChange={(e) => updateField("backstory", e.target.value)}
+                className="text-xs min-h-[50px] resize-none"
+                rows={2}
+              />
+            </div>
+            {draft.powers.length > 0 && (
+              <div>
+                <Label className="text-[11px] text-muted-foreground">Poderes ({draft.powers.length})</Label>
+                <div className="space-y-1 mt-1">
+                  {draft.powers.map((p, idx) => (
+                    <div key={idx} className="text-[11px] p-1.5 rounded bg-background/50 border border-border/50">
+                      <span className="font-medium">{p.name}</span>
+                      <span className="text-muted-foreground"> — {p.description}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </ScrollArea>
+      ) : (
+        <div className="space-y-1 text-xs">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+            <p><span className="text-muted-foreground">Arquétipo:</span> {profile.archetype}</p>
+            <p><span className="text-muted-foreground">Voz:</span> {profile.voiceStyle}</p>
+          </div>
+          <p><span className="text-muted-foreground">Personalidade:</span> {profile.personality}</p>
+          {profile.motivations && (
+            <p className="line-clamp-1"><span className="text-muted-foreground">Motivações:</span> {profile.motivations}</p>
+          )}
+          {profile.backstory && (
+            <p className="line-clamp-1"><span className="text-muted-foreground">Backstory:</span> {profile.backstory}</p>
+          )}
+          {profile.powers.length > 0 && (
+            <p className="text-muted-foreground">
+              {profile.powers.length} poder(es): {profile.powers.map(p => p.name).join(", ")}
+            </p>
+          )}
+        </div>
+      )}
+
+      <div className="flex gap-2 justify-end mt-3 pt-2 border-t border-border/30">
+        <Button variant="ghost" size="sm" className="text-xs h-7 px-3" onClick={onDiscard}>
+          Descartar
+        </Button>
+        <Button
+          size="sm"
+          className="text-xs h-7 px-3 gap-1"
+          onClick={() => onSave(editing ? draft : profile)}
+        >
+          <Save className="w-3 h-3" />
+          Salvar perfil
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function NewCharacterDetector({
   detectedCharacters,
   suggestedRelationships,
   suggestedEvolutions,
+  pendingProfile,
   onDismiss,
   onGenerateArchetype,
   onDismissCharacter,
@@ -96,9 +252,11 @@ export function NewCharacterDetector({
   onDismissRelationship,
   onAcceptEvolution,
   onDismissEvolution,
+  onSaveProfile,
+  onDiscardProfile,
   generatingFor,
 }: NewCharacterDetectorProps) {
-  const hasContent = detectedCharacters.length > 0 || suggestedRelationships.length > 0 || suggestedEvolutions.length > 0;
+  const hasContent = detectedCharacters.length > 0 || suggestedRelationships.length > 0 || suggestedEvolutions.length > 0 || pendingProfile !== null;
   if (!hasContent) return null;
 
   const totalItems = detectedCharacters.length + suggestedRelationships.length + suggestedEvolutions.length;
@@ -110,7 +268,9 @@ export function NewCharacterDetector({
           <div className="flex items-center gap-2">
             <UserPlus className="w-4 h-4 text-primary" />
             <span className="text-sm font-medium">
-              {totalItems} detecção(ões) na narrativa
+              {pendingProfile
+                ? `Preview do arquétipo de ${pendingProfile.name}`
+                : `${totalItems} detecção(ões) na narrativa`}
             </span>
           </div>
           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onDismiss}>
@@ -118,8 +278,17 @@ export function NewCharacterDetector({
           </Button>
         </div>
 
-        {/* New characters */}
-        {detectedCharacters.length > 0 && (
+        {/* Pending profile preview */}
+        {pendingProfile && (
+          <ProfilePreview
+            profile={pendingProfile}
+            onSave={onSaveProfile}
+            onDiscard={onDiscardProfile}
+          />
+        )}
+
+        {/* New characters (hide when reviewing a profile) */}
+        {!pendingProfile && detectedCharacters.length > 0 && (
           <>
             <p className="text-xs text-muted-foreground mb-2">
               Novos personagens sem perfil:
@@ -177,7 +346,7 @@ export function NewCharacterDetector({
         )}
 
         {/* Suggested relationships */}
-        {suggestedRelationships.length > 0 && (
+        {!pendingProfile && suggestedRelationships.length > 0 && (
           <>
             <div className="flex items-center gap-2 mb-2">
               <Link2 className="w-3.5 h-3.5 text-primary" />
@@ -235,7 +404,7 @@ export function NewCharacterDetector({
         )}
 
         {/* Suggested evolutions */}
-        {suggestedEvolutions.length > 0 && (
+        {!pendingProfile && suggestedEvolutions.length > 0 && (
           <>
             <div className="flex items-center gap-2 mb-2">
               <RefreshCw className="w-3.5 h-3.5 text-primary" />
