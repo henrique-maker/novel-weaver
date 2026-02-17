@@ -6,6 +6,7 @@ import { Message } from "@/hooks/useChat";
 import { StoryContextData, ContextItem } from "@/components/StoryContextSection";
 import { TimelineEvent } from "@/components/TimelineView";
 import { CharacterProfile } from "@/components/CharacterProfilesDialog";
+import { CharacterRelationship } from "@/components/RelationshipGraphDialog";
 
 export interface Story {
   id: string;
@@ -25,6 +26,7 @@ export interface Story {
   context_creatures: ContextItem[];
   timeline_events: TimelineEvent[];
   character_profiles: CharacterProfile[];
+  character_relationships: CharacterRelationship[];
 }
 
 export function useStories() {
@@ -61,6 +63,7 @@ export function useStories() {
         context_creatures: (Array.isArray(s.context_creatures) ? s.context_creatures : []) as unknown as ContextItem[],
         timeline_events: (Array.isArray(s.timeline_events) ? s.timeline_events : []) as unknown as TimelineEvent[],
         character_profiles: (Array.isArray((s as any).character_profiles) ? (s as any).character_profiles : []) as CharacterProfile[],
+        character_relationships: (Array.isArray((s as any).character_relationships) ? (s as any).character_relationships : []) as CharacterRelationship[],
       }));
       
       setStories(parsed);
@@ -114,6 +117,7 @@ export function useStories() {
         context_creatures: [],
         timeline_events: [],
         character_profiles: [],
+        character_relationships: [],
       };
       
       setStories((prev) => [newStory, ...prev]);
@@ -129,7 +133,7 @@ export function useStories() {
 
   const updateStory = useCallback(async (
     storyId: string,
-    updates: Partial<Pick<Story, "title" | "messages" | "characters" | "scenarios" | "tags" | "summary" | "context_characters" | "context_locations" | "context_cities" | "context_abilities" | "context_creatures" | "timeline_events" | "character_profiles">>
+    updates: Partial<Pick<Story, "title" | "messages" | "characters" | "scenarios" | "tags" | "summary" | "context_characters" | "context_locations" | "context_cities" | "context_abilities" | "context_creatures" | "timeline_events" | "character_profiles" | "character_relationships">>
   ) => {
     if (!user) return;
 
