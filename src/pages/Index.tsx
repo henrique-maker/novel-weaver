@@ -22,6 +22,7 @@ import { GenerationStatusBar } from "@/components/GenerationStatusBar";
 import { GenerationPipeline } from "@/components/GenerationPipeline";
 import { PlanPreviewDialog } from "@/components/PlanPreviewDialog";
 import { CharacterProfilesDialog, CharacterProfile } from "@/components/CharacterProfilesDialog";
+import { NewStoryWizard } from "@/components/NewStoryWizard";
 import { PipelineAnalysisDialog } from "@/components/PipelineAnalysisDialog";
 import { MobileDrawer, MobileMenuTrigger } from "@/components/MobileDrawer";
 import { MobileFAB } from "@/components/MobileFAB";
@@ -59,6 +60,7 @@ const Index = () => {
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [profilesOpen, setProfilesOpen] = useState(false);
   const [pipelineAnalysisOpen, setPipelineAnalysisOpen] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
   const [usePipeline, setUsePipeline] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
@@ -111,6 +113,7 @@ const Index = () => {
   const { messages, isLoading, stream, sendMessage, clearMessages, setMessages } = useChat({
     initialMessages: currentStory?.messages || [],
     storyContext: aiStoryContext,
+    characterProfiles: currentStory?.character_profiles || [],
     onMessagesChange: handleMessagesChange,
     updateInterval: settings.displayMode === "buffered" ? 999999 : getUpdateInterval(),
     maxTokens: settings.maxTokens,
@@ -155,11 +158,37 @@ const Index = () => {
   }, [messages.length, isLoading, scrollToBottom]);
 
   const handleCreateStory = async () => { 
-    // Clear state before creating new story to avoid copying from previous
+    // Open the wizard instead of creating directly
+    setWizardOpen(true);
+  };
+
+  const handleWizardComplete = async (data: {
+    title: string;
+    protagonist: CharacterProfile;
+    worldContext: StoryContextData;
+    worldDescription: string;
+    tags: string[];
+  }) => {
     clearMessages();
     setStoryContext(EMPTY_CONTEXT);
     setTimelineEvents([]);
-    await createStory(); 
+    const newStory = await createStory(data.title);
+    if (newStory) {
+      // Update with wizard data
+      const ctx = data.worldContext;
+      setStoryContext(ctx);
+      updateStory(newStory.id, {
+        tags: data.tags,
+        summary: data.worldDescription,
+        context_characters: ctx.characters,
+        context_locations: ctx.locations,
+        context_cities: ctx.cities,
+        context_abilities: ctx.abilities,
+        context_creatures: ctx.creatures,
+        character_profiles: [data.protagonist],
+      });
+    }
+    setWizardOpen(false);
   };
   const handleClearStory = () => { clearMessages(); setCurrentStory(null); };
   
@@ -800,6 +829,11 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
         onAnalyze={() => pipeline.runAnalysis(getLastChapterText())}
         analysisResult={pipeline.analysisResult}
         isAnalyzing={pipeline.isAnalyzing}
+      />
+      <NewStoryWizard
+        open={wizardOpen}
+        onOpenChange={setWizardOpen}
+        onComplete={handleWizardComplete}
       />
       {/* Mobile Drawer */}
       <MobileDrawer

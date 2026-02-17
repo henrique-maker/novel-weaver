@@ -129,7 +129,7 @@ export function useStories() {
 
   const updateStory = useCallback(async (
     storyId: string,
-    updates: Partial<Pick<Story, "title" | "messages" | "characters" | "scenarios" | "tags" | "summary" | "context_characters" | "context_locations" | "context_cities" | "context_abilities" | "context_creatures" | "timeline_events">>
+    updates: Partial<Pick<Story, "title" | "messages" | "characters" | "scenarios" | "tags" | "summary" | "context_characters" | "context_locations" | "context_cities" | "context_abilities" | "context_creatures" | "timeline_events" | "character_profiles">>
   ) => {
     if (!user) return;
 
