@@ -349,7 +349,7 @@ serve(async (req) => {
   }
 
   try {
-    const { messages, storyContext, maxTokens = 4000, characterProfiles } = await req.json();
+    const { messages, storyContext, maxTokens = 4000, characterProfiles, characterRelationships } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     
     if (!LOVABLE_API_KEY) {
@@ -406,7 +406,39 @@ Os poderes devem ser usados de forma consistente com suas limitações.
 ${profileStr}`;
     }
 
-    const enhancedSystemPrompt = SYSTEM_PROMPT + contextSummary + approvedContext + profilesSection + lengthInstruction;
+    // Build relationship dynamics section
+    let relationshipsSection = "";
+    if (characterRelationships?.length) {
+      const RELATIONSHIP_DYNAMICS: Record<string, string> = {
+        ally: "confiança, cooperação natural, preocupação mútua — mas aliados podem ter desacordos sobre COMO agir",
+        rival: "TENSÃO COMPETITIVA constante, medição de forças, provocações veladas ou abertas, respeito grudado com orgulho",
+        mentor: "autoridade natural, ensinamentos entre linhas, expectativas pesadas, dinâmica de respeito assimétrico",
+        student: "busca por aprovação, frustração com limites, admiração conflitante, esforço para provar valor",
+        enemy: "HOSTILIDADE visceral, ameaça permanente, diálogos carregados de veneno e promessas de destruição",
+        lover: "intimidade, vulnerabilidade, tensão romântica/sexual, medo de perda, linguagem corporal carregada",
+        family: "laços profundos, obrigação emocional, conflitos familiares únicos (culpa, expectativa, sacrifício)",
+        neutral: "distância formal, avaliação mútua cautelosa, potencial para qualquer direção",
+      };
+
+      const lines = characterRelationships.map((r: any) => {
+        const dynamics = RELATIONSHIP_DYNAMICS[r.type] || "dinâmica indefinida";
+        const desc = r.description ? ` — "${r.description}"` : "";
+        return `• **${r.from}** ↔ **${r.to}** [${r.type.toUpperCase()}]: ${dynamics}${desc}`;
+      });
+
+      relationshipsSection = `\n\n🔗 MAPA DE RELACIONAMENTOS (OBRIGATÓRIO nas interações)
+═══════════════════════════════════════════════════════════════════════════════
+
+⚠️ REGRA CRÍTICA: Quando dois personagens interagem, o TOM, SUBTEXTO e TENSÃO 
+da cena DEVEM refletir o relacionamento entre eles.
+
+RELACIONAMENTOS DEFINIDOS:
+${lines.join("\n")}
+
+Aplique essas dinâmicas em CADA interação entre esses personagens.`;
+    }
+
+    const enhancedSystemPrompt = SYSTEM_PROMPT + contextSummary + approvedContext + profilesSection + relationshipsSection + lengthInstruction;
 
     console.log("Sending request to Lovable AI with", messages.length, "messages");
     console.log("Story context:", storyContext ? "provided" : "none");

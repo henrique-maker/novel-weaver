@@ -119,6 +119,7 @@ const Index = () => {
     initialMessages: currentStory?.messages || [],
     storyContext: aiStoryContext,
     characterProfiles: currentStory?.character_profiles || [],
+    characterRelationships: currentStory?.character_relationships || [],
     onMessagesChange: handleMessagesChange,
     updateInterval: settings.displayMode === "buffered" ? 999999 : getUpdateInterval(),
     maxTokens: settings.maxTokens,
@@ -235,6 +236,8 @@ const Index = () => {
       maxTokens: settings.maxTokens,
       tokensPerBlock: settings.tokensPerBlock,
       autoApprove: settings.autoApprovePlan,
+      characterProfiles: currentStory?.character_profiles || [],
+      characterRelationships: currentStory?.character_relationships || [],
       onComplete: (result) => {
         // Add assistant message with final text
         const assistantMsg: Message = { role: "assistant", content: result.finalText };
@@ -288,10 +291,12 @@ const Index = () => {
     
     pipeline.runPipeline(editPrompt, {
       storyContext: aiStoryContext,
-      previousMessages: messages.slice(0, lastAssistantIndex), // Messages before the one being edited
+      previousMessages: messages.slice(0, lastAssistantIndex),
       maxTokens: settings.maxTokens,
       tokensPerBlock: settings.tokensPerBlock,
-      autoApprove: true, // Auto-approve for edits
+      autoApprove: true,
+      characterProfiles: currentStory?.character_profiles || [],
+      characterRelationships: currentStory?.character_relationships || [],
       onComplete: (result) => {
         // Replace the last assistant message with the edited version
         const newMessages = [...messages];
