@@ -46,6 +46,7 @@ import {
   Clock,
   Users,
   FileSearch,
+  Network,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
@@ -68,6 +69,7 @@ interface AppSidebarProps {
   onReviseChapter: () => void;
   onOpenTimeline: () => void;
   onOpenCharacterProfiles: () => void;
+  onOpenRelationshipGraph: () => void;
   onOpenPipelineAnalysis: () => void;
   // Settings
   typingSpeed: TypingSpeed;
@@ -96,6 +98,7 @@ export function AppSidebar({
   onReviseChapter,
   onOpenTimeline,
   onOpenCharacterProfiles,
+  onOpenRelationshipGraph,
   onOpenPipelineAnalysis,
   typingSpeed,
   maxTokens,
@@ -194,7 +197,15 @@ export function AppSidebar({
               onClick={onOpenCharacterProfiles}
             >
               <Users className="w-4 h-4 text-purple-400" />
-              Perfis de Voz
+              Perfis de Personagens
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full justify-start gap-2 text-sm border-pink-400/30 hover:bg-pink-400/10"
+              onClick={onOpenRelationshipGraph}
+            >
+              <Network className="w-4 h-4 text-pink-400" />
+              Mapa de Relacionamentos
             </Button>
             <Button
               variant="outline"

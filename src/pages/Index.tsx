@@ -24,6 +24,7 @@ import { PlanPreviewDialog } from "@/components/PlanPreviewDialog";
 import { CharacterProfilesDialog, CharacterProfile } from "@/components/CharacterProfilesDialog";
 import { NewStoryWizard } from "@/components/NewStoryWizard";
 import { PipelineAnalysisDialog } from "@/components/PipelineAnalysisDialog";
+import { RelationshipGraphDialog, CharacterRelationship } from "@/components/RelationshipGraphDialog";
 import { MobileDrawer, MobileMenuTrigger } from "@/components/MobileDrawer";
 import { MobileFAB } from "@/components/MobileFAB";
 import { MobileReadingControls } from "@/components/MobileReadingControls";
@@ -60,6 +61,7 @@ const Index = () => {
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [profilesOpen, setProfilesOpen] = useState(false);
   const [pipelineAnalysisOpen, setPipelineAnalysisOpen] = useState(false);
+  const [relationshipGraphOpen, setRelationshipGraphOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
   const [usePipeline, setUsePipeline] = useState(false);
@@ -574,6 +576,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
             onContextChange={handleContextChange} onAbsorbLore={() => setAbsorbLoreOpen(true)}
             onReviseChapter={() => setReviseOpen(true)} onOpenTimeline={() => setTimelineOpen(true)}
             onOpenCharacterProfiles={() => setProfilesOpen(true)}
+            onOpenRelationshipGraph={() => setRelationshipGraphOpen(true)}
             onOpenPipelineAnalysis={() => setPipelineAnalysisOpen(true)}
             typingSpeed={settings.typingSpeed} maxTokens={settings.maxTokens} displayMode={settings.displayMode}
             autoApprovePlan={settings.autoApprovePlan} tokensPerBlock={settings.tokensPerBlock}
@@ -834,6 +837,16 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
         open={wizardOpen}
         onOpenChange={setWizardOpen}
         onComplete={handleWizardComplete}
+      />
+      <RelationshipGraphDialog
+        open={relationshipGraphOpen}
+        onOpenChange={setRelationshipGraphOpen}
+        relationships={currentStory?.character_relationships || []}
+        characterNames={[
+          ...(currentStory?.character_profiles || []).map(p => p.name),
+          ...storyContext.characters.map(c => c.name),
+        ].filter((n, i, a) => a.indexOf(n) === i)}
+        onChange={(relationships) => currentStory && updateStory(currentStory.id, { character_relationships: relationships })}
       />
       {/* Mobile Drawer */}
       <MobileDrawer
