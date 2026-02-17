@@ -14,6 +14,10 @@ export interface StoryContext {
   characters?: string[];
   scenarios?: string[];
   tags?: string[];
+  abilities?: any[];
+  locations?: any[];
+  cities?: any[];
+  creatures?: any[];
 }
 
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/light-novel-chat`;

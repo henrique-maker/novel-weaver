@@ -523,6 +523,33 @@ function buildContextString(storyContext: any): string {
   if (storyContext.summary) parts.push(`📖 Resumo: ${storyContext.summary}`);
   if (storyContext.characters?.length) parts.push(`👥 Personagens: ${storyContext.characters.join(", ")}`);
   if (storyContext.scenarios?.length) parts.push(`🗺️ Cenários: ${storyContext.scenarios.join(", ")}`);
+  
+  // Include detailed world lore
+  if (storyContext.abilities?.length) {
+    const abilitiesStr = storyContext.abilities.map((a: any) => 
+      typeof a === "string" ? a : `${a.name}: ${a.description || ""}`
+    ).join("; ");
+    parts.push(`⚡ Habilidades/Poderes do mundo: ${abilitiesStr}`);
+  }
+  if (storyContext.locations?.length) {
+    const locsStr = storyContext.locations.map((l: any) => 
+      typeof l === "string" ? l : `${l.name}: ${l.description || ""}`
+    ).join("; ");
+    parts.push(`📍 Locais: ${locsStr}`);
+  }
+  if (storyContext.cities?.length) {
+    const citiesStr = storyContext.cities.map((c: any) => 
+      typeof c === "string" ? c : `${c.name}: ${c.description || ""}`
+    ).join("; ");
+    parts.push(`🏙️ Cidades: ${citiesStr}`);
+  }
+  if (storyContext.creatures?.length) {
+    const creaturesStr = storyContext.creatures.map((c: any) => 
+      typeof c === "string" ? c : `${c.name}: ${c.description || ""}`
+    ).join("; ");
+    parts.push(`🐉 Criaturas: ${creaturesStr}`);
+  }
+  
   return parts.length ? `\n\nCONTEXTO DO MUNDO:\n${parts.join("\n")}` : "";
 }
 
@@ -812,7 +839,11 @@ serve(async (req) => {
               currentBlock: 0
             });
             
-            const planPrompt = `${userMessage}${contextStr}${historyStr}${relationshipsStr}`;
+            // CRITICAL: Include character profiles so the planner knows WHO each character is
+            const profileContextForPlan = profilesStr 
+              ? `\n\n📋 PERFIS DE PERSONAGENS (IDENTIDADE, PAPEL E PODERES - RESPEITAR FIELMENTE):\n${profilesStr}\n\n⚠️ CRÍTICO: O protagonista e outros personagens DEVEM ser tratados conforme seus perfis acima. Respeite o PAPEL (vilão, herói, etc.), ARQUÉTIPO e BACKSTORY de cada um.`
+              : "";
+            const planPrompt = `${userMessage}${contextStr}${profileContextForPlan}${historyStr}${relationshipsStr}`;
             
             const planParts: string[] = [];
             
@@ -945,7 +976,10 @@ Responda APENAS com a estrutura planejada para esta parte. Máximo 400 palavras.
               ? `\n\n## TEXTO ANTERIOR (continue EXATAMENTE daqui):\n...${previousBlockText.slice(-800)}` 
               : "";
             
-            const blockPrompt = `## PLANO PARA ESTE BLOCO:\n\n${blockPlan}\n\n---\n\n## PEDIDO ORIGINAL:\n${userMessage}${contextStr}${historyStr}${relationshipsStr}${continuationContext}\n\n---\n\n## LEMBRETE:\n- Este é o bloco ${blockNum} de ${numBlocks}\n- Escreva ~${(blockTokens / 1400).toFixed(1)} páginas\n- Siga FIELMENTE o pedido do usuário`;
+            const profileContextForWriting = profilesStr
+              ? `\n\n📋 PERFIS DE PERSONAGENS (IDENTIDADE OBRIGATÓRIA):\n${profilesStr}\n\n⚠️ REGRA: Cada personagem age conforme seu PAPEL e ARQUÉTIPO. O protagonista é quem o perfil diz ser.`
+              : "";
+            const blockPrompt = `## PLANO PARA ESTE BLOCO:\n\n${blockPlan}\n\n---\n\n## PEDIDO ORIGINAL:\n${userMessage}${contextStr}${profileContextForWriting}${historyStr}${relationshipsStr}${continuationContext}\n\n---\n\n## LEMBRETE:\n- Este é o bloco ${blockNum} de ${numBlocks}\n- Escreva ~${(blockTokens / 1400).toFixed(1)} páginas\n- Siga FIELMENTE o pedido do usuário e os PERFIS dos personagens`;
             
             let blockText = "";
             let retries = 0;
