@@ -75,6 +75,7 @@ const Index = () => {
   const [detectedCharacters, setDetectedCharacters] = useState<any[]>([]);
   const [suggestedRelationships, setSuggestedRelationships] = useState<any[]>([]);
   const [suggestedEvolutions, setSuggestedEvolutions] = useState<SuggestedEvolution[]>([]);
+  const [suggestedPowerEvolutions, setSuggestedPowerEvolutions] = useState<any[]>([]);
   const [generatingArchetypeFor, setGeneratingArchetypeFor] = useState<string | null>(null);
   const [pendingProfile, setPendingProfile] = useState<CharacterProfile | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -525,6 +526,10 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
               text: lastMsg.content,
               knownCharacters: knownNames,
               existingRelationships: currentStory.character_relationships || [],
+              characterPowers: (currentStory.character_profiles || []).map((p: any) => ({
+                name: p.name,
+                powers: (p.powers || []).map((pw: any) => ({ name: pw.name, level: pw.level || 1, type: pw.type })),
+              })),
             }),
           }
         );
@@ -538,6 +543,9 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
         }
         if (data.suggested_evolutions?.length > 0) {
           setSuggestedEvolutions(data.suggested_evolutions);
+        }
+        if (data.suggested_power_evolutions?.length > 0) {
+          setSuggestedPowerEvolutions(data.suggested_power_evolutions);
         }
       } catch {
         // Silent - detection is non-critical
@@ -661,6 +669,46 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
 
   const handleDismissEvolution = useCallback((index: number) => {
     setSuggestedEvolutions(prev => prev.filter((_, i) => i !== index));
+  }, []);
+
+  const handleAcceptPowerEvolution = useCallback((pe: any) => {
+    if (!currentStory) return;
+    const profiles = [...(currentStory.character_profiles || [])];
+    const profileIdx = profiles.findIndex((p: any) => p.name === pe.characterName);
+    if (profileIdx === -1) return;
+    const profile = { ...profiles[profileIdx] } as any;
+    const powers = [...(profile.powers || [])];
+    const powerIdx = powers.findIndex((p: any) => p.name === pe.powerName);
+    if (powerIdx === -1) return;
+    const power = { ...powers[powerIdx] };
+    const currentLevel = power.level || 1;
+    const newLevel = pe.change === "seal" ? Math.max(1, currentLevel - 1) : currentLevel + 1;
+    const entry = {
+      fromLevel: currentLevel,
+      toLevel: newLevel,
+      change: pe.change,
+      description: pe.description,
+      timestamp: new Date().toISOString(),
+    };
+    power.level = newLevel;
+    power.evolutionHistory = [...(power.evolutionHistory || []), entry];
+    if (pe.change === "new_form" && pe.newFormName) {
+      power.forms = [...(power.forms || []), { name: pe.newFormName, description: pe.newFormDescription || "", unlocked: true, unlockedAt: new Date().toISOString() }];
+      power.currentForm = pe.newFormName;
+    }
+    if (pe.change === "new_limitation") {
+      power.limitations = power.limitations ? `${power.limitations}; ${pe.description}` : pe.description;
+    }
+    powers[powerIdx] = power;
+    profile.powers = powers;
+    profiles[profileIdx] = profile;
+    updateStory(currentStory.id, { character_profiles: profiles } as any);
+    setSuggestedPowerEvolutions(prev => prev.filter((p: any) => !(p.characterName === pe.characterName && p.powerName === pe.powerName)));
+    toast({ title: "Poder evoluído!", description: `${pe.characterName}: ${pe.powerName} → ${pe.change}` });
+  }, [currentStory, updateStory]);
+
+  const handleDismissPowerEvolution = useCallback((index: number) => {
+    setSuggestedPowerEvolutions(prev => prev.filter((_, i) => i !== index));
   }, []);
 
   // Export handlers
@@ -896,14 +944,17 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
                 detectedCharacters={detectedCharacters}
                 suggestedRelationships={suggestedRelationships}
                 suggestedEvolutions={suggestedEvolutions}
+                suggestedPowerEvolutions={suggestedPowerEvolutions}
                 pendingProfile={pendingProfile}
-                onDismiss={() => { setDetectedCharacters([]); setSuggestedRelationships([]); setSuggestedEvolutions([]); setPendingProfile(null); }}
+                onDismiss={() => { setDetectedCharacters([]); setSuggestedRelationships([]); setSuggestedEvolutions([]); setSuggestedPowerEvolutions([]); setPendingProfile(null); }}
                 onGenerateArchetype={handleGenerateArchetypeForDetected}
                 onDismissCharacter={handleDismissDetectedCharacter}
                 onAcceptRelationship={handleAcceptRelationship}
                 onDismissRelationship={handleDismissRelationship}
                 onAcceptEvolution={handleAcceptEvolution}
                 onDismissEvolution={handleDismissEvolution}
+                onAcceptPowerEvolution={handleAcceptPowerEvolution}
+                onDismissPowerEvolution={handleDismissPowerEvolution}
                 onSaveProfile={handleSavePendingProfile}
                 onDiscardProfile={handleDiscardPendingProfile}
                 generatingFor={generatingArchetypeFor}

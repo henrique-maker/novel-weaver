@@ -5,8 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Loader2, Sparkles, UserPlus, X, Check, Link2, ArrowRight, RefreshCw, Pencil, Save } from "lucide-react";
+import { Loader2, Sparkles, UserPlus, X, Check, Link2, ArrowRight, RefreshCw, Pencil, Save, TrendingUp, Zap } from "lucide-react";
 import { CharacterProfile } from "@/components/CharacterProfilesDialog";
+import { EVOLUTION_CHANGE_LABELS, EVOLUTION_CHANGE_COLORS } from "@/components/CharacterProfilesDialog";
 import { cn } from "@/lib/utils";
 
 interface DetectedCharacter {
@@ -33,10 +34,21 @@ export interface SuggestedEvolution {
   confidence: "high" | "medium" | "low";
 }
 
+export interface SuggestedPowerEvolution {
+  characterName: string;
+  powerName: string;
+  change: "level_up" | "new_form" | "new_limitation" | "awakening" | "seal" | "mutation";
+  description: string;
+  newFormName?: string;
+  newFormDescription?: string;
+  confidence: "high" | "medium" | "low";
+}
+
 interface NewCharacterDetectorProps {
   detectedCharacters: DetectedCharacter[];
   suggestedRelationships: SuggestedRelationship[];
   suggestedEvolutions: SuggestedEvolution[];
+  suggestedPowerEvolutions: SuggestedPowerEvolution[];
   pendingProfile: CharacterProfile | null;
   onDismiss: () => void;
   onGenerateArchetype: (character: DetectedCharacter) => void;
@@ -45,6 +57,8 @@ interface NewCharacterDetectorProps {
   onDismissRelationship: (index: number) => void;
   onAcceptEvolution: (ev: SuggestedEvolution) => void;
   onDismissEvolution: (index: number) => void;
+  onAcceptPowerEvolution: (pe: SuggestedPowerEvolution) => void;
+  onDismissPowerEvolution: (index: number) => void;
   onSaveProfile: (profile: CharacterProfile) => void;
   onDiscardProfile: () => void;
   generatingFor: string | null;
@@ -244,6 +258,7 @@ export function NewCharacterDetector({
   detectedCharacters,
   suggestedRelationships,
   suggestedEvolutions,
+  suggestedPowerEvolutions,
   pendingProfile,
   onDismiss,
   onGenerateArchetype,
@@ -252,14 +267,16 @@ export function NewCharacterDetector({
   onDismissRelationship,
   onAcceptEvolution,
   onDismissEvolution,
+  onAcceptPowerEvolution,
+  onDismissPowerEvolution,
   onSaveProfile,
   onDiscardProfile,
   generatingFor,
 }: NewCharacterDetectorProps) {
-  const hasContent = detectedCharacters.length > 0 || suggestedRelationships.length > 0 || suggestedEvolutions.length > 0 || pendingProfile !== null;
+  const hasContent = detectedCharacters.length > 0 || suggestedRelationships.length > 0 || suggestedEvolutions.length > 0 || suggestedPowerEvolutions.length > 0 || pendingProfile !== null;
   if (!hasContent) return null;
 
-  const totalItems = detectedCharacters.length + suggestedRelationships.length + suggestedEvolutions.length;
+  const totalItems = detectedCharacters.length + suggestedRelationships.length + suggestedEvolutions.length + suggestedPowerEvolutions.length;
 
   return (
     <div className="mx-auto max-w-3xl mb-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
@@ -457,6 +474,69 @@ export function NewCharacterDetector({
                       variant="ghost"
                       className="h-6 w-6 p-0 text-muted-foreground"
                       onClick={() => onDismissEvolution(idx)}
+                      title="Ignorar"
+                    >
+                      <X className="w-3 h-3" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* Suggested power evolutions */}
+        {!pendingProfile && suggestedPowerEvolutions.length > 0 && (
+          <>
+            <div className="flex items-center gap-2 mb-2">
+              <Zap className="w-3.5 h-3.5 text-yellow-400" />
+              <span className="text-xs font-medium text-muted-foreground">Evoluções de poderes detectadas</span>
+            </div>
+            <div className="space-y-1.5">
+              {suggestedPowerEvolutions.map((pe, idx) => (
+                <div
+                  key={`pe-${pe.characterName}-${pe.powerName}-${idx}`}
+                  className="flex items-center gap-2 p-2 rounded-md bg-background/50 border border-yellow-500/20"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
+                      <span className="text-xs font-medium">{pe.characterName}</span>
+                      <span className="text-[10px] text-muted-foreground">→</span>
+                      <span className="text-xs font-medium">{pe.powerName}</span>
+                      <Badge
+                        variant="outline"
+                        className={cn("text-[10px] px-1.5 py-0", EVOLUTION_CHANGE_COLORS[pe.change] || "text-primary")}
+                      >
+                        {EVOLUTION_CHANGE_LABELS[pe.change] || pe.change}
+                      </Badge>
+                      {pe.newFormName && (
+                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-primary">
+                          {pe.newFormName}
+                        </Badge>
+                      )}
+                      {pe.confidence && pe.confidence !== "high" && (
+                        <span className="text-[10px] text-muted-foreground/60">
+                          ({CONFIDENCE_LABELS[pe.confidence]})
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground line-clamp-1">{pe.description}</p>
+                  </div>
+                  <div className="flex gap-1 flex-shrink-0">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-6 w-6 p-0 border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/10"
+                      onClick={() => onAcceptPowerEvolution(pe)}
+                      title="Aplicar evolução"
+                    >
+                      <Check className="w-3 h-3" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 w-6 p-0 text-muted-foreground"
+                      onClick={() => onDismissPowerEvolution(idx)}
                       title="Ignorar"
                     >
                       <X className="w-3 h-3" />

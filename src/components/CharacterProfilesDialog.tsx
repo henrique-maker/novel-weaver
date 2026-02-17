@@ -7,10 +7,27 @@ import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { User, Plus, Trash2, Pencil, Save, X, Sparkles, Sword, Loader2, ChevronDown } from "lucide-react";
+import { User, Plus, Trash2, Pencil, Save, X, Sparkles, Sword, Loader2, ChevronDown, TrendingUp, History } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+
+export interface PowerEvolutionEntry {
+  fromLevel: number;
+  toLevel: number;
+  change: "level_up" | "new_form" | "new_limitation" | "awakening" | "seal" | "mutation";
+  description: string;
+  timestamp: string;
+  chapterContext?: string;
+}
+
+export interface PowerForm {
+  name: string;
+  description: string;
+  unlocked: boolean;
+  unlockedAt?: string;
+}
 
 export interface CharacterPower {
   name: string;
@@ -19,6 +36,10 @@ export interface CharacterPower {
   limitations: string;
   cost: string;
   evolution: string;
+  level: number;
+  currentForm: string;
+  forms: PowerForm[];
+  evolutionHistory: PowerEvolutionEntry[];
 }
 
 export interface CharacterProfile {
@@ -70,6 +91,119 @@ const POWER_TYPE_LABELS: Record<string, string> = {
   passive: "Passivo",
   special: "Especial",
 };
+
+export const EVOLUTION_CHANGE_LABELS: Record<string, string> = {
+  level_up: "Subiu de Nível",
+  new_form: "Nova Forma",
+  new_limitation: "Nova Limitação",
+  awakening: "Despertar",
+  seal: "Selado",
+  mutation: "Mutação",
+};
+
+export const EVOLUTION_CHANGE_COLORS: Record<string, string> = {
+  level_up: "text-emerald-400",
+  new_form: "text-primary",
+  new_limitation: "text-amber-400",
+  awakening: "text-yellow-300",
+  seal: "text-red-400",
+  mutation: "text-purple-400",
+};
+
+function PowerEvolutionHistory({ history }: { history: PowerEvolutionEntry[] }) {
+  if (!history || history.length === 0) {
+    return <p className="text-[11px] text-muted-foreground/60 p-2">Nenhuma evolução registrada.</p>;
+  }
+  return (
+    <div className="space-y-1.5 max-h-[200px] overflow-y-auto p-1">
+      {[...history].reverse().map((entry, i) => (
+        <div key={i} className="text-[11px] p-2 rounded bg-muted/50 border border-border/50">
+          <div className="flex items-center gap-1.5 mb-0.5">
+            <Badge variant="outline" className={cn("text-[9px] px-1 py-0", EVOLUTION_CHANGE_COLORS[entry.change])}>
+              {EVOLUTION_CHANGE_LABELS[entry.change] || entry.change}
+            </Badge>
+            <span className="text-muted-foreground">Nv.{entry.fromLevel} → Nv.{entry.toLevel}</span>
+            <span className="text-muted-foreground/50 ml-auto text-[9px]">
+              {new Date(entry.timestamp).toLocaleDateString("pt-BR")}
+            </span>
+          </div>
+          <p className="text-muted-foreground">{entry.description}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PowerEvolveTrigger({
+  power,
+  onEvolve,
+}: {
+  power: CharacterPower;
+  onEvolve: (change: PowerEvolutionEntry["change"], description: string, newForm?: PowerForm) => void;
+}) {
+  const [evolveType, setEvolveType] = useState<PowerEvolutionEntry["change"]>("level_up");
+  const [desc, setDesc] = useState("");
+  const [newFormName, setNewFormName] = useState("");
+  const [newFormDesc, setNewFormDesc] = useState("");
+
+  const handleSubmit = () => {
+    if (!desc.trim()) return;
+    const newForm = evolveType === "new_form" && newFormName.trim()
+      ? { name: newFormName, description: newFormDesc, unlocked: true, unlockedAt: new Date().toISOString() }
+      : undefined;
+    onEvolve(evolveType, desc, newForm);
+    setDesc("");
+    setNewFormName("");
+    setNewFormDesc("");
+  };
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm" className="h-6 px-2 text-[10px] gap-1 border-primary/30 text-primary">
+          <TrendingUp className="w-3 h-3" /> Evoluir
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72 p-3 space-y-2" align="end">
+        <p className="text-xs font-medium">Evoluir: {power.name} (Nv.{power.level || 1})</p>
+        <Select value={evolveType} onValueChange={(v) => setEvolveType(v as any)}>
+          <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {Object.entries(EVOLUTION_CHANGE_LABELS).map(([k, v]) => (
+              <SelectItem key={k} value={k} className="text-xs">{v}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Textarea
+          placeholder="O que mudou neste poder?"
+          value={desc}
+          onChange={(e) => setDesc(e.target.value)}
+          className="text-xs min-h-[40px] resize-none"
+          rows={2}
+        />
+        {evolveType === "new_form" && (
+          <div className="space-y-1.5 border-t border-border/50 pt-2">
+            <Input
+              placeholder="Nome da nova forma"
+              value={newFormName}
+              onChange={(e) => setNewFormName(e.target.value)}
+              className="h-7 text-xs"
+            />
+            <Input
+              placeholder="Descrição da forma"
+              value={newFormDesc}
+              onChange={(e) => setNewFormDesc(e.target.value)}
+              className="h-7 text-xs"
+            />
+          </div>
+        )}
+        <Button size="sm" className="w-full text-xs h-7" onClick={handleSubmit} disabled={!desc.trim()}>
+          Aplicar Evolução
+        </Button>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 export function CharacterProfilesDialog({
   open,
@@ -167,6 +301,7 @@ export function CharacterProfilesDialog({
               name: p.name || "", type: p.type || "offensive",
               description: p.description || "", limitations: p.limitations || "",
               cost: p.cost || "", evolution: p.evolution || "",
+              level: 1, currentForm: "Base", forms: [{ name: "Base", description: "Forma inicial", unlocked: true }], evolutionHistory: [],
             }))
           : prev.powers,
       }));
@@ -183,7 +318,10 @@ export function CharacterProfilesDialog({
   const addPower = () => {
     setEditForm((prev) => ({
       ...prev,
-      powers: [...(prev.powers || []), { name: "", type: "offensive" as const, description: "", limitations: "", cost: "", evolution: "" }],
+      powers: [...(prev.powers || []), {
+        name: "", type: "offensive" as const, description: "", limitations: "", cost: "", evolution: "",
+        level: 1, currentForm: "Base", forms: [{ name: "Base", description: "Forma inicial", unlocked: true }], evolutionHistory: [],
+      }],
     }));
     setShowPowers(true);
   };
@@ -201,6 +339,41 @@ export function CharacterProfilesDialog({
       ...prev,
       powers: (prev.powers || []).filter((_, i) => i !== index),
     }));
+  };
+
+  const handleEvolvePower = (index: number, change: PowerEvolutionEntry["change"], description: string, newForm?: PowerForm) => {
+    setEditForm((prev) => {
+      const powers = [...(prev.powers || [])];
+      const power = { ...powers[index] };
+      const currentLevel = power.level || 1;
+      const newLevel = change === "seal" ? Math.max(1, currentLevel - 1) : currentLevel + 1;
+
+      const entry: PowerEvolutionEntry = {
+        fromLevel: currentLevel,
+        toLevel: newLevel,
+        change,
+        description,
+        timestamp: new Date().toISOString(),
+      };
+
+      power.level = newLevel;
+      power.evolutionHistory = [...(power.evolutionHistory || []), entry];
+
+      if (newForm) {
+        power.forms = [...(power.forms || []), newForm];
+        power.currentForm = newForm.name;
+      }
+
+      if (change === "new_limitation") {
+        power.limitations = power.limitations
+          ? `${power.limitations}; ${description}`
+          : description;
+      }
+
+      powers[index] = power;
+      return { ...prev, powers };
+    });
+    toast({ title: "Poder evoluído!", description: `${EVOLUTION_CHANGE_LABELS[change]}` });
   };
 
   const renderEditForm = () => (
@@ -289,7 +462,7 @@ export function CharacterProfilesDialog({
         <CollapsibleContent className="space-y-2 mt-2">
           {(editForm.powers || []).map((power, i) => (
             <div key={i} className="border border-border rounded p-2 space-y-2 bg-muted/30">
-              <div className="flex gap-2">
+              <div className="flex gap-2 items-center">
                 <Input value={power.name} onChange={(e) => updatePower(i, "name", e.target.value)} placeholder="Nome" className="flex-1" />
                 <Select value={power.type} onValueChange={(v) => updatePower(i, "type", v)}>
                   <SelectTrigger className="w-28"><SelectValue /></SelectTrigger>
@@ -299,15 +472,70 @@ export function CharacterProfilesDialog({
                     ))}
                   </SelectContent>
                 </Select>
+                <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-primary shrink-0">
+                  Nv.{power.level || 1}
+                </Badge>
                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => removePower(i)}>
                   <Trash2 className="w-3 h-3" />
                 </Button>
               </div>
+
+              {/* Current form & forms list */}
+              {(power.forms?.length || 0) > 0 && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[10px] text-muted-foreground">Forma:</span>
+                  {(power.forms || []).filter(f => f.unlocked).map((form, fi) => (
+                    <Badge
+                      key={fi}
+                      variant={form.name === (power.currentForm || "Base") ? "default" : "outline"}
+                      className={cn(
+                        "text-[10px] px-1.5 py-0 cursor-pointer",
+                        form.name === (power.currentForm || "Base") && "bg-primary/20 text-primary"
+                      )}
+                      onClick={() => {
+                        setEditForm(prev => {
+                          const powers = [...(prev.powers || [])];
+                          powers[i] = { ...powers[i], currentForm: form.name };
+                          return { ...prev, powers };
+                        });
+                      }}
+                    >
+                      {form.name}
+                    </Badge>
+                  ))}
+                  {(power.forms || []).filter(f => !f.unlocked).length > 0 && (
+                    <span className="text-[9px] text-muted-foreground/50">
+                      +{(power.forms || []).filter(f => !f.unlocked).length} bloqueada(s)
+                    </span>
+                  )}
+                </div>
+              )}
+
               <Textarea value={power.description} onChange={(e) => updatePower(i, "description", e.target.value)} placeholder="Descrição" rows={2} />
               <div className="grid grid-cols-3 gap-2">
                 <Input value={power.limitations} onChange={(e) => updatePower(i, "limitations", e.target.value)} placeholder="Limitações" />
                 <Input value={power.cost} onChange={(e) => updatePower(i, "cost", e.target.value)} placeholder="Custo" />
-                <Input value={power.evolution} onChange={(e) => updatePower(i, "evolution", e.target.value)} placeholder="Evolução" />
+                <Input value={power.evolution} onChange={(e) => updatePower(i, "evolution", e.target.value)} placeholder="Potencial" />
+              </div>
+
+              {/* Evolution controls */}
+              <div className="flex items-center gap-2 pt-1 border-t border-border/30">
+                <PowerEvolveTrigger
+                  power={power}
+                  onEvolve={(change, desc, newForm) => handleEvolvePower(i, change, desc, newForm)}
+                />
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="ghost" size="sm" className="h-6 px-2 text-[10px] gap-1 text-muted-foreground">
+                      <History className="w-3 h-3" />
+                      Histórico ({(power.evolutionHistory || []).length})
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-72 p-2" align="end">
+                    <p className="text-xs font-medium mb-1">{power.name} — Histórico de Evolução</p>
+                    <PowerEvolutionHistory history={power.evolutionHistory || []} />
+                  </PopoverContent>
+                </Popover>
               </div>
             </div>
           ))}
@@ -377,8 +605,13 @@ export function CharacterProfilesDialog({
                       {profile.powers?.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1">
                           {profile.powers.map((p, i) => (
-                            <Badge key={i} variant="secondary" className="text-xs">
-                              <Sword className="w-3 h-3 mr-1" />{p.name}
+                            <Badge key={i} variant="secondary" className="text-xs gap-1">
+                              <Sword className="w-3 h-3" />
+                              {p.name}
+                              <span className="text-primary font-semibold">Nv.{p.level || 1}</span>
+                              {(p.evolutionHistory?.length || 0) > 0 && (
+                                <TrendingUp className="w-3 h-3 text-emerald-400" />
+                              )}
                             </Badge>
                           ))}
                         </div>
