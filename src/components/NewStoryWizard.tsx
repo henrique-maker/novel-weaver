@@ -33,6 +33,7 @@ const STEPS = [
 
 const EMPTY_POWER: CharacterPower = {
   name: "", type: "offensive", description: "", limitations: "", cost: "", evolution: "",
+  level: 1, currentForm: "Base", forms: [{ name: "Base", description: "Forma inicial", unlocked: true }], evolutionHistory: [],
 };
 
 export function NewStoryWizard({ open, onOpenChange, onComplete }: NewStoryWizardProps) {

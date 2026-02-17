@@ -10,7 +10,8 @@ const DETECT_PROMPT = `Você é um especialista em análise de texto narrativo d
 Sua tarefa é:
 1. Identificar NOVOS PERSONAGENS mencionados no texto que ainda NÃO estão na lista de personagens conhecidos.
 2. Sugerir RELACIONAMENTOS entre os novos personagens e os personagens CONHECIDOS, baseado nas interações no texto.
-3. Sugerir EVOLUÇÕES de relacionamentos existentes quando o texto indicar mudanças na dinâmica (ex: rivais que se tornam aliados após lutarem juntos).
+3. Sugerir EVOLUÇÕES de relacionamentos existentes quando o texto indicar mudanças na dinâmica.
+4. Detectar EVOLUÇÕES DE PODERES quando o texto mostrar um personagem desbloqueando nova habilidade, subindo de nível, ganhando nova forma ou limitação.
 
 ## REGRAS PARA PERSONAGENS
 - Identifique apenas PERSONAGENS (seres com nome próprio que agem na história)
@@ -24,11 +25,17 @@ Sua tarefa é:
 - Tipos válidos: ally, rival, mentor, student, enemy, lover, family, neutral
 - NÃO invente relacionamentos sem evidência textual
 
-## REGRAS PARA EVOLUÇÕES
+## REGRAS PARA EVOLUÇÕES DE RELACIONAMENTO
 - Sugira evolução APENAS quando o texto mostrar MUDANÇA CLARA na dinâmica entre dois personagens
 - A evolução deve ser justificada por eventos concretos no texto
-- Exemplos: rival que salva a vida do outro → ally, neutro que trai → enemy, mentor que reconhece o aluno como igual → ally
 - NÃO sugira evolução se a dinâmica permanece a mesma
+
+## REGRAS PARA EVOLUÇÕES DE PODERES
+- Detecte quando um poder existente MUDA no texto: sobe de nível, ganha nova forma, nova limitação, é selado, sofre mutação, ou desperta
+- O personagem DEVE estar na lista de personagens conhecidos COM poderes registrados
+- Tipos de mudança: level_up, new_form, new_limitation, awakening, seal, mutation
+- Para new_form, inclua nome e descrição da nova forma
+- NÃO sugira evolução de poder se não houver evidência clara no texto
 
 ## FORMATO DE RESPOSTA (JSON)
 Responda APENAS com JSON válido:
@@ -59,10 +66,21 @@ Responda APENAS com JSON válido:
       "reason": "Justificativa baseada nos eventos do texto",
       "confidence": "high|medium|low"
     }
+  ],
+  "suggested_power_evolutions": [
+    {
+      "characterName": "Nome do personagem",
+      "powerName": "Nome do poder",
+      "change": "level_up|new_form|new_limitation|awakening|seal|mutation",
+      "description": "O que mudou e por quê",
+      "newFormName": "Nome da nova forma (apenas se change=new_form)",
+      "newFormDescription": "Descrição da nova forma (apenas se change=new_form)",
+      "confidence": "high|medium|low"
+    }
   ]
 }
 
-Se não houver novos personagens/relacionamentos/evoluções, retorne arrays vazios.`;
+Se não houver detecções, retorne arrays vazios.`;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -70,7 +88,7 @@ serve(async (req) => {
   }
 
   try {
-    const { text, knownCharacters, existingRelationships } = await req.json();
+    const { text, knownCharacters, existingRelationships, characterPowers } = await req.json();
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {
@@ -78,7 +96,7 @@ serve(async (req) => {
     }
 
     if (!text || text.trim().length < 50) {
-      return new Response(JSON.stringify({ new_characters: [], suggested_relationships: [], suggested_evolutions: [] }), {
+      return new Response(JSON.stringify({ new_characters: [], suggested_relationships: [], suggested_evolutions: [], suggested_power_evolutions: [] }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -89,17 +107,24 @@ serve(async (req) => {
       .map((r: any) => `${r.from} ↔ ${r.to} [${r.type}]${r.description ? ` "${r.description}"` : ""}`)
       .join("\n") || "Nenhum";
 
+    const powersInfo = (characterPowers || [])
+      .map((cp: any) => `${cp.name}: ${(cp.powers || []).map((p: any) => `${p.name} (Nv.${p.level || 1}, ${p.type})`).join(", ")}`)
+      .join("\n") || "Nenhum";
+
     const userPrompt = `Personagens já conhecidos (NÃO incluir como novos): ${knownList}
 
 Relacionamentos já existentes (NÃO duplicar, mas PODE sugerir evoluções):
 ${existingRels}
+
+Poderes registrados dos personagens (PODE sugerir evoluções):
+${powersInfo}
 
 Texto a analisar:
 """
 ${text.slice(0, 8000)}
 """
 
-Identifique NOVOS personagens, sugira RELACIONAMENTOS e detecte EVOLUÇÕES de relacionamentos existentes baseados nas interações no texto.`;
+Identifique NOVOS personagens, sugira RELACIONAMENTOS, detecte EVOLUÇÕES de relacionamentos e EVOLUÇÕES DE PODERES baseados nas interações no texto.`;
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -139,12 +164,13 @@ Identifique NOVOS personagens, sugira RELACIONAMENTOS e detecte EVOLUÇÕES de r
       parsed = JSON.parse(jsonMatch ? jsonMatch[0] : jsonStr);
     } catch {
       console.error("Failed to parse:", content);
-      parsed = { new_characters: [], suggested_relationships: [], suggested_evolutions: [] };
+      parsed = { new_characters: [], suggested_relationships: [], suggested_evolutions: [], suggested_power_evolutions: [] };
     }
 
     parsed.new_characters = parsed.new_characters || [];
     parsed.suggested_relationships = parsed.suggested_relationships || [];
     parsed.suggested_evolutions = parsed.suggested_evolutions || [];
+    parsed.suggested_power_evolutions = parsed.suggested_power_evolutions || [];
 
     // Filter out duplicate relationships
     if (existingRelationships?.length && parsed.suggested_relationships.length) {
@@ -167,6 +193,18 @@ Identifique NOVOS personagens, sugira RELACIONAMENTOS e detecte EVOLUÇÕES de r
       });
     } else {
       parsed.suggested_evolutions = [];
+    }
+
+    // Validate power evolutions against known character powers
+    if (characterPowers?.length && parsed.suggested_power_evolutions.length) {
+      parsed.suggested_power_evolutions = parsed.suggested_power_evolutions.filter((pe: any) => {
+        return characterPowers.some((cp: any) =>
+          cp.name === pe.characterName &&
+          (cp.powers || []).some((p: any) => p.name === pe.powerName)
+        );
+      });
+    } else {
+      parsed.suggested_power_evolutions = [];
     }
 
     return new Response(JSON.stringify(parsed), {
