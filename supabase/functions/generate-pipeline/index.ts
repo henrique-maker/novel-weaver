@@ -623,6 +623,43 @@ function buildCharacterProfiles(characterProfiles?: any[]): string {
   }).join("\n\n---\n\n");
 }
 
+const RELATIONSHIP_DYNAMICS: Record<string, string> = {
+  ally: "confiança, cooperação natural, preocupação mútua — mas aliados podem ter desacordos sobre COMO agir",
+  rival: "TENSÃO COMPETITIVA constante, medição de forças, provocações veladas ou abertas, respeito grudado com orgulho",
+  mentor: "autoridade natural, ensinamentos entre linhas, expectativas (às vezes pesadas), dinâmica de respeito assimétrico",
+  student: "busca por aprovação, frustração com limites, admiração (às vezes conflitante), esforço para provar valor",
+  enemy: "HOSTILIDADE visceral, ameaça permanente, diálogos carregados de veneno e promessas de destruição",
+  lover: "intimidade, vulnerabilidade, tensão romântica/sexual, medo de perda, linguagem corporal carregada",
+  family: "laços profundos, obrigação emocional, conflitos familiares únicos (culpa, expectativa, sacrifício)",
+  neutral: "distância formal, avaliação mútua cautelosa, potencial para qualquer direção",
+};
+
+function buildRelationshipContext(characterRelationships?: any[]): string {
+  if (!characterRelationships?.length) return "";
+
+  const lines = characterRelationships.map((r: any) => {
+    const dynamics = RELATIONSHIP_DYNAMICS[r.type] || "dinâmica indefinida";
+    const desc = r.description ? ` — "${r.description}"` : "";
+    return `• **${r.from}** ↔ **${r.to}** [${r.type.toUpperCase()}]: ${dynamics}${desc}`;
+  });
+
+  return `\n\n🔗 MAPA DE RELACIONAMENTOS (OBRIGATÓRIO nas interações)
+═══════════════════════════════════════════════════════════════════════════════
+
+⚠️ REGRA CRÍTICA: Quando dois personagens interagem, o TOM, SUBTEXTO e TENSÃO 
+da cena DEVEM refletir o relacionamento entre eles. Exemplos:
+- Rivais: provocações, competição, orgulho ferido, respeito relutante
+- Inimigos: hostilidade, ameaças, violência latente ou explícita
+- Mentores/Alunos: autoridade, frustração, expectativa, crescimento
+- Amantes: vulnerabilidade, toque, medo de perda, intimidade
+
+RELACIONAMENTOS DEFINIDOS:
+${lines.join("\n")}
+
+Aplique essas dinâmicas em CADA interação entre esses personagens.
+Não quebre a dinâmica — evolua-a gradualmente conforme a narrativa pedir.`;
+}
+
 function calculateBlocks(totalTokens: number, tokensPerBlock: number): number {
   return Math.max(1, Math.ceil(totalTokens / tokensPerBlock));
 }
@@ -671,6 +708,7 @@ serve(async (req) => {
       skipPlanning = false,
       autoApprove = false,
       characterProfiles,
+      characterRelationships,
       analysisOnly = false,
       textToAnalyze,
     } = await req.json();
@@ -686,6 +724,7 @@ serve(async (req) => {
     const contextStr = buildContextString(storyContext);
     const historyStr = buildHistoryContext(previousMessages);
     const profilesStr = buildCharacterProfiles(characterProfiles);
+    const relationshipsStr = buildRelationshipContext(characterRelationships);
 
     const stream = new ReadableStream({
       async start(controller) {
@@ -745,7 +784,7 @@ serve(async (req) => {
               currentBlock: 0
             });
             
-            const planPrompt = `${userMessage}${contextStr}${historyStr}`;
+            const planPrompt = `${userMessage}${contextStr}${historyStr}${relationshipsStr}`;
             
             const planParts: string[] = [];
             
@@ -878,7 +917,7 @@ Responda APENAS com a estrutura planejada para esta parte. Máximo 400 palavras.
               ? `\n\n## TEXTO ANTERIOR (continue EXATAMENTE daqui):\n...${previousBlockText.slice(-800)}` 
               : "";
             
-            const blockPrompt = `## PLANO PARA ESTE BLOCO:\n\n${blockPlan}\n\n---\n\n## PEDIDO ORIGINAL:\n${userMessage}${contextStr}${historyStr}${continuationContext}\n\n---\n\n## LEMBRETE:\n- Este é o bloco ${blockNum} de ${numBlocks}\n- Escreva ~${(blockTokens / 1400).toFixed(1)} páginas\n- Siga FIELMENTE o pedido do usuário`;
+            const blockPrompt = `## PLANO PARA ESTE BLOCO:\n\n${blockPlan}\n\n---\n\n## PEDIDO ORIGINAL:\n${userMessage}${contextStr}${historyStr}${relationshipsStr}${continuationContext}\n\n---\n\n## LEMBRETE:\n- Este é o bloco ${blockNum} de ${numBlocks}\n- Escreva ~${(blockTokens / 1400).toFixed(1)} páginas\n- Siga FIELMENTE o pedido do usuário`;
             
             let blockText = "";
             let retries = 0;

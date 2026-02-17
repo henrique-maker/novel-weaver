@@ -16,6 +16,8 @@ interface UsePipelineOptions {
   maxTokens?: number;
   tokensPerBlock?: number;
   autoApprove?: boolean;
+  characterProfiles?: any[];
+  characterRelationships?: any[];
   onStageChange?: (stage: PipelineStage, log: string) => void;
   onComplete?: (result: { plan: string; draft: string; finalText: string }) => void;
   onPlanReady?: (plan: string) => void;
@@ -303,6 +305,8 @@ export function useGenerationPipeline() {
             approvedPlan,
             skipPlanning,
             autoApprove: options.autoApprove || false,
+            characterProfiles: options.characterProfiles,
+            characterRelationships: options.characterRelationships,
           }),
           signal: abortRef.current.signal,
         });

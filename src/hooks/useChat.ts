@@ -22,9 +22,10 @@ interface UseChatOptions {
   initialMessages?: Message[];
   storyContext?: StoryContext;
   characterProfiles?: any[];
+  characterRelationships?: any[];
   onMessagesChange?: (messages: Message[]) => void;
-  updateInterval?: number; // ms between UI updates (default 60)
-  maxTokens?: number;      // max tokens for response (default 4000)
+  updateInterval?: number;
+  maxTokens?: number;
 }
 
 type StreamState = {
@@ -36,6 +37,7 @@ export function useChat({
   initialMessages = [],
   storyContext,
   characterProfiles,
+  characterRelationships,
   onMessagesChange,
   updateInterval = 60,
   maxTokens = 4000,
@@ -61,6 +63,7 @@ export function useChat({
   }, [maxTokens]);
   const storyContextRef = useRef(storyContext);
   const characterProfilesRef = useRef(characterProfiles);
+  const characterRelationshipsRef = useRef(characterRelationships);
 
   // Sync refs
   useEffect(() => {
@@ -74,6 +77,10 @@ export function useChat({
   useEffect(() => {
     characterProfilesRef.current = characterProfiles;
   }, [characterProfiles]);
+
+  useEffect(() => {
+    characterRelationshipsRef.current = characterRelationships;
+  }, [characterRelationships]);
 
   // Notify parent of changes
   useEffect(() => {
@@ -168,6 +175,7 @@ export function useChat({
           storyContext: storyContextRef.current,
           maxTokens: maxTokensRef.current,
           characterProfiles: characterProfilesRef.current,
+          characterRelationships: characterRelationshipsRef.current,
         }),
       });
 
