@@ -51,20 +51,94 @@ Responda APENAS com um JSON válido no seguinte formato:
 - Se não conhecer uma referência, baseie-se no nome e contexto fornecido
 - Responda APENAS o JSON, sem markdown ou explicações`;
 
+const REGEN_FIELD_PROMPT = `Você é um especialista em construção de personagens para Light Novels e ficção.
+
+O usuário já tem um personagem parcialmente definido e quer REGENERAR UM CAMPO ESPECÍFICO do arquétipo.
+
+## INSTRUÇÕES
+- Mantenha coerência com os outros campos existentes do personagem
+- Gere algo DIFERENTE e MELHOR do que o valor atual
+- Seja criativo mas consistente com o perfil geral
+- Responda APENAS com JSON válido
+
+## CAMPOS REGENERÁVEIS E FORMATOS
+
+Se o campo for "archetype":
+{ "archetype": "Nova descrição do arquétipo em 2-3 parágrafos" }
+
+Se for "personality":
+{ "personality": "Novos traços de personalidade (3-5 traços)" }
+
+Se for "voiceStyle":
+{ "voiceStyle": "Novo estilo de voz" }
+
+Se for "speechPatterns":
+{ "speechPatterns": "Novos padrões de fala" }
+
+Se for "motivations":
+{ "motivations": "Novas motivações" }
+
+Se for "backstory":
+{ "backstory_suggestion": "Nova backstory (2-3 frases)" }
+
+Se for "powers":
+{ "suggested_powers": [{ "name": "...", "type": "offensive|defensive|support|passive|special", "description": "...", "limitations": "...", "cost": "...", "evolution": "..." }] }
+
+Responda APENAS o JSON do campo solicitado, sem markdown.`;
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { characterName, references, description, role, existingContext } = await req.json();
+    const { characterName, references, description, role, existingContext, regenerateField, currentProfile } = await req.json();
     
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {
       throw new Error("LOVABLE_API_KEY is not configured");
     }
 
-    const userPrompt = `Crie um arquétipo para o seguinte personagem:
+    let systemPrompt: string;
+    let userPrompt: string;
+
+    if (regenerateField && currentProfile) {
+      // Field-specific regeneration
+      systemPrompt = REGEN_FIELD_PROMPT;
+      
+      const profileSummary = `Nome: ${currentProfile.name || characterName}
+Papel: ${currentProfile.role || role || "protagonista"}
+Referências: ${currentProfile.archetypeReferences || references || "Nenhuma"}
+Arquétipo atual: ${currentProfile.archetype || "N/A"}
+Personalidade atual: ${currentProfile.personality || "N/A"}
+Voz atual: ${currentProfile.voiceStyle || "N/A"}
+Padrões de fala atuais: ${currentProfile.speechPatterns || "N/A"}
+Motivações atuais: ${currentProfile.motivations || "N/A"}
+Backstory atual: ${currentProfile.backstory || "N/A"}
+Poderes atuais: ${(currentProfile.powers || []).map((p: any) => p.name).join(", ") || "Nenhum"}`;
+
+      const fieldLabels: Record<string, string> = {
+        archetype: "Arquétipo (descrição completa)",
+        personality: "Personalidade (traços)",
+        voiceStyle: "Estilo de voz",
+        speechPatterns: "Padrões de fala",
+        motivations: "Motivações",
+        backstory: "Backstory",
+        powers: "Poderes e habilidades",
+      };
+
+      userPrompt = `Perfil atual do personagem:
+${profileSummary}
+
+${existingContext ? `Contexto do mundo:\n${existingContext}` : ""}
+
+REGENERE APENAS o campo: **${fieldLabels[regenerateField] || regenerateField}**
+
+Gere algo diferente e melhor que o valor atual, mantendo coerência com o resto do perfil.`;
+    } else {
+      // Full archetype generation
+      systemPrompt = ARCHETYPE_PROMPT;
+      userPrompt = `Crie um arquétipo para o seguinte personagem:
 
 **Nome:** ${characterName || "A definir"}
 **Papel na história:** ${role || "protagonista"}
@@ -74,6 +148,7 @@ serve(async (req) => {
 ${existingContext ? `**Contexto do mundo:**\n${existingContext}` : ""}
 
 Gere o arquétipo completo em JSON.`;
+    }
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -82,16 +157,28 @@ Gere o arquétipo completo em JSON.`;
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "openai/gpt-5",
+        model: regenerateField ? "google/gemini-2.5-flash" : "openai/gpt-5",
         messages: [
-          { role: "system", content: ARCHETYPE_PROMPT },
+          { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
         ],
-        max_completion_tokens: 3000,
+        max_completion_tokens: regenerateField === "powers" ? 2000 : (regenerateField ? 800 : 3000),
       }),
     });
 
     if (!response.ok) {
+      if (response.status === 429) {
+        return new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
+          status: 429,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (response.status === 402) {
+        return new Response(JSON.stringify({ error: "Payment required" }), {
+          status: 402,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
       const err = await response.text();
       console.error("AI error:", response.status, err);
       throw new Error(`AI error: ${response.status}`);
@@ -100,11 +187,11 @@ Gere o arquétipo completo em JSON.`;
     const data = await response.json();
     const content = data.choices?.[0]?.message?.content || "";
     
-    // Parse JSON from response (handle markdown code blocks)
     let parsed;
     try {
       const jsonStr = content.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-      parsed = JSON.parse(jsonStr);
+      const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
+      parsed = JSON.parse(jsonMatch ? jsonMatch[0] : jsonStr);
     } catch {
       console.error("Failed to parse AI response as JSON:", content);
       throw new Error("Resposta da IA não é JSON válido");

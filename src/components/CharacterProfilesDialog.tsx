@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { User, Plus, Trash2, Pencil, Save, X, Sparkles, Sword, Loader2, ChevronDown, TrendingUp, History } from "lucide-react";
+import { User, Plus, Trash2, Pencil, Save, X, Sparkles, Sword, Loader2, ChevronDown, TrendingUp, History, RefreshCw } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/hooks/use-toast";
@@ -217,6 +217,7 @@ export function CharacterProfilesDialog({
   const [isGenerating, setIsGenerating] = useState(false);
   const [showArchetype, setShowArchetype] = useState(false);
   const [showPowers, setShowPowers] = useState(false);
+  const [regeneratingField, setRegeneratingField] = useState<string | null>(null);
 
   const startEdit = (profile: CharacterProfile) => {
     setEditingId(profile.id);
@@ -312,6 +313,63 @@ export function CharacterProfilesDialog({
       toast({ variant: "destructive", title: "Erro ao gerar arquétipo" });
     } finally {
       setIsGenerating(false);
+    }
+  };
+
+  const handleRegenerateField = async (field: string) => {
+    if (!editForm.name.trim()) {
+      toast({ variant: "destructive", title: "Preencha o nome primeiro" });
+      return;
+    }
+    setRegeneratingField(field);
+    try {
+      const resp = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/build-archetype`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+          },
+          body: JSON.stringify({
+            characterName: editForm.name,
+            references: editForm.archetypeReferences,
+            role: editForm.role,
+            regenerateField: field,
+            currentProfile: editForm,
+          }),
+        }
+      );
+      if (!resp.ok) throw new Error("Erro");
+      const data = await resp.json();
+
+      if (field === "powers" && data.suggested_powers?.length) {
+        setEditForm(prev => ({
+          ...prev,
+          powers: data.suggested_powers.map((p: any) => ({
+            name: p.name || "", type: p.type || "offensive",
+            description: p.description || "", limitations: p.limitations || "",
+            cost: p.cost || "", evolution: p.evolution || "",
+            level: 1, currentForm: "Base",
+            forms: [{ name: "Base", description: "Forma inicial", unlocked: true }],
+            evolutionHistory: [],
+          })),
+        }));
+      } else if (field === "backstory" && data.backstory_suggestion) {
+        setEditForm(prev => ({ ...prev, backstory: data.backstory_suggestion }));
+      } else if (data[field]) {
+        setEditForm(prev => ({ ...prev, [field]: data[field] }));
+      }
+
+      const fieldLabels: Record<string, string> = {
+        archetype: "Arquétipo", personality: "Personalidade", voiceStyle: "Estilo de voz",
+        speechPatterns: "Padrões de fala", motivations: "Motivações", backstory: "Backstory", powers: "Poderes",
+      };
+      toast({ title: `${fieldLabels[field] || field} regenerado!` });
+    } catch {
+      toast({ variant: "destructive", title: "Erro ao regenerar campo" });
+    } finally {
+      setRegeneratingField(null);
     }
   };
 
@@ -424,29 +482,60 @@ export function CharacterProfilesDialog({
         </CollapsibleTrigger>
         <CollapsibleContent className="space-y-2 mt-2">
           <div>
-            <Label className="text-xs">Arquétipo</Label>
+            <div className="flex items-center justify-between">
+              <Label className="text-xs">Arquétipo</Label>
+              <Button variant="ghost" size="sm" className="h-5 px-1.5 text-[10px] gap-1 text-muted-foreground hover:text-primary" onClick={() => handleRegenerateField("archetype")} disabled={regeneratingField !== null}>
+                {regeneratingField === "archetype" ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                Regenerar
+              </Button>
+            </div>
             <Textarea value={editForm.archetype} onChange={(e) => setEditForm({ ...editForm, archetype: e.target.value })} rows={3} placeholder="Descrição do arquétipo..." />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <Label className="text-xs">Personalidade</Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs">Personalidade</Label>
+                <Button variant="ghost" size="sm" className="h-5 px-1.5 text-[10px] gap-1 text-muted-foreground hover:text-primary" onClick={() => handleRegenerateField("personality")} disabled={regeneratingField !== null}>
+                  {regeneratingField === "personality" ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                </Button>
+              </div>
               <Input value={editForm.personality} onChange={(e) => setEditForm({ ...editForm, personality: e.target.value })} />
             </div>
             <div>
-              <Label className="text-xs">Estilo de Fala</Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs">Estilo de Fala</Label>
+                <Button variant="ghost" size="sm" className="h-5 px-1.5 text-[10px] gap-1 text-muted-foreground hover:text-primary" onClick={() => handleRegenerateField("voiceStyle")} disabled={regeneratingField !== null}>
+                  {regeneratingField === "voiceStyle" ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                </Button>
+              </div>
               <Input value={editForm.voiceStyle} onChange={(e) => setEditForm({ ...editForm, voiceStyle: e.target.value })} />
             </div>
           </div>
           <div>
-            <Label className="text-xs">Padrões de Fala</Label>
+            <div className="flex items-center justify-between">
+              <Label className="text-xs">Padrões de Fala</Label>
+              <Button variant="ghost" size="sm" className="h-5 px-1.5 text-[10px] gap-1 text-muted-foreground hover:text-primary" onClick={() => handleRegenerateField("speechPatterns")} disabled={regeneratingField !== null}>
+                {regeneratingField === "speechPatterns" ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+              </Button>
+            </div>
             <Input value={editForm.speechPatterns} onChange={(e) => setEditForm({ ...editForm, speechPatterns: e.target.value })} />
           </div>
           <div>
-            <Label className="text-xs">Motivações</Label>
+            <div className="flex items-center justify-between">
+              <Label className="text-xs">Motivações</Label>
+              <Button variant="ghost" size="sm" className="h-5 px-1.5 text-[10px] gap-1 text-muted-foreground hover:text-primary" onClick={() => handleRegenerateField("motivations")} disabled={regeneratingField !== null}>
+                {regeneratingField === "motivations" ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+              </Button>
+            </div>
             <Textarea value={editForm.motivations} onChange={(e) => setEditForm({ ...editForm, motivations: e.target.value })} rows={2} />
           </div>
           <div>
-            <Label className="text-xs">Backstory</Label>
+            <div className="flex items-center justify-between">
+              <Label className="text-xs">Backstory</Label>
+              <Button variant="ghost" size="sm" className="h-5 px-1.5 text-[10px] gap-1 text-muted-foreground hover:text-primary" onClick={() => handleRegenerateField("backstory")} disabled={regeneratingField !== null}>
+                {regeneratingField === "backstory" ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+              </Button>
+            </div>
             <Textarea value={editForm.backstory} onChange={(e) => setEditForm({ ...editForm, backstory: e.target.value })} rows={2} />
           </div>
         </CollapsibleContent>
@@ -454,11 +543,19 @@ export function CharacterProfilesDialog({
 
       {/* Collapsible Powers */}
       <Collapsible open={showPowers} onOpenChange={setShowPowers}>
-        <CollapsibleTrigger className="flex items-center gap-2 w-full text-xs font-medium text-yellow-400 hover:underline">
-          <Sword className="w-3 h-3" />
-          <ChevronDown className={cn("w-3 h-3 transition-transform", showPowers && "rotate-180")} />
-          Poderes & Habilidades ({editForm.powers?.length || 0})
-        </CollapsibleTrigger>
+        <div className="flex items-center gap-2 w-full">
+          <CollapsibleTrigger className="flex items-center gap-2 flex-1 text-xs font-medium text-yellow-400 hover:underline">
+            <Sword className="w-3 h-3" />
+            <ChevronDown className={cn("w-3 h-3 transition-transform", showPowers && "rotate-180")} />
+            Poderes & Habilidades ({editForm.powers?.length || 0})
+          </CollapsibleTrigger>
+          {(editForm.powers?.length || 0) > 0 && (
+            <Button variant="ghost" size="sm" className="h-5 px-1.5 text-[10px] gap-1 text-muted-foreground hover:text-primary" onClick={() => handleRegenerateField("powers")} disabled={regeneratingField !== null}>
+              {regeneratingField === "powers" ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+              Regenerar todos
+            </Button>
+          )}
+        </div>
         <CollapsibleContent className="space-y-2 mt-2">
           {(editForm.powers || []).map((power, i) => (
             <div key={i} className="border border-border rounded p-2 space-y-2 bg-muted/30">
