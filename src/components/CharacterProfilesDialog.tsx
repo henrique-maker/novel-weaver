@@ -7,7 +7,8 @@ import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { User, Plus, Trash2, Pencil, Save, X, Sparkles, Sword, Loader2, ChevronDown, TrendingUp, History, RefreshCw } from "lucide-react";
+import { User, Plus, Trash2, Pencil, Save, X, Sparkles, Sword, Loader2, ChevronDown, TrendingUp, History, RefreshCw, GitBranch } from "lucide-react";
+import { PowerEvolutionTree } from "@/components/PowerEvolutionTree";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/hooks/use-toast";
@@ -218,6 +219,7 @@ export function CharacterProfilesDialog({
   const [showArchetype, setShowArchetype] = useState(false);
   const [showPowers, setShowPowers] = useState(false);
   const [regeneratingField, setRegeneratingField] = useState<string | null>(null);
+  const [treeOpen, setTreeOpen] = useState<{ power: CharacterPower; charName: string } | null>(null);
 
   const startEdit = (profile: CharacterProfile) => {
     setEditingId(profile.id);
@@ -621,6 +623,15 @@ export function CharacterProfilesDialog({
                   power={power}
                   onEvolve={(change, desc, newForm) => handleEvolvePower(i, change, desc, newForm)}
                 />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 px-2 text-[10px] gap-1 text-primary/70 hover:text-primary"
+                  onClick={() => setTreeOpen({ power, charName: editForm.name })}
+                >
+                  <GitBranch className="w-3 h-3" />
+                  Árvore
+                </Button>
                 <Popover>
                   <PopoverTrigger asChild>
                     <Button variant="ghost" size="sm" className="h-6 px-2 text-[10px] gap-1 text-muted-foreground">
@@ -702,7 +713,12 @@ export function CharacterProfilesDialog({
                       {profile.powers?.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1">
                           {profile.powers.map((p, i) => (
-                            <Badge key={i} variant="secondary" className="text-xs gap-1">
+                            <Badge
+                              key={i}
+                              variant="secondary"
+                              className="text-xs gap-1 cursor-pointer hover:bg-secondary/80"
+                              onClick={() => setTreeOpen({ power: p, charName: profile.name })}
+                            >
                               <Sword className="w-3 h-3" />
                               {p.name}
                               <span className="text-primary font-semibold">Nv.{p.level || 1}</span>
@@ -752,6 +768,15 @@ export function CharacterProfilesDialog({
           )}
         </DialogFooter>
       </DialogContent>
+
+      {treeOpen && (
+        <PowerEvolutionTree
+          open={!!treeOpen}
+          onOpenChange={(v) => !v && setTreeOpen(null)}
+          power={treeOpen.power}
+          characterName={treeOpen.charName}
+        />
+      )}
     </Dialog>
   );
 }
