@@ -1089,6 +1089,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
               onExportConversationPdf={handleExportConversationPdf}
               onExportConversationTxt={handleExportConversationTxt}
               onOpenReadingControls={() => setShowReadingControls(true)}
+              onOpenSceneDirector={() => setSceneDirectorOpen(true)}
               hasMessages={messages.length > 0}
               disabled={isLoading || pipeline.isRunning}
             />

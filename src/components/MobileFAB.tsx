@@ -19,6 +19,7 @@ import {
   Settings2,
   BookOpen,
   MessageSquare,
+  Wand2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +33,7 @@ interface MobileFABProps {
   onExportConversationPdf: () => void;
   onExportConversationTxt: () => void;
   onOpenReadingControls: () => void;
+  onOpenSceneDirector?: () => void;
   hasMessages: boolean;
   disabled?: boolean;
 }
@@ -46,6 +48,7 @@ export function MobileFAB({
   onExportConversationPdf,
   onExportConversationTxt,
   onOpenReadingControls,
+  onOpenSceneDirector,
   hasMessages,
   disabled,
 }: MobileFABProps) {
@@ -83,6 +86,12 @@ export function MobileFAB({
                 <Copy className="w-4 h-4" />
                 Copiar Último
               </DropdownMenuItem>
+              {onOpenSceneDirector && (
+                <DropdownMenuItem onClick={onOpenSceneDirector} className="gap-2">
+                  <Wand2 className="w-4 h-4" />
+                  Diretor de Cena
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               
               {/* Export submenu */}
