@@ -23,6 +23,7 @@ import { GenerationPipeline } from "@/components/GenerationPipeline";
 import { PlanPreviewDialog } from "@/components/PlanPreviewDialog";
 import { CharacterProfilesDialog, CharacterProfile } from "@/components/CharacterProfilesDialog";
 import { NewStoryWizard } from "@/components/NewStoryWizard";
+import { SceneDirectorDialog, SceneSkeleton } from "@/components/SceneDirectorDialog";
 import { PipelineAnalysisDialog } from "@/components/PipelineAnalysisDialog";
 import { RelationshipGraphDialog, CharacterRelationship, RelationshipHistoryEntry } from "@/components/RelationshipGraphDialog";
 import { NewCharacterDetector, SuggestedEvolution } from "@/components/NewCharacterDetector";
@@ -35,7 +36,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Loader2, FastForward, Sparkles, Maximize2, Minimize2, Smartphone, Monitor, Save } from "lucide-react";
+import { Loader2, FastForward, Sparkles, Maximize2, Minimize2, Smartphone, Monitor, Save, Wand2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { StoryContextData, ContextItem } from "@/components/StoryContextSection";
 import { exportToTxt, exportToPdf, exportApprovedChaptersPdf, exportConversationHistoryPdf, exportConversationHistoryTxt } from "@/utils/exportStory";
@@ -64,6 +65,7 @@ const Index = () => {
   const [pipelineAnalysisOpen, setPipelineAnalysisOpen] = useState(false);
   const [relationshipGraphOpen, setRelationshipGraphOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [sceneDirectorOpen, setSceneDirectorOpen] = useState(false);
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
   const [usePipeline, setUsePipeline] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
@@ -377,6 +379,32 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
     if (assistantMessages.length === 0) return "";
     return assistantMessages[assistantMessages.length - 1].content;
   }, [messages]);
+
+  const handleSceneDirectorGenerate = useCallback((skeleton: SceneSkeleton, customPrompt: string) => {
+    if (!currentStory) return;
+    
+    // Add user message describing the scene
+    const userMsg: Message = { role: "user", content: `🎬 [Diretor de Cena] ${skeleton.sceneTitle}\n\n${customPrompt}` };
+    const newMessages = [...messages, userMsg];
+    setMessages(newMessages);
+    pendingMessagesRef.current = newMessages;
+    
+    // Run pipeline with the skeleton as approved plan (skip planning)
+    pipeline.runPipeline(`Escreva a cena: ${skeleton.sceneTitle}`, {
+      storyContext: aiStoryContext,
+      previousMessages: messages,
+      maxTokens: settings.maxTokens,
+      tokensPerBlock: settings.tokensPerBlock,
+      autoApprove: true,
+      characterProfiles: currentStory?.character_profiles || [],
+      characterRelationships: currentStory?.character_relationships || [],
+      onComplete: (result) => {
+        const assistantMsg: Message = { role: "assistant", content: result.finalText };
+        setMessages([...pendingMessagesRef.current, assistantMsg]);
+        toast({ title: "Cena gerada!", description: `"${skeleton.sceneTitle}" — Pipeline completo.` });
+      },
+    });
+  }, [currentStory, aiStoryContext, messages, settings.maxTokens, settings.tokensPerBlock, pipeline, setMessages]);
 
   const handleContextChange = useCallback((ctx: StoryContextData) => {
     setStoryContext(ctx);
@@ -991,19 +1019,32 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
                 />
               )}
 
-              {/* Pipeline toggle - hide on mobile, use FAB instead */}
+              {/* Pipeline toggle & Scene Director - hide on mobile */}
               {!mobileMode && (
-                <div className="flex items-center justify-end gap-2 text-xs">
-                  <Switch
-                    id="pipeline-mode"
-                    checked={usePipeline}
-                    onCheckedChange={setUsePipeline}
-                    disabled={isLoading || pipeline.isRunning}
-                  />
-                  <Label htmlFor="pipeline-mode" className="text-muted-foreground flex items-center gap-1 cursor-pointer">
-                    <Sparkles className="w-3 h-3" />
-                    Modo Pipeline (planejar → escrever → revisar)
-                  </Label>
+                <div className="flex items-center justify-end gap-3 text-xs">
+                  {currentStory && !isLoading && !pipeline.isRunning && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSceneDirectorOpen(true)}
+                      className="gap-1.5 h-7 text-xs border-primary/30 text-primary hover:bg-primary/10"
+                    >
+                      <Wand2 className="w-3 h-3" />
+                      Diretor de Cena
+                    </Button>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      id="pipeline-mode"
+                      checked={usePipeline}
+                      onCheckedChange={setUsePipeline}
+                      disabled={isLoading || pipeline.isRunning}
+                    />
+                    <Label htmlFor="pipeline-mode" className="text-muted-foreground flex items-center gap-1 cursor-pointer">
+                      <Sparkles className="w-3 h-3" />
+                      Modo Pipeline
+                    </Label>
+                  </div>
                 </div>
               )}
 
@@ -1110,6 +1151,16 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
         open={wizardOpen}
         onOpenChange={setWizardOpen}
         onComplete={handleWizardComplete}
+      />
+      <SceneDirectorDialog
+        open={sceneDirectorOpen}
+        onOpenChange={setSceneDirectorOpen}
+        storyContext={aiStoryContext}
+        rawContext={storyContext}
+        characterProfiles={currentStory?.character_profiles || []}
+        characterRelationships={currentStory?.character_relationships || []}
+        lastChapterSnippet={getLastChapterText()}
+        onStartGeneration={handleSceneDirectorGenerate}
       />
       <RelationshipGraphDialog
         open={relationshipGraphOpen}
