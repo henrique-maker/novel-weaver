@@ -8,6 +8,7 @@ import { useSwipeGesture } from "@/hooks/useSwipeGesture";
 import { useMobileSettings } from "@/hooks/useMobileSettings";
 import { useKeyboardVisible } from "@/hooks/useKeyboardVisible";
 import { usePWAUpdate } from "@/hooks/usePWAUpdate";
+import { useSavedSkeletons } from "@/hooks/useSavedSkeletons";
 import { ChatMessage } from "@/components/ChatMessage";
 import { ChatInput } from "@/components/ChatInput";
 import { ChatHeader } from "@/components/ChatHeader";
@@ -55,6 +56,7 @@ const Index = () => {
   const { stories, currentStory, loading: storiesLoading, createStory, updateStory, deleteStory, loadStory, setCurrentStory } = useStories();
   const { settings, setTypingSpeed, setMaxTokens, setDisplayMode, setAutoApprovePlan, setTokensPerBlock, getUpdateInterval } = useSettings();
   const pipeline = useGenerationPipeline();
+  const savedSkeletonsHook = useSavedSkeletons(currentStory?.id);
 
   const [storyContext, setStoryContext] = useState<StoryContextData>(EMPTY_CONTEXT);
   const [editingStory, setEditingStory] = useState<Story | null>(null);
@@ -1161,6 +1163,9 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
         characterRelationships={currentStory?.character_relationships || []}
         lastChapterSnippet={getLastChapterText()}
         onStartGeneration={handleSceneDirectorGenerate}
+        savedSkeletons={savedSkeletonsHook.skeletons}
+        onSaveSkeleton={(title, skeleton, config) => savedSkeletonsHook.saveSkeleton(title, skeleton, config)}
+        onDeleteSkeleton={savedSkeletonsHook.deleteSkeleton}
       />
       <RelationshipGraphDialog
         open={relationshipGraphOpen}

@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { format } from "date-fns";
 import {
   Dialog,
   DialogContent,
@@ -39,12 +40,16 @@ import {
   Trash2,
   Plus,
   GripVertical,
+  Save,
+  FolderOpen,
+  Clock,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { StoryContext } from "@/hooks/useChat";
 import { CharacterProfile } from "@/components/CharacterProfilesDialog";
 import { StoryContextData } from "@/components/StoryContextSection";
+import type { SavedSkeleton } from "@/hooks/useSavedSkeletons";
 
 // ═══════════════════════════════════════════════════════════════
 // TYPES
@@ -114,6 +119,9 @@ interface SceneDirectorDialogProps {
   characterRelationships?: any[];
   lastChapterSnippet?: string;
   onStartGeneration: (skeleton: SceneSkeleton, customPrompt: string) => void;
+  savedSkeletons?: SavedSkeleton[];
+  onSaveSkeleton?: (title: string, skeleton: SceneSkeleton, sceneConfig?: any) => void;
+  onDeleteSkeleton?: (id: string) => void;
 }
 
 const STEPS = [
@@ -173,9 +181,14 @@ export function SceneDirectorDialog({
   characterRelationships,
   lastChapterSnippet,
   onStartGeneration,
+  savedSkeletons = [],
+  onSaveSkeleton,
+  onDeleteSkeleton,
 }: SceneDirectorDialogProps) {
   const [step, setStep] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  const [showSaved, setShowSaved] = useState(false);
+  const [saveTitle, setSaveTitle] = useState("");
 
   // Step 0: Suggestions
   const [suggestions, setSuggestions] = useState<SceneSuggestion[]>([]);
@@ -332,6 +345,39 @@ export function SceneDirectorDialog({
     setSkeleton(null);
     setEditingBeatIndex(null);
     setAdditionalNotes("");
+    setShowSaved(false);
+    setSaveTitle("");
+  };
+
+  const handleSaveSkeleton = () => {
+    if (!skeleton || !onSaveSkeleton) return;
+    const title = saveTitle.trim() || skeleton.sceneTitle || "Esqueleto sem título";
+    onSaveSkeleton(title, skeleton, {
+      title: sceneTitle,
+      type: sceneType,
+      tension: sceneTension,
+      characters: sceneCharacters,
+      conflict: sceneConflict,
+      emotionalTone: sceneEmotionalTone,
+    });
+    setSaveTitle("");
+  };
+
+  const handleLoadSkeleton = (saved: SavedSkeleton) => {
+    setSkeleton(saved.skeleton);
+    if (saved.scene_config) {
+      setSceneTitle(saved.scene_config.title || saved.skeleton.sceneTitle || "");
+      setSceneType(saved.scene_config.type || "dramatic");
+      setSceneTension(saved.scene_config.tension || "medium");
+      setSceneCharacters(saved.scene_config.characters || []);
+      setSceneConflict(saved.scene_config.conflict || "");
+      setSceneEmotionalTone(saved.scene_config.emotionalTone || "");
+    } else {
+      setSceneTitle(saved.skeleton.sceneTitle || "");
+    }
+    setShowSaved(false);
+    setStep(2);
+    toast({ title: "Esqueleto carregado", description: `"${saved.title}" pronto para edição.` });
   };
 
   const toggleCharacter = (name: string) => {
@@ -607,11 +653,70 @@ export function SceneDirectorDialog({
                     </Badge>
                   </div>
                 </div>
-                <Button variant="ghost" size="sm" onClick={generateSkeleton} disabled={isLoading} className="gap-1 text-xs">
-                  <RefreshCw className={cn("w-3 h-3", isLoading && "animate-spin")} />
-                  Regenerar
-                </Button>
+                <div className="flex items-center gap-1">
+                  {onSaveSkeleton && (
+                    <Button variant="ghost" size="sm" onClick={() => setShowSaved(!showSaved)} className="gap-1 text-xs">
+                      <FolderOpen className="w-3 h-3" />
+                      {savedSkeletons.length > 0 ? `Salvos (${savedSkeletons.length})` : "Salvos"}
+                    </Button>
+                  )}
+                  <Button variant="ghost" size="sm" onClick={generateSkeleton} disabled={isLoading} className="gap-1 text-xs">
+                    <RefreshCw className={cn("w-3 h-3", isLoading && "animate-spin")} />
+                    Regenerar
+                  </Button>
+                </div>
               </div>
+
+              {/* Save skeleton bar */}
+              {onSaveSkeleton && (
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={saveTitle}
+                    onChange={(e) => setSaveTitle(e.target.value)}
+                    placeholder={skeleton.sceneTitle || "Nome do esqueleto..."}
+                    className="h-7 text-xs flex-1"
+                    onKeyDown={(e) => e.key === "Enter" && handleSaveSkeleton()}
+                  />
+                  <Button variant="outline" size="sm" onClick={handleSaveSkeleton} className="gap-1 text-xs h-7 shrink-0">
+                    <Save className="w-3 h-3" />
+                    Salvar
+                  </Button>
+                </div>
+              )}
+
+              {/* Saved skeletons list */}
+              {showSaved && savedSkeletons.length > 0 && (
+                <div className="border border-border rounded-lg p-2 space-y-1.5 bg-muted/20">
+                  <h5 className="text-[10px] font-semibold text-muted-foreground uppercase">Esqueletos Salvos</h5>
+                  {savedSkeletons.map((saved) => (
+                    <div
+                      key={saved.id}
+                      className="flex items-center justify-between p-2 rounded-md border border-border hover:border-primary/30 bg-background transition-all"
+                    >
+                      <button
+                        onClick={() => handleLoadSkeleton(saved)}
+                        className="flex-1 text-left"
+                      >
+                        <span className="text-xs font-medium">{saved.title}</span>
+                        <span className="text-[10px] text-muted-foreground ml-2 flex items-center gap-1 inline-flex">
+                          <Clock className="w-2.5 h-2.5" />
+                          {format(new Date(saved.created_at), "dd/MM HH:mm")}
+                        </span>
+                      </button>
+                      {onDeleteSkeleton && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-5 w-5 text-destructive shrink-0"
+                          onClick={() => onDeleteSkeleton(saved.id)}
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {/* Continuity */}
               {skeleton.continuityPoint && (
