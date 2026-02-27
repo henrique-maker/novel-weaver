@@ -17,3 +17,6 @@ verify_jwt = false
 
 [functions.detect-characters]
 verify_jwt = false
+
+[functions.scene-director]
+verify_jwt = false
