@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { format } from "date-fns";
+import { SCENE_TEMPLATES, type SceneTemplate } from "@/components/SceneTemplates";
 import {
   Dialog,
   DialogContent,
@@ -535,11 +536,45 @@ export function SceneDirectorDialog({
               ))}
 
               {suggestions.length === 0 && !isLoading && (
-                <div className="text-center py-8 text-muted-foreground">
+                <div className="text-center py-4 text-muted-foreground">
                   <Lightbulb className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">Clique em "Gerar Sugestões" ou pule para configurar manualmente.</p>
+                  <p className="text-sm">Clique em "Gerar Sugestões" ou escolha um template abaixo.</p>
                 </div>
               )}
+
+              {/* ── Templates de Cena ── */}
+              <div className="space-y-2 pt-2">
+                <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  📋 Templates de Cena
+                </h4>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {SCENE_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      onClick={() => {
+                        setSceneTitle(tpl.config.title);
+                        setSceneType(tpl.config.type);
+                        setSceneTension(tpl.config.tension);
+                        setSceneConflict(tpl.config.conflict);
+                        setSceneEmotionalTone(tpl.config.emotionalTone);
+                        setSceneNotes(tpl.config.notes);
+                        setStep(1);
+                        toast({ title: `Template "${tpl.name}" aplicado`, description: "Ajuste os campos conforme necessário." });
+                      }}
+                      className={cn(
+                        "flex flex-col items-center gap-1.5 p-3 rounded-lg border transition-all text-center hover:scale-[1.02]",
+                        "border-border bg-muted/20 hover:border-primary/40 hover:bg-primary/5"
+                      )}
+                    >
+                      <div className={cn("w-8 h-8 rounded-full flex items-center justify-center border", tpl.color)}>
+                        <tpl.icon className="w-4 h-4" />
+                      </div>
+                      <span className="text-xs font-medium">{tpl.name}</span>
+                      <span className="text-[10px] text-muted-foreground leading-tight line-clamp-2">{tpl.description}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
 
