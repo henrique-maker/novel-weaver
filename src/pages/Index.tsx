@@ -29,6 +29,7 @@ import { SceneDirectorDialog, SceneSkeleton } from "@/components/SceneDirectorDi
 import { PipelineAnalysisDialog } from "@/components/PipelineAnalysisDialog";
 import { RelationshipGraphDialog, CharacterRelationship, RelationshipHistoryEntry } from "@/components/RelationshipGraphDialog";
 import { NewCharacterDetector, SuggestedEvolution } from "@/components/NewCharacterDetector";
+import { WorldDirectorDialog } from "@/components/WorldDirectorDialog";
 import { MobileDrawer, MobileMenuTrigger } from "@/components/MobileDrawer";
 import { MobileFAB } from "@/components/MobileFAB";
 import { MobileReadingControls } from "@/components/MobileReadingControls";
@@ -70,6 +71,7 @@ const Index = () => {
   const [relationshipGraphOpen, setRelationshipGraphOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [sceneDirectorOpen, setSceneDirectorOpen] = useState(false);
+  const [worldDirectorOpen, setWorldDirectorOpen] = useState(false);
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
   const [usePipeline, setUsePipeline] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
@@ -936,7 +938,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
           </header>
           <main className="flex-1 overflow-y-auto scroll-smooth">
             <div className={`mx-auto px-2 md:px-4 transition-all duration-300 ${focusMode ? 'max-w-3xl' : mobileMode ? 'max-w-full px-1' : 'max-w-5xl'}`}>
-              {messages.length === 0 ? <WelcomeScreen onSelectSuggestion={handleSendMessage} /> : (
+              {messages.length === 0 ? <WelcomeScreen onSelectSuggestion={handleSendMessage} onOpenWorldDirector={() => setWorldDirectorOpen(true)} /> : (
                 <div className="py-8 space-y-8">
                   {messages.map((message, index) => {
                     const isLastAssistant = message.role === "assistant" && index === messages.map((m, i) => m.role === "assistant" ? i : -1).filter(i => i !== -1).pop();
@@ -1156,6 +1158,14 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
         open={wizardOpen}
         onOpenChange={setWizardOpen}
         onComplete={handleWizardComplete}
+      />
+      <WorldDirectorDialog
+        open={worldDirectorOpen}
+        onOpenChange={setWorldDirectorOpen}
+        onComplete={(data) => {
+          setWorldDirectorOpen(false);
+          handleWizardComplete(data);
+        }}
       />
       <SceneDirectorDialog
         open={sceneDirectorOpen}

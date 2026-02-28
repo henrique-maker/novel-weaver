@@ -1,4 +1,5 @@
-import { BookOpen, Feather, Sparkles, PenTool } from "lucide-react";
+import { BookOpen, Feather, Sparkles, PenTool, Globe } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const suggestions = [
   {
@@ -17,9 +18,10 @@ const suggestions = [
 
 interface WelcomeScreenProps {
   onSelectSuggestion: (text: string) => void;
+  onOpenWorldDirector?: () => void;
 }
 
-export function WelcomeScreen({ onSelectSuggestion }: WelcomeScreenProps) {
+export function WelcomeScreen({ onSelectSuggestion, onOpenWorldDirector }: WelcomeScreenProps) {
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] px-6 animate-fade-in">
       <div className="relative mb-8">
@@ -33,14 +35,26 @@ export function WelcomeScreen({ onSelectSuggestion }: WelcomeScreenProps) {
         Light Novel Studio
       </h1>
       
-      <p className="text-muted-foreground text-center max-w-md mb-10 leading-relaxed">
+      <p className="text-muted-foreground text-center max-w-md mb-6 leading-relaxed">
         Seu coautor criativo para Light Novels. Descreva cenários, personagens e
         acontecimentos, e eu transformarei suas ideias em narrativa imersiva.
       </p>
 
+      {/* World Director CTA */}
+      {onOpenWorldDirector && (
+        <Button
+          onClick={onOpenWorldDirector}
+          variant="outline"
+          className="gap-2 mb-8 border-primary/40 text-primary hover:bg-primary/10 h-12 px-6"
+        >
+          <Globe className="w-5 h-5" />
+          Diretor de Mundo — Construa sua novel do zero
+        </Button>
+      )}
+
       <div className="w-full max-w-lg space-y-3">
         <p className="text-sm text-muted-foreground/70 text-center mb-4">
-          Comece com uma ideia:
+          Ou comece com uma ideia rápida:
         </p>
         {suggestions.map((suggestion, index) => (
           <button
