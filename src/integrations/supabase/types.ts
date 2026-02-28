@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      custom_scene_templates: {
+        Row: {
+          color: string
+          config: Json
+          created_at: string
+          description: string
+          icon: string
+          id: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          color?: string
+          config?: Json
+          created_at?: string
+          description?: string
+          icon?: string
+          id?: string
+          name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          color?: string
+          config?: Json
+          created_at?: string
+          description?: string
+          icon?: string
+          id?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       saved_skeletons: {
         Row: {
           created_at: string

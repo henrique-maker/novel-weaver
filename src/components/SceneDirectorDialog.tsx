@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import { format } from "date-fns";
 import { SCENE_TEMPLATES, type SceneTemplate } from "@/components/SceneTemplates";
+import type { CustomTemplate } from "@/hooks/useCustomTemplates";
 import {
   Dialog,
   DialogContent,
@@ -44,6 +45,8 @@ import {
   Save,
   FolderOpen,
   Clock,
+  Bookmark,
+  Star,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -123,6 +126,9 @@ interface SceneDirectorDialogProps {
   savedSkeletons?: SavedSkeleton[];
   onSaveSkeleton?: (title: string, skeleton: SceneSkeleton, sceneConfig?: any) => void;
   onDeleteSkeleton?: (id: string) => void;
+  customTemplates?: CustomTemplate[];
+  onSaveCustomTemplate?: (template: Omit<CustomTemplate, "id" | "created_at" | "updated_at">) => void;
+  onDeleteCustomTemplate?: (id: string) => void;
 }
 
 const STEPS = [
@@ -185,11 +191,17 @@ export function SceneDirectorDialog({
   savedSkeletons = [],
   onSaveSkeleton,
   onDeleteSkeleton,
+  customTemplates = [],
+  onSaveCustomTemplate,
+  onDeleteCustomTemplate,
 }: SceneDirectorDialogProps) {
   const [step, setStep] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [showSaved, setShowSaved] = useState(false);
   const [saveTitle, setSaveTitle] = useState("");
+  const [showSaveTemplate, setShowSaveTemplate] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+  const [templateDesc, setTemplateDesc] = useState("");
 
   // Step 0: Suggestions
   const [suggestions, setSuggestions] = useState<SceneSuggestion[]>([]);
@@ -348,6 +360,9 @@ export function SceneDirectorDialog({
     setAdditionalNotes("");
     setShowSaved(false);
     setSaveTitle("");
+    setShowSaveTemplate(false);
+    setTemplateName("");
+    setTemplateDesc("");
   };
 
   const handleSaveSkeleton = () => {
@@ -362,6 +377,32 @@ export function SceneDirectorDialog({
       emotionalTone: sceneEmotionalTone,
     });
     setSaveTitle("");
+  };
+
+  const handleSaveAsTemplate = () => {
+    if (!onSaveCustomTemplate) return;
+    const name = templateName.trim();
+    if (!name) {
+      toast({ variant: "destructive", title: "Nome obrigatório", description: "Dê um nome ao template." });
+      return;
+    }
+    onSaveCustomTemplate({
+      name,
+      description: templateDesc.trim(),
+      icon: "Star",
+      color: "text-primary bg-primary/10 border-primary/30",
+      config: {
+        title: sceneTitle,
+        type: sceneType as CustomTemplate["config"]["type"],
+        tension: sceneTension as CustomTemplate["config"]["tension"],
+        conflict: sceneConflict,
+        emotionalTone: sceneEmotionalTone,
+        notes: sceneNotes,
+      },
+    });
+    setShowSaveTemplate(false);
+    setTemplateName("");
+    setTemplateDesc("");
   };
 
   const handleLoadSkeleton = (saved: SavedSkeleton) => {
@@ -575,6 +616,53 @@ export function SceneDirectorDialog({
                   ))}
                 </div>
               </div>
+
+              {/* ── Templates Personalizados ── */}
+              {customTemplates.length > 0 && (
+                <div className="space-y-2 pt-2">
+                  <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    ⭐ Meus Templates
+                  </h4>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {customTemplates.map((ct) => (
+                      <div key={ct.id} className="relative group">
+                        <button
+                          onClick={() => {
+                            setSceneTitle(ct.config.title);
+                            setSceneType(ct.config.type);
+                            setSceneTension(ct.config.tension);
+                            setSceneConflict(ct.config.conflict);
+                            setSceneEmotionalTone(ct.config.emotionalTone);
+                            setSceneNotes(ct.config.notes);
+                            setStep(1);
+                            toast({ title: `Template "${ct.name}" aplicado`, description: "Ajuste os campos conforme necessário." });
+                          }}
+                          className={cn(
+                            "flex flex-col items-center gap-1.5 p-3 rounded-lg border transition-all text-center hover:scale-[1.02] w-full",
+                            "border-primary/20 bg-primary/5 hover:border-primary/40 hover:bg-primary/10"
+                          )}
+                        >
+                          <div className="w-8 h-8 rounded-full flex items-center justify-center border border-primary/30 bg-primary/10">
+                            <Star className="w-4 h-4 text-primary" />
+                          </div>
+                          <span className="text-xs font-medium">{ct.name}</span>
+                          {ct.description && (
+                            <span className="text-[10px] text-muted-foreground leading-tight line-clamp-2">{ct.description}</span>
+                          )}
+                        </button>
+                        {onDeleteCustomTemplate && (
+                          <button
+                            onClick={(e) => { e.stopPropagation(); onDeleteCustomTemplate(ct.id); }}
+                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -666,6 +754,52 @@ export function SceneDirectorDialog({
                   rows={2}
                 />
               </div>
+
+              {/* Save as custom template */}
+              {onSaveCustomTemplate && (
+                <div className="border-t border-border pt-3">
+                  {!showSaveTemplate ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowSaveTemplate(true)}
+                      className="gap-1.5 text-xs w-full"
+                    >
+                      <Bookmark className="w-3.5 h-3.5" />
+                      Salvar como Template Reutilizável
+                    </Button>
+                  ) : (
+                    <div className="space-y-2 p-3 rounded-lg border border-primary/20 bg-primary/5">
+                      <p className="text-xs font-medium text-primary flex items-center gap-1.5">
+                        <Star className="w-3.5 h-3.5" />
+                        Salvar Configuração como Template
+                      </p>
+                      <Input
+                        value={templateName}
+                        onChange={(e) => setTemplateName(e.target.value)}
+                        placeholder="Nome do template (ex: Meu Confronto Épico)"
+                        className="h-8 text-xs"
+                        onKeyDown={(e) => e.key === "Enter" && handleSaveAsTemplate()}
+                      />
+                      <Input
+                        value={templateDesc}
+                        onChange={(e) => setTemplateDesc(e.target.value)}
+                        placeholder="Descrição curta (opcional)"
+                        className="h-8 text-xs"
+                      />
+                      <div className="flex gap-2">
+                        <Button variant="outline" size="sm" onClick={() => setShowSaveTemplate(false)} className="text-xs flex-1">
+                          Cancelar
+                        </Button>
+                        <Button size="sm" onClick={handleSaveAsTemplate} className="text-xs flex-1 gap-1">
+                          <Save className="w-3 h-3" />
+                          Salvar Template
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
