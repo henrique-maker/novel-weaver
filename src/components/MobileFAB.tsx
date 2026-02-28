@@ -20,6 +20,7 @@ import {
   BookOpen,
   MessageSquare,
   Wand2,
+  Globe,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -34,6 +35,7 @@ interface MobileFABProps {
   onExportConversationTxt: () => void;
   onOpenReadingControls: () => void;
   onOpenSceneDirector?: () => void;
+  onOpenWorldDirector?: () => void;
   hasMessages: boolean;
   disabled?: boolean;
 }
@@ -49,6 +51,7 @@ export function MobileFAB({
   onExportConversationTxt,
   onOpenReadingControls,
   onOpenSceneDirector,
+  onOpenWorldDirector,
   hasMessages,
   disabled,
 }: MobileFABProps) {
@@ -129,6 +132,12 @@ export function MobileFAB({
           )}
           
           <DropdownMenuSeparator />
+          {onOpenWorldDirector && (
+            <DropdownMenuItem onClick={onOpenWorldDirector} className="gap-2">
+              <Globe className="w-4 h-4" />
+              Diretor de Mundo
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={onOpenReadingControls} className="gap-2">
             <Settings2 className="w-4 h-4" />
             Controles de Leitura

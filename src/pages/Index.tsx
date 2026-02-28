@@ -864,6 +864,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
             onOpenCharacterProfiles={() => setProfilesOpen(true)}
             onOpenRelationshipGraph={() => setRelationshipGraphOpen(true)}
             onOpenPipelineAnalysis={() => setPipelineAnalysisOpen(true)}
+            onOpenWorldDirector={() => setWorldDirectorOpen(true)}
             typingSpeed={settings.typingSpeed} maxTokens={settings.maxTokens} displayMode={settings.displayMode}
             autoApprovePlan={settings.autoApprovePlan} tokensPerBlock={settings.tokensPerBlock}
             onTypingSpeedChange={setTypingSpeed} onMaxTokensChange={setMaxTokens} onDisplayModeChange={setDisplayMode}
@@ -1094,6 +1095,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
               onExportConversationTxt={handleExportConversationTxt}
               onOpenReadingControls={() => setShowReadingControls(true)}
               onOpenSceneDirector={() => setSceneDirectorOpen(true)}
+              onOpenWorldDirector={() => setWorldDirectorOpen(true)}
               hasMessages={messages.length > 0}
               disabled={isLoading || pipeline.isRunning}
             />
@@ -1210,6 +1212,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
         onOpenTimeline={() => setTimelineOpen(true)}
         onOpenCharacterProfiles={() => setProfilesOpen(true)}
         onOpenPipelineAnalysis={() => setPipelineAnalysisOpen(true)}
+        onOpenWorldDirector={() => setWorldDirectorOpen(true)}
         typingSpeed={settings.typingSpeed}
         maxTokens={settings.maxTokens}
         displayMode={settings.displayMode}
