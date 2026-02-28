@@ -35,7 +35,7 @@ import {
   Paperclip,
   File,
 } from "lucide-react";
-import { useWorldDirector, WorldArtifact, WorldBuildingState } from "@/hooks/useWorldDirector";
+import { useWorldDirector, WorldArtifact, WorldBuildingState, ExistingWorldContext } from "@/hooks/useWorldDirector";
 import { CharacterProfile } from "@/components/CharacterProfilesDialog";
 import { StoryContextData } from "@/components/StoryContextSection";
 import { cn } from "@/lib/utils";
@@ -45,11 +45,17 @@ import { toast } from "@/hooks/use-toast";
 interface WorldDirectorDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  existingContext?: ExistingWorldContext;
   onComplete: (data: {
     title: string;
     protagonist: CharacterProfile;
     worldContext: StoryContextData;
     worldDescription: string;
+    tags: string[];
+  }) => void;
+  onExpandComplete?: (data: {
+    worldContext: StoryContextData;
+    summary: string;
     tags: string[];
   }) => void;
 }
@@ -76,19 +82,40 @@ const QUICK_PROMPTS = [
   { label: "Mundo político", prompt: "Quero um mundo com intrigas políticas complexas entre reinos e facções. Me ajude a estruturar." },
 ];
 
+const EXPAND_QUICK_PROMPTS = [
+  { label: "Aprofundar personagens", prompt: "Quero aprofundar os personagens existentes — motivações ocultas, conflitos internos e arcos de desenvolvimento." },
+  { label: "Expandir geografia", prompt: "Quero expandir a geografia do mundo — novos locais, regiões inexploradas e suas conexões." },
+  { label: "Adicionar facções", prompt: "Quero criar facções e organizações que interagem com os elementos existentes do mundo." },
+  { label: "Regras e mistérios", prompt: "Quero definir regras profundas do mundo e mistérios que conectem os elementos existentes." },
+];
+
 export function WorldDirectorDialog({
   open,
   onOpenChange,
+  existingContext,
   onComplete,
+  onExpandComplete,
 }: WorldDirectorDialogProps) {
   const director = useWorldDirector();
   const [input, setInput] = useState("");
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(["characters"]));
   const [pendingFile, setPendingFile] = useState<{ file: File; text: string } | null>(null);
   const [isReadingFile, setIsReadingFile] = useState(false);
+  const [hasInitialized, setHasInitialized] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Initialize with existing context when opening for an existing story
+  useEffect(() => {
+    if (open && existingContext && !hasInitialized) {
+      director.initWithContext(existingContext);
+      setHasInitialized(true);
+    }
+    if (!open) {
+      setHasInitialized(false);
+    }
+  }, [open, existingContext, hasInitialized]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -162,8 +189,20 @@ export function WorldDirectorDialog({
 
   const handleFinalize = () => {
     const exported = director.exportToStory();
+    
+    // In expand mode, use onExpandComplete to update existing story
+    if (director.isExpandMode && onExpandComplete) {
+      onExpandComplete({
+        worldContext: exported.worldContext,
+        summary: exported.summary,
+        tags: exported.tags,
+      });
+      director.reset();
+      return;
+    }
+    
+    // New story mode
     if (!exported.protagonist) {
-      // If no protagonist artifact, create a minimal one
       onComplete({
         title: exported.title,
         protagonist: {
@@ -219,9 +258,13 @@ export function WorldDirectorDialog({
               <Globe className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <DialogTitle className="font-serif text-lg">Diretor de Mundo</DialogTitle>
+              <DialogTitle className="font-serif text-lg">
+                {director.isExpandMode ? "Expandir Mundo" : "Diretor de Mundo"}
+              </DialogTitle>
               <p className="text-xs text-muted-foreground">
-                Construa a espinha dorsal da sua novel com a Arquiteta de Mundos
+                {director.isExpandMode
+                  ? `Expandindo "${existingContext?.storyTitle}" com a Arquiteta de Mundos`
+                  : "Construa a espinha dorsal da sua novel com a Arquiteta de Mundos"}
               </p>
             </div>
           </div>
@@ -239,7 +282,7 @@ export function WorldDirectorDialog({
                 size="sm"
               >
                 <Check className="w-4 h-4" />
-                Finalizar Mundo
+                {director.isExpandMode ? "Aplicar Expansão" : "Finalizar Mundo"}
               </Button>
             )}
           </div>
@@ -265,7 +308,7 @@ export function WorldDirectorDialog({
                     </p>
                   </div>
                   <div className="grid grid-cols-2 gap-2 w-full max-w-lg">
-                    {QUICK_PROMPTS.map((qp, i) => (
+                    {(existingContext ? EXPAND_QUICK_PROMPTS : QUICK_PROMPTS).map((qp, i) => (
                       <button
                         key={i}
                         onClick={() => {

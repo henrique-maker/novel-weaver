@@ -1164,9 +1164,31 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
       <WorldDirectorDialog
         open={worldDirectorOpen}
         onOpenChange={setWorldDirectorOpen}
+        existingContext={currentStory ? {
+          storyTitle: currentStory.title,
+          summary: currentStory.summary || undefined,
+          tags: currentStory.tags,
+          context: storyContext,
+        } : undefined}
         onComplete={(data) => {
           setWorldDirectorOpen(false);
           handleWizardComplete(data);
+        }}
+        onExpandComplete={(data) => {
+          setWorldDirectorOpen(false);
+          if (currentStory) {
+            setStoryContext(data.worldContext);
+            updateStory(currentStory.id, {
+              summary: data.summary || currentStory.summary,
+              tags: [...new Set([...(currentStory.tags || []), ...data.tags])],
+              context_characters: data.worldContext.characters,
+              context_locations: data.worldContext.locations,
+              context_cities: data.worldContext.cities,
+              context_abilities: data.worldContext.abilities,
+              context_creatures: data.worldContext.creatures,
+            });
+            toast({ title: "Mundo expandido!", description: "O contexto da história foi atualizado com os novos elementos." });
+          }
         }}
       />
       <SceneDirectorDialog

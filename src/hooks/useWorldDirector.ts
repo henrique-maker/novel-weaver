@@ -26,6 +26,13 @@ export interface WorldBuildingState {
   tags: string[];
 }
 
+export interface ExistingWorldContext {
+  storyTitle: string;
+  summary?: string;
+  tags?: string[];
+  context: StoryContextData;
+}
+
 const EMPTY_STATE: WorldBuildingState = {
   characters: [],
   locations: [],
@@ -37,6 +44,54 @@ const EMPTY_STATE: WorldBuildingState = {
   summary: "",
   tags: [],
 };
+
+function buildInitialState(existing: ExistingWorldContext): WorldBuildingState {
+  return {
+    characters: existing.context.characters.map(c => ({
+      type: "character" as const,
+      data: { name: c.name, description: c.description },
+      id: crypto.randomUUID(),
+    })),
+    locations: existing.context.locations.map(l => ({
+      type: "location" as const,
+      data: { name: l.name, description: l.description },
+      id: crypto.randomUUID(),
+    })),
+    cities: (existing.context.cities || []).map(c => ({
+      type: "city" as const,
+      data: { name: c.name, description: c.description },
+      id: crypto.randomUUID(),
+    })),
+    abilities: (existing.context.abilities || []).map(a => ({
+      type: "ability" as const,
+      data: { name: a.name, description: a.description },
+      id: crypto.randomUUID(),
+    })),
+    creatures: (existing.context.creatures || []).map(c => ({
+      type: "creature" as const,
+      data: { name: c.name, description: c.description },
+      id: crypto.randomUUID(),
+    })),
+    rules: [],
+    arcs: [],
+    summary: existing.summary || "",
+    tags: existing.tags || [],
+  };
+}
+
+function buildContextSummaryMessage(existing: ExistingWorldContext): string {
+  const parts: string[] = [`A história "${existing.storyTitle}" já possui os seguintes elementos:`];
+  if (existing.summary) parts.push(`\n**Resumo:** ${existing.summary}`);
+  if (existing.tags?.length) parts.push(`**Tags:** ${existing.tags.join(", ")}`);
+  const { context } = existing;
+  if (context.characters.length) parts.push(`**Personagens (${context.characters.length}):** ${context.characters.map(c => c.name).join(", ")}`);
+  if (context.locations.length) parts.push(`**Locais (${context.locations.length}):** ${context.locations.map(l => l.name).join(", ")}`);
+  if (context.cities?.length) parts.push(`**Cidades (${context.cities.length}):** ${context.cities.map(c => c.name).join(", ")}`);
+  if (context.abilities?.length) parts.push(`**Habilidades (${context.abilities.length}):** ${context.abilities.map(a => a.name).join(", ")}`);
+  if (context.creatures?.length) parts.push(`**Criaturas (${context.creatures.length}):** ${context.creatures.map(c => c.name).join(", ")}`);
+  parts.push("\nQuero expandir e aprofundar este mundo. Me ajude a desenvolver novos elementos e detalhar os existentes.");
+  return parts.join("\n");
+}
 
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/world-director`;
 
@@ -66,6 +121,7 @@ export function useWorldDirector() {
   const [worldState, setWorldState] = useState<WorldBuildingState>({ ...EMPTY_STATE });
   const [isLoading, setIsLoading] = useState(false);
   const [streamingContent, setStreamingContent] = useState("");
+  const [isExpandMode, setIsExpandMode] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   const processArtifacts = useCallback((artifacts: WorldArtifact[]) => {
@@ -217,7 +273,73 @@ export function useWorldDirector() {
     setWorldState({ ...EMPTY_STATE });
     setStreamingContent("");
     setIsLoading(false);
+    setIsExpandMode(false);
   }, []);
+
+  const initWithContext = useCallback((existing: ExistingWorldContext) => {
+    const initialState = buildInitialState(existing);
+    setWorldState(initialState);
+    setIsExpandMode(true);
+    // Auto-send the context summary as first user message
+    const contextMessage = buildContextSummaryMessage(existing);
+    // We set messages empty first, then sendMessage will handle it
+    setMessages([]);
+    // Use a small delay to ensure state is set before sending
+    setTimeout(() => {
+      // Directly send the context message
+      const userMsg: WorldDirectorMessage = { role: "user", content: contextMessage };
+      setMessages([userMsg]);
+      // Trigger the AI response
+      fetch(CHAT_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+        },
+        body: JSON.stringify({ messages: [userMsg] }),
+      }).then(async (resp) => {
+        if (!resp.ok || !resp.body) return;
+        setIsLoading(true);
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let fullContent = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let newlineIndex: number;
+          while ((newlineIndex = buffer.indexOf("\n")) !== -1) {
+            let line = buffer.slice(0, newlineIndex);
+            buffer = buffer.slice(newlineIndex + 1);
+            if (line.endsWith("\r")) line = line.slice(0, -1);
+            if (line.startsWith(":") || line.trim() === "") continue;
+            if (!line.startsWith("data: ")) continue;
+            const jsonStr = line.slice(6).trim();
+            if (jsonStr === "[DONE]") break;
+            try {
+              const parsed = JSON.parse(jsonStr);
+              const content = parsed.choices?.[0]?.delta?.content;
+              if (content) {
+                fullContent += content;
+                setStreamingContent(fullContent);
+              }
+            } catch {}
+          }
+        }
+        const { cleanText, artifacts } = parseArtifacts(fullContent);
+        const assistantMsg: WorldDirectorMessage = { role: "assistant", content: cleanText || fullContent };
+        setMessages(prev => [...prev, assistantMsg]);
+        if (artifacts.length > 0) processArtifacts(artifacts);
+        setIsLoading(false);
+        setStreamingContent("");
+      }).catch((e) => {
+        console.error("[WorldDirector] Init error:", e);
+        setIsLoading(false);
+        setStreamingContent("");
+      });
+    }, 100);
+  }, [processArtifacts]);
 
   // Export world state to story-compatible format
   const exportToStory = useCallback((): {
@@ -301,11 +423,13 @@ export function useWorldDirector() {
     messages,
     worldState,
     isLoading,
+    isExpandMode,
     streamingContent,
     sendMessage,
     removeArtifact,
     cancel,
     reset,
+    initWithContext,
     exportToStory,
   };
 }
