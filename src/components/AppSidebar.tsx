@@ -71,6 +71,7 @@ interface AppSidebarProps {
   onOpenCharacterProfiles: () => void;
   onOpenRelationshipGraph: () => void;
   onOpenPipelineAnalysis: () => void;
+  onOpenWorldDirector?: () => void;
   // Settings
   typingSpeed: TypingSpeed;
   maxTokens: number;
@@ -100,6 +101,7 @@ export function AppSidebar({
   onOpenCharacterProfiles,
   onOpenRelationshipGraph,
   onOpenPipelineAnalysis,
+  onOpenWorldDirector,
   typingSpeed,
   maxTokens,
   displayMode,
@@ -215,6 +217,16 @@ export function AppSidebar({
               <FileSearch className="w-4 h-4 text-emerald-400" />
               Analisar Texto
             </Button>
+            {onOpenWorldDirector && (
+              <Button
+                variant="outline"
+                className="w-full justify-start gap-2 text-sm border-amber-400/30 hover:bg-amber-400/10"
+                onClick={onOpenWorldDirector}
+              >
+                <Wand2 className="w-4 h-4 text-amber-400" />
+                Diretor de Mundo
+              </Button>
+            )}
           </SidebarGroup>
         )}
 

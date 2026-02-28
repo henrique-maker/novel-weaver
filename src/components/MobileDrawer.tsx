@@ -40,6 +40,7 @@ import {
   Download,
   RefreshCw,
   FileSearch,
+  Globe,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
@@ -81,6 +82,7 @@ interface MobileDrawerProps {
   onOpenTimeline: () => void;
   onOpenCharacterProfiles: () => void;
   onOpenPipelineAnalysis: () => void;
+  onOpenWorldDirector?: () => void;
   // Settings
   typingSpeed: TypingSpeed;
   maxTokens: number;
@@ -110,6 +112,7 @@ export function MobileDrawer({
   onOpenTimeline,
   onOpenCharacterProfiles,
   onOpenPipelineAnalysis,
+  onOpenWorldDirector,
   typingSpeed,
   maxTokens,
   displayMode,
@@ -234,6 +237,17 @@ export function MobileDrawer({
                       <FileSearch className="w-3.5 h-3.5 text-emerald-400" />
                       Analisar Texto
                     </Button>
+                    {onOpenWorldDirector && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="justify-start gap-2 text-xs border-amber-400/30 hover:bg-amber-400/10 col-span-2"
+                        onClick={() => handleActionClick(onOpenWorldDirector)}
+                      >
+                        <Globe className="w-3.5 h-3.5 text-amber-400" />
+                        Diretor de Mundo
+                      </Button>
+                    )}
                   </div>
                 </div>
               )}
