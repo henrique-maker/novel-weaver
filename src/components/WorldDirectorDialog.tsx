@@ -32,11 +32,15 @@ import {
   FileText,
   Upload,
   Check,
+  Paperclip,
+  File,
 } from "lucide-react";
 import { useWorldDirector, WorldArtifact, WorldBuildingState } from "@/hooks/useWorldDirector";
 import { CharacterProfile } from "@/components/CharacterProfilesDialog";
 import { StoryContextData } from "@/components/StoryContextSection";
 import { cn } from "@/lib/utils";
+import { extractFileText, isValidUploadFile } from "@/utils/extractFileText";
+import { toast } from "@/hooks/use-toast";
 
 interface WorldDirectorDialogProps {
   open: boolean;
@@ -80,17 +84,65 @@ export function WorldDirectorDialog({
   const director = useWorldDirector();
   const [input, setInput] = useState("");
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(["characters"]));
+  const [pendingFile, setPendingFile] = useState<{ file: File; text: string } | null>(null);
+  const [isReadingFile, setIsReadingFile] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [director.messages.length, director.streamingContent]);
 
   const handleSend = () => {
-    if (!input.trim() || director.isLoading) return;
-    director.sendMessage(input);
+    if (!input.trim() && !pendingFile) return;
+    if (director.isLoading) return;
+    
+    let fullMessage = input.trim();
+    if (pendingFile) {
+      const fileHeader = `\n\n---\n📄 **Arquivo anexado: ${pendingFile.file.name}** (${(pendingFile.file.size / 1024).toFixed(0)}KB)\n\n${pendingFile.text}\n---\n`;
+      fullMessage = fullMessage ? `${fullMessage}\n${fileHeader}` : `Analise este arquivo de referência:\n${fileHeader}`;
+    }
+    
+    director.sendMessage(fullMessage);
     setInput("");
+    setPendingFile(null);
+  };
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    if (!isValidUploadFile(file)) {
+      toast({ variant: "destructive", title: "Formato inválido", description: "Use arquivos PDF, TXT ou MD." });
+      return;
+    }
+    
+    if (file.size > 10 * 1024 * 1024) {
+      toast({ variant: "destructive", title: "Arquivo muito grande", description: "O limite é 10MB." });
+      return;
+    }
+    
+    setIsReadingFile(true);
+    try {
+      const text = await extractFileText(file);
+      if (!text.trim()) {
+        toast({ variant: "destructive", title: "Arquivo vazio", description: "Não foi possível extrair texto do arquivo." });
+        return;
+      }
+      // Truncate very large files
+      const maxChars = 80000;
+      const truncated = text.length > maxChars ? text.slice(0, maxChars) + "\n\n[...texto truncado...]" : text;
+      setPendingFile({ file, text: truncated });
+      toast({ title: "Arquivo carregado", description: `${file.name} pronto para enviar.` });
+    } catch (err) {
+      console.error("File read error:", err);
+      toast({ variant: "destructive", title: "Erro ao ler arquivo", description: "Não foi possível processar o arquivo." });
+    } finally {
+      setIsReadingFile(false);
+      // Reset input so same file can be selected again
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -271,19 +323,58 @@ export function WorldDirectorDialog({
 
             {/* Input */}
             <div className="p-4 border-t border-border">
+              {/* Pending file indicator */}
+              {pendingFile && (
+                <div className="flex items-center gap-2 mb-2 px-3 py-2 rounded-lg bg-primary/10 border border-primary/20 text-sm">
+                  <File className="w-4 h-4 text-primary shrink-0" />
+                  <span className="truncate flex-1 text-foreground/80">{pendingFile.file.name}</span>
+                  <span className="text-xs text-muted-foreground shrink-0">
+                    {(pendingFile.text.length / 1000).toFixed(0)}k chars
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-5 w-5 shrink-0"
+                    onClick={() => setPendingFile(null)}
+                  >
+                    <X className="w-3 h-3" />
+                  </Button>
+                </div>
+              )}
               <div className="flex gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf,.txt,.md,.text,.csv"
+                  className="hidden"
+                  onChange={handleFileSelect}
+                />
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-11 w-11 shrink-0"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={director.isLoading || isReadingFile}
+                  title="Anexar arquivo PDF ou TXT"
+                >
+                  {isReadingFile ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Paperclip className="w-4 h-4" />
+                  )}
+                </Button>
                 <Textarea
                   ref={textareaRef}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Descreva sua visão, cole uma referência, ou peça sugestões..."
+                  placeholder="Descreva sua visão, cole uma referência, ou anexe um arquivo..."
                   className="flex-1 min-h-[44px] max-h-[120px] resize-none"
                   rows={1}
                 />
                 <Button
                   onClick={handleSend}
-                  disabled={!input.trim() || director.isLoading}
+                  disabled={(!input.trim() && !pendingFile) || director.isLoading}
                   size="icon"
                   className="h-11 w-11 shrink-0"
                 >
