@@ -9,6 +9,7 @@ import { useMobileSettings } from "@/hooks/useMobileSettings";
 import { useKeyboardVisible } from "@/hooks/useKeyboardVisible";
 import { usePWAUpdate } from "@/hooks/usePWAUpdate";
 import { useSavedSkeletons } from "@/hooks/useSavedSkeletons";
+import { useCustomTemplates } from "@/hooks/useCustomTemplates";
 import { ChatMessage } from "@/components/ChatMessage";
 import { ChatInput } from "@/components/ChatInput";
 import { ChatHeader } from "@/components/ChatHeader";
@@ -57,6 +58,7 @@ const Index = () => {
   const { settings, setTypingSpeed, setMaxTokens, setDisplayMode, setAutoApprovePlan, setTokensPerBlock, getUpdateInterval } = useSettings();
   const pipeline = useGenerationPipeline();
   const savedSkeletonsHook = useSavedSkeletons(currentStory?.id);
+  const customTemplatesHook = useCustomTemplates();
 
   const [storyContext, setStoryContext] = useState<StoryContextData>(EMPTY_CONTEXT);
   const [editingStory, setEditingStory] = useState<Story | null>(null);
@@ -1167,6 +1169,9 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
         savedSkeletons={savedSkeletonsHook.skeletons}
         onSaveSkeleton={(title, skeleton, config) => savedSkeletonsHook.saveSkeleton(title, skeleton, config)}
         onDeleteSkeleton={savedSkeletonsHook.deleteSkeleton}
+        customTemplates={customTemplatesHook.templates}
+        onSaveCustomTemplate={customTemplatesHook.saveTemplate}
+        onDeleteCustomTemplate={customTemplatesHook.deleteTemplate}
       />
       <RelationshipGraphDialog
         open={relationshipGraphOpen}
