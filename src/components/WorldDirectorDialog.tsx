@@ -102,6 +102,8 @@ export function WorldDirectorDialog({
   const [pendingFile, setPendingFile] = useState<{ file: File; text: string } | null>(null);
   const [isReadingFile, setIsReadingFile] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragCounter = useRef(0);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -177,6 +179,66 @@ export function WorldDirectorDialog({
       e.preventDefault();
       handleSend();
     }
+  };
+
+  const processDroppedFile = async (file: File) => {
+    if (!isValidUploadFile(file)) {
+      toast({ variant: "destructive", title: "Formato inválido", description: "Use arquivos PDF, TXT ou MD." });
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast({ variant: "destructive", title: "Arquivo muito grande", description: "O limite é 10MB." });
+      return;
+    }
+    setIsReadingFile(true);
+    try {
+      const text = await extractFileText(file);
+      if (!text.trim()) {
+        toast({ variant: "destructive", title: "Arquivo vazio", description: "Não foi possível extrair texto do arquivo." });
+        return;
+      }
+      const maxChars = 80000;
+      const truncated = text.length > maxChars ? text.slice(0, maxChars) + "\n\n[...texto truncado...]" : text;
+      setPendingFile({ file, text: truncated });
+      toast({ title: "Arquivo carregado", description: `${file.name} pronto para enviar.` });
+    } catch (err) {
+      console.error("File read error:", err);
+      toast({ variant: "destructive", title: "Erro ao ler arquivo", description: "Não foi possível processar o arquivo." });
+    } finally {
+      setIsReadingFile(false);
+    }
+  };
+
+  const handleDragEnter = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter.current++;
+    if (e.dataTransfer.types.includes("Files")) {
+      setIsDragging(true);
+    }
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter.current--;
+    if (dragCounter.current === 0) {
+      setIsDragging(false);
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    dragCounter.current = 0;
+    const file = e.dataTransfer.files?.[0];
+    if (file) processDroppedFile(file);
   };
 
   const toggleSection = (key: string) => {
@@ -290,8 +352,23 @@ export function WorldDirectorDialog({
 
         {/* Main content: Chat + Panel */}
         <div className="flex flex-1 overflow-hidden">
-          {/* Chat side */}
-          <div className="flex-1 flex flex-col border-r border-border min-w-0">
+          <div
+            className="flex-1 flex flex-col border-r border-border min-w-0 relative"
+            onDragEnter={handleDragEnter}
+            onDragLeave={handleDragLeave}
+            onDragOver={handleDragOver}
+            onDrop={handleDrop}
+          >
+            {/* Drop overlay */}
+            {isDragging && (
+              <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm border-2 border-dashed border-primary rounded-lg m-2 pointer-events-none">
+                <div className="flex flex-col items-center gap-2 text-primary">
+                  <Upload className="w-10 h-10" />
+                  <p className="text-sm font-medium">Solte o arquivo aqui</p>
+                  <p className="text-xs text-muted-foreground">PDF, TXT ou MD (máx. 10MB)</p>
+                </div>
+              </div>
+            )}
             <ScrollArea className="flex-1 p-4">
               {director.messages.length === 0 && !director.isLoading ? (
                 <div className="flex flex-col items-center justify-center h-full gap-6 py-8">
