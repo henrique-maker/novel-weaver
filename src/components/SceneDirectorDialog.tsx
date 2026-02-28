@@ -422,7 +422,7 @@ export function SceneDirectorDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) handleReset(); onOpenChange(v); }}>
-      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col bg-card border-border">
+      <DialogContent className="max-w-3xl max-h-[90vh] h-[90vh] sm:h-auto flex flex-col bg-card border-border overflow-hidden">
         <DialogHeader>
           <DialogTitle className="font-serif text-lg flex items-center gap-2">
             <Wand2 className="w-5 h-5 text-primary" />
@@ -459,7 +459,7 @@ export function SceneDirectorDialog({
           ))}
         </div>
 
-        <ScrollArea className="flex-1 max-h-[60vh] pr-4">
+        <ScrollArea className="flex-1 min-h-0 pr-4">
           {/* ═════════ STEP 0: Auto-Suggestions ═════════ */}
           {step === 0 && (
             <div className="space-y-4 py-2">
