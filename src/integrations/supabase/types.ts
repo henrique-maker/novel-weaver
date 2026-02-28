@@ -14,6 +14,50 @@ export type Database = {
   }
   public: {
     Tables: {
+      saved_skeletons: {
+        Row: {
+          created_at: string
+          id: string
+          scene_config: Json | null
+          skeleton: Json
+          story_id: string | null
+          tags: string[]
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          scene_config?: Json | null
+          skeleton?: Json
+          story_id?: string | null
+          tags?: string[]
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          scene_config?: Json | null
+          skeleton?: Json
+          story_id?: string | null
+          tags?: string[]
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_skeletons_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "stories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stories: {
         Row: {
           character_profiles: Json
