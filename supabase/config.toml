@@ -20,3 +20,6 @@ verify_jwt = false
 
 [functions.scene-director]
 verify_jwt = false
+
+[functions.world-director]
+verify_jwt = false
