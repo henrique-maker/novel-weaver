@@ -47,6 +47,17 @@ import {
   Clock,
   Bookmark,
   Star,
+  Swords,
+  Shield,
+  Crown,
+  Skull,
+  Flame,
+  Moon,
+  Sun,
+  Mountain,
+  Compass,
+  Trophy,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -177,6 +188,40 @@ const SENSE_ICONS: Record<string, React.ReactNode> = {
   olfato: <Wind className="w-3 h-3" />,
 };
 
+const TEMPLATE_ICON_OPTIONS: { key: string; icon: LucideIcon; label: string }[] = [
+  { key: "Star", icon: Star, label: "Estrela" },
+  { key: "Swords", icon: Swords, label: "Espadas" },
+  { key: "Shield", icon: Shield, label: "Escudo" },
+  { key: "Crown", icon: Crown, label: "Coroa" },
+  { key: "Skull", icon: Skull, label: "Crânio" },
+  { key: "Heart", icon: Heart, label: "Coração" },
+  { key: "Flame", icon: Flame, label: "Chama" },
+  { key: "Zap", icon: Zap, label: "Raio" },
+  { key: "Eye", icon: Eye, label: "Olho" },
+  { key: "Moon", icon: Moon, label: "Lua" },
+  { key: "Sun", icon: Sun, label: "Sol" },
+  { key: "Mountain", icon: Mountain, label: "Montanha" },
+  { key: "Compass", icon: Compass, label: "Bússola" },
+  { key: "Sparkles", icon: Sparkles, label: "Brilho" },
+  { key: "Trophy", icon: Trophy, label: "Troféu" },
+  { key: "Lightbulb", icon: Lightbulb, label: "Ideia" },
+];
+
+const TEMPLATE_ICON_MAP: Record<string, LucideIcon> = Object.fromEntries(
+  TEMPLATE_ICON_OPTIONS.map((o) => [o.key, o.icon])
+);
+
+const TEMPLATE_COLOR_OPTIONS = [
+  { key: "text-primary bg-primary/10 border-primary/30", label: "Dourado" },
+  { key: "text-red-400 bg-red-400/10 border-red-400/30", label: "Vermelho" },
+  { key: "text-blue-400 bg-blue-400/10 border-blue-400/30", label: "Azul" },
+  { key: "text-purple-400 bg-purple-400/10 border-purple-400/30", label: "Roxo" },
+  { key: "text-emerald-400 bg-emerald-400/10 border-emerald-400/30", label: "Verde" },
+  { key: "text-pink-400 bg-pink-400/10 border-pink-400/30", label: "Rosa" },
+  { key: "text-cyan-400 bg-cyan-400/10 border-cyan-400/30", label: "Ciano" },
+  { key: "text-amber-400 bg-amber-400/10 border-amber-400/30", label: "Âmbar" },
+];
+
 const DIRECTOR_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/scene-director`;
 
 export function SceneDirectorDialog({
@@ -202,6 +247,8 @@ export function SceneDirectorDialog({
   const [showSaveTemplate, setShowSaveTemplate] = useState(false);
   const [templateName, setTemplateName] = useState("");
   const [templateDesc, setTemplateDesc] = useState("");
+  const [templateIcon, setTemplateIcon] = useState("Star");
+  const [templateColor, setTemplateColor] = useState("text-primary bg-primary/10 border-primary/30");
 
   // Step 0: Suggestions
   const [suggestions, setSuggestions] = useState<SceneSuggestion[]>([]);
@@ -363,6 +410,8 @@ export function SceneDirectorDialog({
     setShowSaveTemplate(false);
     setTemplateName("");
     setTemplateDesc("");
+    setTemplateIcon("Star");
+    setTemplateColor("text-primary bg-primary/10 border-primary/30");
   };
 
   const handleSaveSkeleton = () => {
@@ -389,8 +438,8 @@ export function SceneDirectorDialog({
     onSaveCustomTemplate({
       name,
       description: templateDesc.trim(),
-      icon: "Star",
-      color: "text-primary bg-primary/10 border-primary/30",
+      icon: templateIcon,
+      color: templateColor,
       config: {
         title: sceneTitle,
         type: sceneType as CustomTemplate["config"]["type"],
@@ -403,6 +452,8 @@ export function SceneDirectorDialog({
     setShowSaveTemplate(false);
     setTemplateName("");
     setTemplateDesc("");
+    setTemplateIcon("Star");
+    setTemplateColor("text-primary bg-primary/10 border-primary/30");
   };
 
   const handleLoadSkeleton = (saved: SavedSkeleton) => {
@@ -642,8 +693,11 @@ export function SceneDirectorDialog({
                             "border-primary/20 bg-primary/5 hover:border-primary/40 hover:bg-primary/10"
                           )}
                         >
-                          <div className="w-8 h-8 rounded-full flex items-center justify-center border border-primary/30 bg-primary/10">
-                            <Star className="w-4 h-4 text-primary" />
+                          <div className={cn("w-8 h-8 rounded-full flex items-center justify-center border", ct.color || "border-primary/30 bg-primary/10")}>
+                            {(() => {
+                              const IconComp = TEMPLATE_ICON_MAP[ct.icon] || Star;
+                              return <IconComp className="w-4 h-4" />;
+                            })()}
                           </div>
                           <span className="text-xs font-medium">{ct.name}</span>
                           {ct.description && (
@@ -787,6 +841,57 @@ export function SceneDirectorDialog({
                         placeholder="Descrição curta (opcional)"
                         className="h-8 text-xs"
                       />
+                      {/* Icon picker */}
+                      <div>
+                        <p className="text-[10px] text-muted-foreground mb-1.5">Ícone</p>
+                        <div className="flex flex-wrap gap-1">
+                          {TEMPLATE_ICON_OPTIONS.map((opt) => {
+                            const IconComp = opt.icon;
+                            return (
+                              <button
+                                key={opt.key}
+                                type="button"
+                                onClick={() => setTemplateIcon(opt.key)}
+                                title={opt.label}
+                                className={cn(
+                                  "w-7 h-7 rounded-md flex items-center justify-center border transition-all",
+                                  templateIcon === opt.key
+                                    ? "border-primary bg-primary/20 text-primary"
+                                    : "border-border bg-muted/30 text-muted-foreground hover:border-primary/40"
+                                )}
+                              >
+                                <IconComp className="w-3.5 h-3.5" />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      {/* Color picker */}
+                      <div>
+                        <p className="text-[10px] text-muted-foreground mb-1.5">Cor</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {TEMPLATE_COLOR_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              onClick={() => setTemplateColor(opt.key)}
+                              title={opt.label}
+                              className={cn(
+                                "w-7 h-7 rounded-full border-2 flex items-center justify-center transition-all",
+                                opt.key,
+                                templateColor === opt.key
+                                  ? "ring-2 ring-primary ring-offset-1 ring-offset-background scale-110"
+                                  : "opacity-60 hover:opacity-100"
+                              )}
+                            >
+                              {(() => {
+                                const IconComp = TEMPLATE_ICON_MAP[templateIcon] || Star;
+                                return <IconComp className="w-3 h-3" />;
+                              })()}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                       <div className="flex gap-2">
                         <Button variant="outline" size="sm" onClick={() => setShowSaveTemplate(false)} className="text-xs flex-1">
                           Cancelar
