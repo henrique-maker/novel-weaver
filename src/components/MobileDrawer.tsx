@@ -89,11 +89,15 @@ interface MobileDrawerProps {
   displayMode: DisplayMode;
   autoApprovePlan: boolean;
   tokensPerBlock: number;
+  lyricism: number;
+  pacing: number;
   onTypingSpeedChange: (speed: TypingSpeed) => void;
   onMaxTokensChange: (tokens: number) => void;
   onDisplayModeChange: (mode: DisplayMode) => void;
   onAutoApprovePlanChange: (auto: boolean) => void;
   onTokensPerBlockChange: (tokens: number) => void;
+  onLyricismChange: (value: number) => void;
+  onPacingChange: (value: number) => void;
 }
 
 export function MobileDrawer({
@@ -118,11 +122,15 @@ export function MobileDrawer({
   displayMode,
   autoApprovePlan,
   tokensPerBlock,
+  lyricism,
+  pacing,
   onTypingSpeedChange,
   onMaxTokensChange,
   onDisplayModeChange,
   onAutoApprovePlanChange,
   onTokensPerBlockChange,
+  onLyricismChange,
+  onPacingChange,
 }: MobileDrawerProps) {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
@@ -308,11 +316,15 @@ export function MobileDrawer({
                       displayMode={displayMode}
                       autoApprovePlan={autoApprovePlan}
                       tokensPerBlock={tokensPerBlock}
+                      lyricism={lyricism}
+                      pacing={pacing}
                       onTypingSpeedChange={onTypingSpeedChange}
                       onMaxTokensChange={onMaxTokensChange}
                       onDisplayModeChange={onDisplayModeChange}
                       onAutoApprovePlanChange={onAutoApprovePlanChange}
                       onTokensPerBlockChange={onTokensPerBlockChange}
+                      onLyricismChange={onLyricismChange}
+                      onPacingChange={onPacingChange}
                     />
                   </AccordionContent>
                 </AccordionItem>

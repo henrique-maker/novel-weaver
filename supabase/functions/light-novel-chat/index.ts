@@ -288,6 +288,30 @@ function buildContextSummary(storyContext: {
   return `\n\n===== CONTEXTO DA HISTÓRIA =====\n${parts.join("\n\n")}\n================================\n\nUse estas informações para manter a coerência narrativa. Nunca contradiga fatos estabelecidos. Mantenha continuidade emocional e temporal.`;
 }
 
+function buildVoiceContract(voice?: { lyricism?: number; pacing?: number }): string {
+  const lyricism = typeof voice?.lyricism === "number" ? Math.min(100, Math.max(0, voice.lyricism)) : 55;
+  const pacing = typeof voice?.pacing === "number" ? Math.min(100, Math.max(0, voice.pacing)) : 50;
+
+  const lyricismLabel = lyricism <= 33 ? "mais seco e concreto" : lyricism >= 67 ? "mais poético e imagético" : "equilibrado";
+  const pacingLabel = pacing <= 33 ? "lento e contemplativo" : pacing >= 67 ? "rápido e incisivo" : "equilibrado";
+
+  const lyricismRules =
+    lyricism <= 33
+      ? "- Preferir substantivos e verbos precisos; metáforas raras e sempre originais.\n- Evitar adjetivação em cascata e imagens bonitas sem função."
+      : lyricism >= 67
+        ? "- Usar imagens sensoriais fortes, sem clichês.\n- Priorizar cadência; ainda assim, manter ações e decisões claras."
+        : "- Balancear imagem e clareza: 1 imagem marcante por parágrafo, sem excesso.\n- Variar comprimento de frases para ritmo humano.";
+
+  const pacingRules =
+    pacing <= 33
+      ? "- Desacelerar: alongar momentos importantes; permitir silêncio e subtexto.\n- Parágrafos um pouco mais longos quando a emoção pedir."
+      : pacing >= 67
+        ? "- Acelerar: frases mais curtas em tensão/ação; cortar transições mecânicas.\n- Parágrafos mais curtos; foco em ação, microgestos e decisão."
+        : "- Ritmo orgânico: alternar parágrafos curtos e longos conforme tensão.\n- Evitar montagem rápida demais; deixar a cena respirar.";
+
+  return `\n\nVOICE CONTRACT (OBRIGATÓRIO)\n- Lirismo: ${lyricism}/100 (${lyricismLabel})\n- Ritmo: ${pacing}/100 (${pacingLabel})\n\nRegras:\n${lyricismRules}\n${pacingRules}\n\nProibição adicional:\n- Não usar conectivos de IA para costurar parágrafos (além disso, enquanto isso, no entanto) em sequência.\n- Evitar finais redondinhos; prefira uma última imagem, dúvida, ou microdeslocamento emocional.`;
+}
+
 // Build history context that respects approved chapters and rejected content
 function buildApprovedContext(messages: any[]): string {
   if (!messages?.length) return "";
@@ -343,13 +367,84 @@ CAPÍTULOS APROVADOS (${approvedChapters.length} - CONTEÚDO FINALIZADO)
   return parts.join("\n");
 }
 
+async function streamGatewaySse(
+  response: Response,
+  controller: ReadableStreamDefaultController<Uint8Array>,
+  encoder: TextEncoder,
+  onDelta: (delta: string) => void,
+) {
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("No response body");
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+
+    let newlineIndex: number;
+    while ((newlineIndex = buffer.indexOf("\n")) !== -1) {
+      let line = buffer.slice(0, newlineIndex);
+      buffer = buffer.slice(newlineIndex + 1);
+
+      if (line.endsWith("\r")) line = line.slice(0, -1);
+      if (!line.trim()) continue;
+      if (line.startsWith(":")) continue;
+      if (!line.startsWith("data: ")) continue;
+
+      const payload = line.slice(6).trim();
+      if (!payload) continue;
+      if (payload === "[DONE]") {
+        continue;
+      }
+
+      try {
+        const parsed = JSON.parse(payload);
+        const content = parsed.choices?.[0]?.delta?.content;
+        if (content) onDelta(content);
+      } catch (_e) {
+        // ignore
+      }
+
+      controller.enqueue(encoder.encode(`${line}\n`));
+    }
+  }
+
+  if (buffer.trim()) {
+    for (let raw of buffer.split("\n")) {
+      if (!raw) continue;
+      if (raw.endsWith("\r")) raw = raw.slice(0, -1);
+      if (!raw.trim()) continue;
+      if (raw.startsWith(":")) continue;
+      if (!raw.startsWith("data: ")) continue;
+
+      const payload = raw.slice(6).trim();
+      if (!payload) continue;
+      if (payload === "[DONE]") continue;
+
+      try {
+        const parsed = JSON.parse(payload);
+        const content = parsed.choices?.[0]?.delta?.content;
+        if (content) onDelta(content);
+      } catch (_e) {
+        // ignore
+      }
+
+      controller.enqueue(encoder.encode(`${raw}\n`));
+    }
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { messages, storyContext, maxTokens = 4000, characterProfiles, characterRelationships } = await req.json();
+    const { messages, storyContext, maxTokens = 4000, characterProfiles, characterRelationships, voice } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     
     if (!LOVABLE_API_KEY) {
@@ -358,6 +453,7 @@ serve(async (req) => {
 
     // Build enhanced system prompt with story context
     const contextSummary = storyContext ? buildContextSummary(storyContext) : "";
+    const voiceContract = buildVoiceContract(voice);
     
     // Build approved chapters context
     const approvedContext = buildApprovedContext(messages);
@@ -438,7 +534,7 @@ ${lines.join("\n")}
 Aplique essas dinâmicas em CADA interação entre esses personagens.`;
     }
 
-    const enhancedSystemPrompt = SYSTEM_PROMPT + contextSummary + approvedContext + profilesSection + relationshipsSection + lengthInstruction;
+    const enhancedSystemPrompt = SYSTEM_PROMPT + voiceContract + contextSummary + approvedContext + profilesSection + relationshipsSection + lengthInstruction;
 
     console.log("Sending request to Lovable AI with", messages.length, "messages");
     console.log("Story context:", storyContext ? "provided" : "none");
@@ -487,7 +583,70 @@ Aplique essas dinâmicas em CADA interação entre esses personagens.`;
 
     console.log("Streaming response from AI (Gemini Pro)");
 
-    return new Response(response.body, {
+    const encoder = new TextEncoder();
+    const expectedChars = safeMaxTokens * 4;
+    const minChars = Math.min(12_000, Math.max(1_200, Math.floor(expectedChars * 0.22)));
+
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        try {
+          let fullText = "";
+
+          await streamGatewaySse(
+            response,
+            controller,
+            encoder,
+            (delta) => {
+              fullText += delta;
+            },
+          );
+
+          if (fullText.trim().length < minChars) {
+            const tail = fullText.slice(-1600);
+            const continuationPrompt = `O texto abaixo ficou CURTO. CONTINUE exatamente do ponto onde parou.\n\nREGRAS:\n- NÃO reescreva nem resuma o texto existente.\n- NÃO faça introduções do tipo "continuando".\n- Continue a cena com naturalidade e detalhe.\n- Mantenha primeira pessoa e o mesmo tom.\n\nTEXTO (continue a partir do final):\n${tail}`;
+
+            const response2 = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${LOVABLE_API_KEY}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                model: "google/gemini-2.5-pro",
+                messages: [
+                  { role: "system", content: enhancedSystemPrompt },
+                  ...messages,
+                  { role: "assistant", content: fullText },
+                  { role: "user", content: continuationPrompt },
+                ],
+                stream: true,
+                max_tokens: Math.min(6000, safeMaxTokens),
+              }),
+            });
+
+            if (response2.ok) {
+              await streamGatewaySse(
+                response2,
+                controller,
+                encoder,
+                (delta) => {
+                  fullText += delta;
+                },
+              );
+            }
+          }
+
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          controller.close();
+        } catch (e) {
+          console.error("Chat stream error:", e);
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          controller.close();
+        }
+      },
+    });
+
+    return new Response(stream, {
       headers: { ...corsHeaders, "Content-Type": "text/event-stream" },
     });
   } catch (error) {

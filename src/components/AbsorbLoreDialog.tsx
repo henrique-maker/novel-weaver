@@ -184,7 +184,7 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
     const decoder = new TextDecoder();
     let buffer = "";
     
-    let accumulated: StoryContextData = {
+    const accumulated: StoryContextData = {
       characters: [],
       locations: [],
       cities: [],
@@ -192,7 +192,7 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
       creatures: [],
     };
     
-    let accumulatedCreative: CreativeWorldData = {
+    const accumulatedCreative: CreativeWorldData = {
       mitos_fundadores: [],
       conflitos_latentes: [],
       misterios: [],
@@ -200,8 +200,8 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
       ganchos_narrativos: [],
     };
     
-    let summaries: string[] = [];
-    let allTags: string[] = [];
+    const summaries: string[] = [];
+    const allTags: string[] = [];
 
     while (true) {
       const { done, value } = await reader.read();
@@ -379,10 +379,10 @@ export function AbsorbLoreDialog({ open, onOpenChange, onAbsorb, storyMessages =
       abilities: [],
       creatures: [],
     };
-    let summaries: string[] = [];
-    let allTags: string[] = [];
+    const summaries: string[] = [];
+    const allTags: string[] = [];
     
-    let accumulatedCreative: CreativeWorldData = {
+    const accumulatedCreative: CreativeWorldData = {
       mitos_fundadores: [],
       conflitos_latentes: [],
       misterios: [],

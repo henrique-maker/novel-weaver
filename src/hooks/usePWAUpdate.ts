@@ -4,10 +4,15 @@ import { useRegisterSW } from "virtual:pwa-register/react";
 export function usePWAUpdate() {
   const [updateAvailable, setUpdateAvailable] = useState(false);
 
+  const isLocalhost =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW({
+    immediate: !isLocalhost,
     onRegisteredSW(swUrl, registration) {
       console.log("SW registered:", swUrl);
       
@@ -24,10 +29,22 @@ export function usePWAUpdate() {
   });
 
   useEffect(() => {
-    setUpdateAvailable(needRefresh);
+    if (!isLocalhost) return;
+    if (!("serviceWorker" in navigator)) return;
+
+    // Ensure localhost never gets stuck on stale SW caches.
+    navigator.serviceWorker.getRegistrations().then((regs) => {
+      if (!regs.length) return;
+      regs.forEach((r) => r.unregister());
+    });
+  }, [isLocalhost]);
+
+  useEffect(() => {
+    setUpdateAvailable(isLocalhost ? false : needRefresh);
   }, [needRefresh]);
 
   const triggerUpdate = useCallback(() => {
+    if (isLocalhost) return;
     updateServiceWorker(true);
     setUpdateAvailable(false);
   }, [updateServiceWorker]);

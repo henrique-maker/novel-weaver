@@ -46,6 +46,30 @@ const STYLE_GUIDELINES = `
 - Metáforas excessivamente usadas
 `;
 
+function buildVoiceContract(voice?: { lyricism?: number; pacing?: number }): string {
+  const lyricism = typeof voice?.lyricism === "number" ? Math.min(100, Math.max(0, voice.lyricism)) : 55;
+  const pacing = typeof voice?.pacing === "number" ? Math.min(100, Math.max(0, voice.pacing)) : 50;
+
+  const lyricismLabel = lyricism <= 33 ? "mais seco e concreto" : lyricism >= 67 ? "mais poético e imagético" : "equilibrado";
+  const pacingLabel = pacing <= 33 ? "lento e contemplativo" : pacing >= 67 ? "rápido e incisivo" : "equilibrado";
+
+  const lyricismRules =
+    lyricism <= 33
+      ? "- Preferir substantivos e verbos precisos; metáforas raras e sempre originais.\n- Evitar adjetivação em cascata e imagens bonitas sem função."
+      : lyricism >= 67
+        ? "- Usar imagens sensoriais fortes, sem clichês.\n- Priorizar cadência; ainda assim, manter ações e decisões claras."
+        : "- Balancear imagem e clareza: 1 imagem marcante por parágrafo, sem excesso.\n- Variar comprimento de frases para ritmo humano.";
+
+  const pacingRules =
+    pacing <= 33
+      ? "- Desacelerar: alongar momentos importantes; permitir silêncio e subtexto.\n- Parágrafos um pouco mais longos quando a emoção pedir."
+      : pacing >= 67
+        ? "- Acelerar: frases mais curtas em tensão/ação; cortar transições mecânicas.\n- Parágrafos mais curtos; foco em ação, microgestos e decisão."
+        : "- Ritmo orgânico: alternar parágrafos curtos e longos conforme tensão.\n- Evitar montagem rápida demais; deixar a cena respirar.";
+
+  return `\n\nVOICE CONTRACT\n- Lirismo: ${lyricism}/100 (${lyricismLabel})\n- Ritmo: ${pacing}/100 (${pacingLabel})\n\nRegras:\n${lyricismRules}\n${pacingRules}\n\nProibição adicional:\n- Evitar conectivos de IA (além disso, enquanto isso, no entanto) em sequência.\n- Evitar finais redondinhos; prefira uma última imagem, dúvida, ou microdeslocamento emocional.`;
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // PROMPT DE PLANEJAMENTO - GPT-5 (Estruturação Superior)
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -140,8 +164,9 @@ Responda APENAS com o plano estruturado. Máximo 600 palavras.`;
 // PROMPT DE ESCRITA - GEMINI PRO (Criatividade e Fluidez)
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const getWritePrompt = (maxTokens: number, characterProfiles?: string) => {
+const getWritePrompt = (maxTokens: number, characterProfiles?: string, voice?: { lyricism?: number; pacing?: number }) => {
   const approxPages = (maxTokens / 1400).toFixed(1);
+  const voiceContract = buildVoiceContract(voice);
   
   const profileSection = characterProfiles 
     ? `\n\n📋 PERFIS DE PERSONAGENS (use arquétipos e poderes nas interações):\n${characterProfiles}\n\n⚠️ REGRA: Cada personagem DEVE agir de acordo com seu ARQUÉTIPO. Poderes devem respeitar suas LIMITAÇÕES e CUSTOS. Quando personagens interagem, seus arquétipos devem COLIDIR de forma orgânica.`
@@ -184,7 +209,7 @@ ${profileSection}
 
 5. **DIÁLOGOS VIVOS**
    - Pessoas falam de forma natural
-   - Hesitações e interrupções quando apropriado
+   - Hesitações e interrupções quando apropriadas
    - Subentendidos quando fazem sentido
 
 ${STYLE_GUIDELINES}
@@ -218,8 +243,9 @@ ${STYLE_GUIDELINES}
 // PROMPT DE ESCRITA EM BLOCO
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const getBlockWritePrompt = (blockNum: number, totalBlocks: number, tokensForBlock: number, characterProfiles?: string) => {
+const getBlockWritePrompt = (blockNum: number, totalBlocks: number, tokensForBlock: number, characterProfiles?: string, voice?: { lyricism?: number; pacing?: number }) => {
   const approxPages = (tokensForBlock / 1400).toFixed(1);
+  const voiceContract = buildVoiceContract(voice);
   
   const profileSection = characterProfiles 
     ? `\n\n📋 PERFIS DE PERSONAGENS:\n${characterProfiles}`
@@ -256,6 +282,8 @@ ${continuityWarning}
    - Parágrafos fluidos
    - Pausas naturais
 
+${voiceContract}
+
 ${STYLE_GUIDELINES}
 
 ## EXTENSÃO DESTE BLOCO: ~${approxPages} páginas (~${tokensForBlock} tokens)
@@ -265,7 +293,12 @@ ${STYLE_GUIDELINES}
 - Sem cabeçalhos ou meta-comentários
 - Texto PRONTO para concatenar
 - ${blockNum === 1 ? "Conecte-se ao último parágrafo do contexto anterior" : "Continue EXATAMENTE de onde o texto anterior parou"}
-- ${blockNum < totalBlocks ? "NÃO termine a cena - deixe em um ponto que permita continuação" : ""}`;
+- ${blockNum < totalBlocks ? "NÃO termine a cena - deixe em um ponto que permita continuação" : ""}
+
+## REGRA DE ENCAIXE (OBRIGATÓRIO)
+- Nunca termine com uma palavra solta ou frase cortada.
+- A ÚLTIMA LINHA deve ser uma frase completa com pontuação (., !, ?, …).
+- ${blockNum === totalBlocks ? "Feche a cena com um gancho claro (imagem final, pergunta plantada, deslocamento emocional, ou cliffhanger justificado)." : "Termine este bloco com um micro-gancho que convide a continuação imediata (sem concluir a cena)."}`;
 };
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -296,10 +329,20 @@ Seu trabalho é fazer AJUSTES MÍNIMOS para polimento, mantendo o texto original
 - Ajustar pontuação quando necessário
 - Variação básica de comprimento de frases
 
+### 2b. ANTI-PADRÕES
+- Remova conectivos de IA em sequência ("além disso", "enquanto isso", "no entanto")
+- Troque clichês óbvios por formulações mais específicas quando possível
+- Evite repetições mecânicas de estrutura de frase
+
 ### 3. CLAREZA
 - Antecedentes claros para pronomes
 - Ações físicas compreensíveis
 - Passagem de tempo clara
+
+### EXCEÇÃO CONTROLADA: CONTINUAÇÃO
+- Se (e somente se) o pedido for explicitamente para CONTINUAR porque o texto ficou curto, você pode ADICIONAR continuação ao final.
+- Nesse caso, NÃO reescreva o texto existente: apenas continue do último período/linha.
+- Mantenha a voz, o tempo verbal e a cadência já estabelecidos.
 
 ## PROIBIÇÕES ABSOLUTAS
 
@@ -766,6 +809,7 @@ serve(async (req) => {
       characterRelationships,
       analysisOnly = false,
       textToAnalyze,
+      voice,
     } = await req.json();
     
     const safeTokensPerBlock = Math.min(5000, Math.max(2000, tokensPerBlock));
@@ -800,9 +844,9 @@ serve(async (req) => {
         };
 
         try {
-          // ═══════════════════════════════════════════════════════════════════
+          // ═══════════════════════════════════════════════════════════════════════════════
           // MODO ANÁLISE: Retorna relatório detalhado
-          // ═══════════════════════════════════════════════════════════════════
+          // ═══════════════════════════════════════════════════════════════════════════════
           if (analysisOnly && textToAnalyze) {
             sendEvent("analyzing", { status: "started", message: "Analisando texto..." });
             const analysisResult = await callAI(
@@ -822,9 +866,9 @@ serve(async (req) => {
             return;
           }
 
-          // ═══════════════════════════════════════════════════════════════════
+          // ═══════════════════════════════════════════════════════════════════════════════
           // FASE 1: PLANEJAMENTO (GPT-5 - Estruturação Superior)
-          // ═══════════════════════════════════════════════════════════════════
+          // ═══════════════════════════════════════════════════════════════════════════════
           let plan: string;
 
           if (skipPlanning && approvedPlan) {
@@ -942,9 +986,9 @@ Responda APENAS com a estrutura planejada para esta parte. Máximo 400 palavras.
             }
           }
 
-          // ═══════════════════════════════════════════════════════════════════
+          // ═══════════════════════════════════════════════════════════════════════════════
           // FASE 2: ESCRITA EM BLOCOS (Gemini Pro - Criatividade Fluida)
-          // ═══════════════════════════════════════════════════════════════════
+          // ═══════════════════════════════════════════════════════════════════════════════
           const safeMaxTokens = Math.min(16000, Math.max(500, maxTokens));
           const numBlocks = calculateBlocks(safeMaxTokens, safeTokensPerBlock);
           const blockTokens = Math.ceil(safeMaxTokens / numBlocks);
@@ -993,7 +1037,7 @@ Responda APENAS com a estrutura planejada para esta parte. Máximo 400 palavras.
                 
                 blockText = await callAIStreaming(
                   LOVABLE_API_KEY, 
-                  getBlockWritePrompt(blockNum, numBlocks, blockTokens, profilesStr), 
+                  getBlockWritePrompt(blockNum, numBlocks, blockTokens, profilesStr, voice), 
                   blockPrompt, 
                   blockTokens + 500, 
                   MODELS.WRITER,
@@ -1058,7 +1102,7 @@ Responda APENAS com a estrutura planejada para esta parte. Máximo 400 palavras.
           const PROGRESS_INTERVAL = 3000; // Send progress every 3s
           
           const reviewPrompt = `Revise e pula este texto para publicação (MÍNIMAS alterações):\n\n${draft}`;
-          const finalText = await callAIStreaming(
+          let finalText = await callAIStreaming(
             LOVABLE_API_KEY, 
             REVIEW_PROMPT, 
             reviewPrompt, 
@@ -1080,6 +1124,78 @@ Responda APENAS com a estrutura planejada para esta parte. Máximo 400 palavras.
             }
           );
           
+          const expectedChars = safeMaxTokens * 4;
+          const minChars = Math.min(12_000, Math.max(1_800, Math.floor(expectedChars * 0.28)));
+
+          if (finalText.trim().length < minChars) {
+            sendEvent("reviewing", {
+              status: "progress",
+              message: `Texto curto detectado (${finalText.trim().length} chars). Expandindo continuação...`,
+              progress: 95,
+            });
+
+            const tail = finalText.slice(-1600);
+            const continuationPrompt = `O texto abaixo ficou CURTO. CONTINUE exatamente do ponto onde parou.\n\nREGRAS:\n- NÃO reescreva nem resuma o texto existente.\n- NÃO faça introduções do tipo "continuando".\n- Continue a cena com naturalidade e detalhe até ficar claramente substancial.\n- Mantenha primeira pessoa e o mesmo tom.\n\nTEXTO (continue a partir do final):\n${tail}`;
+
+            const continuation = await callAIStreaming(
+              LOVABLE_API_KEY,
+              REVIEW_PROMPT,
+              continuationPrompt,
+              Math.min(6000, safeMaxTokens),
+              MODELS.REVIEWER,
+              () => {
+                // no-op
+              }
+            );
+
+            const contTrim = continuation.trim();
+            if (contTrim) {
+              const normalizedFinalHead = finalText.trim().slice(0, 200);
+              if (contTrim.startsWith(normalizedFinalHead)) {
+                finalText = contTrim;
+              } else {
+                finalText = `${finalText.trimEnd()}\n\n${contTrim}`;
+              }
+            }
+          }
+
+          const trimmedFinal = finalText.trimEnd();
+          const lastLine = (trimmedFinal.split(/\r?\n/).reverse().find((l) => l.trim().length > 0) || "").trim();
+          const endsWithPunct = /[.!?…]$/.test(trimmedFinal);
+          const looksCut = !endsWithPunct || lastLine.length < 12;
+
+          if (looksCut) {
+            sendEvent("reviewing", {
+              status: "progress",
+              message: "Final abrupto detectado. Ajustando fechamento/gancho...",
+              progress: 95,
+            });
+
+            const tail = trimmedFinal.slice(-1800);
+            const closingPrompt = `O texto abaixo terminou de forma ABRUPTA (frase cortada / sem pontuação / sem gancho).\n\nTAREFA:\n- NÃO reescreva nem resuma o texto existente.\n- Continue exatamente do ponto onde parou e escreva apenas o suficiente para:\n  (1) completar a última frase (se estiver cortada)\n  (2) fechar o parágrafo final com uma frase completa e pontuação\n  (3) deixar um gancho claro para a próxima cena (imagem final, pergunta plantada, deslocamento emocional ou cliffhanger justificado)\n\nREGRAS:\n- Primeira pessoa\n- Sem meta-comentários\n- Não finalize a história inteira, apenas a cena\n\nTEXTO (continue a partir do final):\n${tail}`;
+
+            const closing = await callAIStreaming(
+              LOVABLE_API_KEY,
+              REVIEW_PROMPT,
+              closingPrompt,
+              1400,
+              MODELS.REVIEWER,
+              () => {
+                // no-op
+              }
+            );
+
+            const closingTrim = closing.trim();
+            if (closingTrim) {
+              const normalizedHead = finalText.trim().slice(0, 200);
+              if (closingTrim.startsWith(normalizedHead)) {
+                finalText = closingTrim;
+              } else {
+                finalText = `${finalText.trimEnd()}\n\n${closingTrim}`;
+              }
+            }
+          }
+
           sendEvent("reviewing", { status: "completed", result: finalText });
 
           // ═══════════════════════════════════════════════════════════════════

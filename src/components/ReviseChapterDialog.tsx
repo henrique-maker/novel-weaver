@@ -13,22 +13,26 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Wand2, Copy, Check, FileSearch, FileText } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { fetchEdgeFunction, sseJsonStream } from "@/utils/edge";
 
 interface ReviseChapterDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialText?: string;
   storyContext?: { characters?: string[]; locations?: string[] };
+  voice?: { lyricism: number; pacing: number };
   onAccept?: (revisedText: string) => void;
 }
 
-const REVISE_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/revise-chapter`;
+type RevisionMode = "light_polish" | "grammar_only" | "anti_ai";
 
 export function ReviseChapterDialog({
   open,
   onOpenChange,
   initialText = "",
   storyContext,
+  voice,
   onAccept,
 }: ReviseChapterDialogProps) {
   const [inputText, setInputText] = useState(initialText);
@@ -38,6 +42,7 @@ export function ReviseChapterDialog({
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<"revised" | "analysis">("revised");
+  const [mode, setMode] = useState<RevisionMode>("light_polish");
   const abortRef = useRef<AbortController | null>(null);
 
   const streamResponse = async (analysisOnly: boolean) => {
@@ -51,17 +56,14 @@ export function ReviseChapterDialog({
     abortRef.current = new AbortController();
 
     try {
-      const resp = await fetch(REVISE_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-        },
-        body: JSON.stringify({ 
-          chapterText: inputText, 
+      const resp = await fetchEdgeFunction("revise-chapter", {
+        body: {
+          chapterText: inputText,
           storyContext,
-          analysisOnly 
-        }),
+          analysisOnly,
+          mode,
+          voice,
+        },
         signal: abortRef.current.signal,
       });
 
@@ -70,34 +72,12 @@ export function ReviseChapterDialog({
         throw new Error(data.error || "Erro ao processar");
       }
 
-      if (!resp.body) throw new Error("Sem resposta");
-
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
       let result = "";
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        let idx;
-        while ((idx = buffer.indexOf("\n")) !== -1) {
-          let line = buffer.slice(0, idx);
-          buffer = buffer.slice(idx + 1);
-          if (line.endsWith("\r")) line = line.slice(0, -1);
-          if (!line.startsWith("data: ")) continue;
-          const json = line.slice(6).trim();
-          if (json === "[DONE]") break;
-          try {
-            const parsed = JSON.parse(json);
-            const content = parsed.choices?.[0]?.delta?.content;
-            if (content) {
-              result += content;
-              setResult(result);
-            }
-          } catch {}
+      for await (const parsed of sseJsonStream<any>(resp)) {
+        const content = parsed.choices?.[0]?.delta?.content as string | undefined;
+        if (content) {
+          result += content;
+          setResult(result);
         }
       }
     } catch (e) {
@@ -163,6 +143,21 @@ export function ReviseChapterDialog({
           {/* Input */}
           <div className="flex flex-col min-h-0">
             <label className="text-sm font-medium mb-2">Texto Original</label>
+
+            <div className="mb-2">
+              <label className="text-xs text-muted-foreground">Modo de revisão</label>
+              <Select value={mode} onValueChange={(v) => setMode(v as RevisionMode)} disabled={isProcessing}>
+                <SelectTrigger className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="light_polish">Polimento leve (recomendado)</SelectItem>
+                  <SelectItem value="anti_ai">Reduzir cheiro de IA</SelectItem>
+                  <SelectItem value="grammar_only">Só gramática</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
             <Textarea
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}

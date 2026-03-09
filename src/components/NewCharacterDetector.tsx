@@ -50,6 +50,7 @@ interface NewCharacterDetectorProps {
   suggestedEvolutions: SuggestedEvolution[];
   suggestedPowerEvolutions: SuggestedPowerEvolution[];
   pendingProfile: CharacterProfile | null;
+  isMobile?: boolean;
   onDismiss: () => void;
   onGenerateArchetype: (character: DetectedCharacter) => void;
   onDismissCharacter: (name: string) => void;
@@ -260,6 +261,7 @@ export function NewCharacterDetector({
   suggestedEvolutions,
   suggestedPowerEvolutions,
   pendingProfile,
+  isMobile,
   onDismiss,
   onGenerateArchetype,
   onDismissCharacter,
@@ -279,9 +281,21 @@ export function NewCharacterDetector({
   const totalItems = detectedCharacters.length + suggestedRelationships.length + suggestedEvolutions.length + suggestedPowerEvolutions.length;
 
   return (
-    <div className="mx-auto max-w-3xl mb-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-      <div className="rounded-lg border border-primary/20 bg-primary/5 p-4">
-        <div className="flex items-center justify-between mb-3">
+    <div
+      className={cn(
+        "animate-in fade-in slide-in-from-bottom-2 duration-300",
+        isMobile
+          ? "fixed left-2 right-2 bottom-28 z-50"
+          : "mx-auto max-w-3xl mb-4",
+      )}
+    >
+      <div
+        className={cn(
+          "rounded-lg border border-primary/20 bg-primary/5",
+          isMobile ? "shadow-xl" : "p-4",
+        )}
+      >
+        <div className={cn("flex items-center justify-between", isMobile ? "p-3 border-b border-border/40" : "mb-3")}> 
           <div className="flex items-center gap-2">
             <UserPlus className="w-4 h-4 text-primary" />
             <span className="text-sm font-medium">
@@ -294,6 +308,9 @@ export function NewCharacterDetector({
             <X className="w-3 h-3" />
           </Button>
         </div>
+
+        <ScrollArea className={cn(isMobile ? "max-h-[60vh]" : "")}> 
+          <div className={cn(isMobile ? "p-3" : "")}> 
 
         {/* Pending profile preview */}
         {pendingProfile && (
@@ -547,6 +564,8 @@ export function NewCharacterDetector({
             </div>
           </>
         )}
+          </div>
+        </ScrollArea>
       </div>
     </div>
   );

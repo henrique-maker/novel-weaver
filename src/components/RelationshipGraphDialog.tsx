@@ -103,27 +103,32 @@ export function RelationshipGraphDialog({
   useEffect(() => {
     if (!open) return;
     const names = allNames();
+    if (names.length === 0) {
+      setNodePositions({});
+      return;
+    }
     const W = 560;
     const H = 400;
     const cx = W / 2;
     const cy = H / 2;
     const radius = Math.min(cx, cy) - 60;
 
-    const positions: Record<string, NodePosition> = {};
-    names.forEach((name, i) => {
-      const angle = (2 * Math.PI * i) / names.length - Math.PI / 2;
-      if (nodePositions[name]) {
-        positions[name] = { ...nodePositions[name], vx: 0, vy: 0 };
-      } else {
-        positions[name] = {
-          x: cx + radius * Math.cos(angle),
-          y: cy + radius * Math.sin(angle),
-          vx: 0,
-          vy: 0,
-        };
-      }
+    setNodePositions((prev) => {
+      const positions: Record<string, NodePosition> = {};
+      names.forEach((name, i) => {
+        const angle = (2 * Math.PI * i) / names.length - Math.PI / 2;
+        const existing = prev[name];
+        positions[name] = existing
+          ? { ...existing, vx: 0, vy: 0 }
+          : {
+              x: cx + radius * Math.cos(angle),
+              y: cy + radius * Math.sin(angle),
+              vx: 0,
+              vy: 0,
+            };
+      });
+      return positions;
     });
-    setNodePositions(positions);
   }, [open, allNames]);
 
   // Force simulation

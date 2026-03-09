@@ -28,7 +28,7 @@ import { NewStoryWizard } from "@/components/NewStoryWizard";
 import { SceneDirectorDialog, SceneSkeleton } from "@/components/SceneDirectorDialog";
 import { PipelineAnalysisDialog } from "@/components/PipelineAnalysisDialog";
 import { RelationshipGraphDialog, CharacterRelationship, RelationshipHistoryEntry } from "@/components/RelationshipGraphDialog";
-import { NewCharacterDetector, SuggestedEvolution } from "@/components/NewCharacterDetector";
+import { NewCharacterDetector, SuggestedEvolution, SuggestedRelationship, SuggestedPowerEvolution } from "@/components/NewCharacterDetector";
 import { WorldDirectorDialog } from "@/components/WorldDirectorDialog";
 import { MobileDrawer, MobileMenuTrigger } from "@/components/MobileDrawer";
 import { MobileFAB } from "@/components/MobileFAB";
@@ -41,6 +41,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Loader2, FastForward, Sparkles, Maximize2, Minimize2, Smartphone, Monitor, Save, Wand2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import { StoryContextData, ContextItem } from "@/components/StoryContextSection";
 import { exportToTxt, exportToPdf, exportApprovedChaptersPdf, exportConversationHistoryPdf, exportConversationHistoryTxt } from "@/utils/exportStory";
 import { cn } from "@/lib/utils";
@@ -53,10 +54,14 @@ const EMPTY_CONTEXT: StoryContextData = {
   creatures: [],
 };
 
+function getStreamDraftCheckpointKey(storyId: string) {
+  return `lns_stream_draft_checkpoint:${storyId}`;
+}
+
 const Index = () => {
   const { user, loading: authLoading } = useAuth();
   const { stories, currentStory, loading: storiesLoading, createStory, updateStory, deleteStory, loadStory, setCurrentStory } = useStories();
-  const { settings, setTypingSpeed, setMaxTokens, setDisplayMode, setAutoApprovePlan, setTokensPerBlock, getUpdateInterval } = useSettings();
+  const { settings, setTypingSpeed, setMaxTokens, setDisplayMode, setAutoApprovePlan, setTokensPerBlock, setLyricism, setPacing, getUpdateInterval } = useSettings();
   const pipeline = useGenerationPipeline();
   const savedSkeletonsHook = useSavedSkeletons(currentStory?.id);
   const customTemplatesHook = useCustomTemplates();
@@ -80,10 +85,15 @@ const Index = () => {
   const [showReadingControls, setShowReadingControls] = useState(false);
   const [showSaveIndicator, setShowSaveIndicator] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [detectedCharacters, setDetectedCharacters] = useState<any[]>([]);
-  const [suggestedRelationships, setSuggestedRelationships] = useState<any[]>([]);
+  const [detectedCharacters, setDetectedCharacters] = useState<Array<{
+    name: string;
+    apparent_role: CharacterProfile["role"];
+    brief_description: string;
+    first_mention_context: string;
+  }>>([]);
+  const [suggestedRelationships, setSuggestedRelationships] = useState<SuggestedRelationship[]>([]);
   const [suggestedEvolutions, setSuggestedEvolutions] = useState<SuggestedEvolution[]>([]);
-  const [suggestedPowerEvolutions, setSuggestedPowerEvolutions] = useState<any[]>([]);
+  const [suggestedPowerEvolutions, setSuggestedPowerEvolutions] = useState<SuggestedPowerEvolution[]>([]);
   const [generatingArchetypeFor, setGeneratingArchetypeFor] = useState<string | null>(null);
   const [pendingProfile, setPendingProfile] = useState<CharacterProfile | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -130,21 +140,209 @@ const Index = () => {
       }
     : undefined;
 
-  const handleMessagesChange = useCallback((messages: Message[]) => {
+  const messagesAutosaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const messagePersistVersionRef = useRef(0);
+  const messagePersistSavedVersionRef = useRef(0);
+  const lastMessagePersistAtRef = useRef(0);
+  const latestMessagesRef = useRef<Message[]>([]);
+  const isLoadingRef = useRef(false);
+  const storyIdRef = useRef<string | null>(null);
+  const lastDraftCheckpointAtRef = useRef(0);
+  const recoveryDraftRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (messagesAutosaveTimeoutRef.current) {
+        clearTimeout(messagesAutosaveTimeoutRef.current);
+        messagesAutosaveTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (messagesAutosaveTimeoutRef.current) {
+      clearTimeout(messagesAutosaveTimeoutRef.current);
+      messagesAutosaveTimeoutRef.current = null;
+    }
+    messagePersistVersionRef.current = 0;
+    messagePersistSavedVersionRef.current = 0;
+    lastMessagePersistAtRef.current = 0;
+    latestMessagesRef.current = currentStory?.messages || [];
+    storyIdRef.current = currentStory?.id || null;
+
+    // Clear any previous in-progress draft when switching stories
+    lastDraftCheckpointAtRef.current = 0;
+    recoveryDraftRef.current = null;
+  }, [currentStory?.id]);
+
+  const handleMessagesChange = useCallback((nextMessages: Message[]) => {
     if (!currentStory) return;
-    const timeout = setTimeout(() => { updateStory(currentStory.id, { messages }); }, 1000);
-    return () => clearTimeout(timeout);
+
+    latestMessagesRef.current = nextMessages;
+    messagePersistVersionRef.current += 1;
+
+    const scheduleSave = (delayMs: number) => {
+      if (messagesAutosaveTimeoutRef.current) {
+        clearTimeout(messagesAutosaveTimeoutRef.current);
+      }
+
+      const storyIdAtSchedule = currentStory.id;
+      const versionAtSchedule = messagePersistVersionRef.current;
+
+      messagesAutosaveTimeoutRef.current = setTimeout(() => {
+        messagesAutosaveTimeoutRef.current = null;
+
+        if (storyIdRef.current !== storyIdAtSchedule) return;
+
+        const toSave = latestMessagesRef.current;
+        updateStory(storyIdAtSchedule, { messages: toSave });
+        lastMessagePersistAtRef.current = Date.now();
+        messagePersistSavedVersionRef.current = Math.max(messagePersistSavedVersionRef.current, versionAtSchedule);
+
+        if (isLoadingRef.current && messagePersistVersionRef.current > messagePersistSavedVersionRef.current) {
+          scheduleSave(3000);
+        }
+      }, delayMs);
+    };
+
+    if (isLoadingRef.current) {
+      const now = Date.now();
+      const nextAllowedAt = lastMessagePersistAtRef.current + 3000;
+      const delay = Math.max(0, nextAllowedAt - now);
+      scheduleSave(delay);
+      return;
+    }
+
+    scheduleSave(1000);
   }, [currentStory, updateStory]);
 
-  const { messages, isLoading, stream, sendMessage, clearMessages, setMessages } = useChat({
+
+  const { messages, isLoading: chatIsLoading, stream, sendMessage, clearMessages, setMessages } = useChat({
     initialMessages: currentStory?.messages || [],
     storyContext: aiStoryContext,
     characterProfiles: currentStory?.character_profiles || [],
     characterRelationships: currentStory?.character_relationships || [],
+    voice: { lyricism: settings.lyricism, pacing: settings.pacing },
     onMessagesChange: handleMessagesChange,
     updateInterval: settings.displayMode === "buffered" ? 999999 : getUpdateInterval(),
     maxTokens: settings.maxTokens,
   });
+
+  // Buffered-mode crash recovery: persist stream.draft periodically to localStorage
+  useEffect(() => {
+    if (!currentStory) return;
+    if (!chatIsLoading) return;
+    if (settings.displayMode !== "buffered") return;
+    if (!(stream.draft || "").trim()) return;
+
+    const now = Date.now();
+    if (now - lastDraftCheckpointAtRef.current < 3000) return;
+    lastDraftCheckpointAtRef.current = now;
+
+    try {
+      localStorage.setItem(
+        getStreamDraftCheckpointKey(currentStory.id),
+        JSON.stringify({
+          draft: stream.draft,
+          updatedAt: now,
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [chatIsLoading, currentStory?.id, settings.displayMode, stream.draft]);
+
+  // When streaming ends, clear checkpoint
+  useEffect(() => {
+    if (!currentStory) return;
+    if (chatIsLoading) return;
+    try {
+      localStorage.removeItem(getStreamDraftCheckpointKey(currentStory.id));
+    } catch {
+      // ignore
+    }
+  }, [chatIsLoading, currentStory?.id]);
+
+  // On story open, offer restore if a checkpoint exists
+  useEffect(() => {
+    if (!currentStory) return;
+    if (usePipeline) return;
+    try {
+      const raw = localStorage.getItem(getStreamDraftCheckpointKey(currentStory.id));
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { draft?: string; updatedAt?: number };
+      const draft = typeof parsed.draft === "string" ? parsed.draft : "";
+      if (!draft.trim()) return;
+
+      const updatedAt = typeof parsed.updatedAt === "number" ? parsed.updatedAt : 0;
+      const maxAgeMs = 12 * 60 * 60 * 1000;
+      if (updatedAt && Date.now() - updatedAt > maxAgeMs) {
+        localStorage.removeItem(getStreamDraftCheckpointKey(currentStory.id));
+        return;
+      }
+
+      const lastMsg = (currentStory.messages || []).slice(-1)[0];
+      const alreadyHas = lastMsg?.role === "assistant" && typeof lastMsg.content === "string" && lastMsg.content.trim() === draft.trim();
+      if (alreadyHas) {
+        localStorage.removeItem(getStreamDraftCheckpointKey(currentStory.id));
+        return;
+      }
+
+      if (recoveryDraftRef.current === draft) return;
+      recoveryDraftRef.current = draft;
+
+      toast({
+        title: "Recuperar geração em andamento?",
+        description: "Encontrei um rascunho salvo automaticamente durante a última geração.",
+        action: (
+          <ToastAction
+            altText="Restaurar"
+            onClick={() => {
+              if (!currentStory) return;
+              const existing = currentStory.messages || [];
+              const last = existing[existing.length - 1];
+
+              // If the last message is an assistant message that looks like an incomplete draft,
+              // prefer replacing it instead of appending (prevents duplicates).
+              const canReplaceLast =
+                last?.role === "assistant" &&
+                typeof last.content === "string" &&
+                last.content.trim().length > 0 &&
+                draft.trim().startsWith(last.content.trim()) &&
+                draft.trim().length >= last.content.trim().length;
+
+              const restored = canReplaceLast
+                ? [...existing.slice(0, -1), { ...last, content: draft }]
+                : [...existing, { role: "assistant" as const, content: draft }];
+
+              setMessages(restored);
+              updateStory(currentStory.id, { messages: restored });
+              try { localStorage.removeItem(getStreamDraftCheckpointKey(currentStory.id)); } catch { /* ignore */ }
+            }}
+          >
+            Restaurar
+          </ToastAction>
+        ),
+      });
+    } catch {
+      // ignore
+    }
+  }, [currentStory?.id, setMessages, updateStory, usePipeline]);
+
+  useEffect(() => {
+    isLoadingRef.current = chatIsLoading;
+  }, [chatIsLoading]);
+
+  useEffect(() => {
+    if (!currentStory) return;
+    if (chatIsLoading) return;
+
+    if (messagePersistVersionRef.current > messagePersistSavedVersionRef.current) {
+      updateStory(currentStory.id, { messages: latestMessagesRef.current });
+      lastMessagePersistAtRef.current = Date.now();
+      messagePersistSavedVersionRef.current = messagePersistVersionRef.current;
+    }
+  }, [chatIsLoading, currentStory?.id, updateStory]);
 
   useEffect(() => {
     if (currentStory) {
@@ -187,8 +385,8 @@ const Index = () => {
     const prevCount = prevMessageCountRef.current;
     prevMessageCountRef.current = currentCount;
     if (currentCount === 0) return;
-    if (currentCount !== prevCount) { scrollToBottom(isLoading ? "auto" : "smooth"); }
-  }, [messages.length, isLoading, scrollToBottom]);
+    if (currentCount !== prevCount) { scrollToBottom(chatIsLoading ? "auto" : "smooth"); }
+  }, [messages.length, chatIsLoading, scrollToBottom]);
 
   const handleCreateStory = async () => { 
     // Open the wizard instead of creating directly
@@ -261,6 +459,7 @@ const Index = () => {
       maxTokens: settings.maxTokens,
       tokensPerBlock: settings.tokensPerBlock,
       autoApprove: settings.autoApprovePlan,
+      voice: { lyricism: settings.lyricism, pacing: settings.pacing },
       characterProfiles: currentStory?.character_profiles || [],
       characterRelationships: currentStory?.character_relationships || [],
       onComplete: (result) => {
@@ -402,6 +601,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
       maxTokens: settings.maxTokens,
       tokensPerBlock: settings.tokensPerBlock,
       autoApprove: true,
+      voice: { lyricism: settings.lyricism, pacing: settings.pacing },
       characterProfiles: currentStory?.character_profiles || [],
       characterRelationships: currentStory?.character_relationships || [],
       onComplete: (result) => {
@@ -410,7 +610,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
         toast({ title: "Cena gerada!", description: `"${skeleton.sceneTitle}" — Pipeline completo.` });
       },
     });
-  }, [currentStory, aiStoryContext, messages, settings.maxTokens, settings.tokensPerBlock, pipeline, setMessages]);
+  }, [currentStory, aiStoryContext, messages, settings.maxTokens, settings.tokensPerBlock, settings.lyricism, settings.pacing, pipeline, setMessages]);
 
   const handleContextChange = useCallback((ctx: StoryContextData) => {
     setStoryContext(ctx);
@@ -465,7 +665,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
   // 2) atualizar o contexto em "quase tempo real" (sem gravar no banco a cada passo)
   useEffect(() => {
     if (!currentStory) return;
-    if (!isLoading) return;
+    if (!chatIsLoading) return;
     if (settings.displayMode !== "buffered") return;
 
     const now = Date.now();
@@ -508,15 +708,15 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
     return () => {
       cancelled = true;
     };
-  }, [currentStory?.id, isLoading, settings.displayMode, stream.draft, storyContext, mergeByName]);
+  }, [currentStory?.id, chatIsLoading, settings.displayMode, stream.draft, storyContext, mergeByName]);
 
   // Ao terminar a geração, persistimos o contexto final (uma única vez)
   useEffect(() => {
     const wasLoading = wasLoadingRef.current;
-    wasLoadingRef.current = isLoading;
+    wasLoadingRef.current = chatIsLoading;
 
     if (!currentStory) return;
-    if (wasLoading && !isLoading && pendingContextPersistRef.current) {
+    if (wasLoading && !chatIsLoading && pendingContextPersistRef.current) {
       const ctx = pendingContextPersistRef.current;
       pendingContextPersistRef.current = null;
       updateStory(currentStory.id, {
@@ -527,19 +727,19 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
         context_creatures: ctx.creatures,
       });
     }
-  }, [isLoading, currentStory?.id, updateStory]);
+  }, [chatIsLoading, currentStory?.id, updateStory]);
 
   // Detect new characters after generation completes
   useEffect(() => {
     const wasLoading2 = wasLoadingRef.current;
-    if (wasLoading2 || isLoading || pipeline.isRunning) return;
+    if (wasLoading2 || chatIsLoading || pipeline.isRunning) return;
     // Only run once when loading transitions from true to false (handled by wasLoadingRef in previous effect)
   }, []);
 
   // Separate effect: detect characters when a new assistant message appears
   const lastDetectRef = useRef<number>(0);
   useEffect(() => {
-    if (!currentStory || isLoading || pipeline.isRunning) return;
+    if (!currentStory || chatIsLoading || pipeline.isRunning) return;
     
     const assistantMsgs = messages.filter(m => m.role === "assistant" && !m.rejected);
     if (assistantMsgs.length === 0) return;
@@ -553,7 +753,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
     const timer = setTimeout(async () => {
       try {
         const knownNames = [
-          ...(currentStory.character_profiles || []).map((p: any) => p.name),
+          ...(currentStory.character_profiles || []).map((p) => p.name),
           ...storyContext.characters.map(c => c.name),
         ].filter(Boolean);
 
@@ -569,9 +769,9 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
               text: lastMsg.content,
               knownCharacters: knownNames,
               existingRelationships: currentStory.character_relationships || [],
-              characterPowers: (currentStory.character_profiles || []).map((p: any) => ({
+              characterPowers: (currentStory.character_profiles || []).map((p) => ({
                 name: p.name,
-                powers: (p.powers || []).map((pw: any) => ({ name: pw.name, level: pw.level || 1, type: pw.type })),
+                powers: (p.powers || []).map((pw) => ({ name: pw.name, level: pw.level || 1, type: pw.type })),
               })),
             }),
           }
@@ -596,9 +796,9 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
     }, 2000);
 
     return () => clearTimeout(timer);
-  }, [messages, isLoading, pipeline.isRunning, currentStory?.id, storyContext.characters]);
+  }, [messages, chatIsLoading, pipeline.isRunning, currentStory?.id, storyContext.characters]);
 
-  const handleGenerateArchetypeForDetected = useCallback(async (char: any) => {
+  const handleGenerateArchetypeForDetected = useCallback(async (char: (typeof detectedCharacters)[number]) => {
     if (!currentStory) return;
     setGeneratingArchetypeFor(char.name);
     try {
@@ -620,24 +820,36 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
         }
       );
       if (!resp.ok) throw new Error("Erro");
-      const data = await resp.json();
+      const data = (await resp.json()) as Record<string, unknown>;
+
+      const suggestedPowersRaw = Array.isArray(data.suggested_powers) ? data.suggested_powers : [];
 
       const newProfile: CharacterProfile = {
         id: crypto.randomUUID(),
         name: char.name,
         role: char.apparent_role,
-        archetype: data.archetype || "",
+        archetype: typeof data.archetype === "string" ? data.archetype : "",
         archetypeReferences: "",
-        personality: data.personality || "",
-        voiceStyle: data.voiceStyle || "",
-        speechPatterns: data.speechPatterns || "",
-        motivations: data.motivations || "",
-        backstory: data.backstory_suggestion || "",
-        powers: (data.suggested_powers || []).map((p: any) => ({
-          name: p.name || "", type: p.type || "offensive",
-          description: p.description || "", limitations: p.limitations || "",
-          cost: p.cost || "", evolution: p.evolution || "",
-        })),
+        personality: typeof data.personality === "string" ? data.personality : "",
+        voiceStyle: typeof data.voiceStyle === "string" ? data.voiceStyle : "",
+        speechPatterns: typeof data.speechPatterns === "string" ? data.speechPatterns : "",
+        motivations: typeof data.motivations === "string" ? data.motivations : "",
+        backstory: typeof data.backstory_suggestion === "string" ? data.backstory_suggestion : "",
+        powers: suggestedPowersRaw.map((p) => {
+          const pw = p as Record<string, unknown>;
+          return {
+            name: typeof pw.name === "string" ? pw.name : "",
+            type: (typeof pw.type === "string" ? pw.type : "offensive") as CharacterProfile["powers"][number]["type"],
+            description: typeof pw.description === "string" ? pw.description : "",
+            limitations: typeof pw.limitations === "string" ? pw.limitations : "",
+            cost: typeof pw.cost === "string" ? pw.cost : "",
+            evolution: typeof pw.evolution === "string" ? pw.evolution : "",
+            level: 1,
+            currentForm: "",
+            forms: [],
+            evolutionHistory: [],
+          };
+        }),
       };
 
       // Show preview instead of saving immediately
@@ -653,7 +865,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
   const handleSavePendingProfile = useCallback((profile: CharacterProfile) => {
     if (!currentStory) return;
     const updatedProfiles = [...(currentStory.character_profiles || []), profile];
-    updateStory(currentStory.id, { character_profiles: updatedProfiles } as any);
+    updateStory(currentStory.id, { character_profiles: updatedProfiles });
     setPendingProfile(null);
     toast({ title: `Arquétipo de ${profile.name} salvo!`, description: "Perfil adicionado à história." });
   }, [currentStory, updateStory]);
@@ -666,7 +878,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
     setDetectedCharacters(prev => prev.filter(c => c.name !== name));
   }, []);
 
-  const handleAcceptRelationship = useCallback((rel: any) => {
+  const handleAcceptRelationship = useCallback((rel: SuggestedRelationship) => {
     if (!currentStory) return;
     const newRel: CharacterRelationship = {
       from: rel.from,
@@ -675,7 +887,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
       description: rel.description || "",
     };
     const updated = [...(currentStory.character_relationships || []), newRel];
-    updateStory(currentStory.id, { character_relationships: updated } as any);
+    updateStory(currentStory.id, { character_relationships: updated });
     setSuggestedRelationships(prev => prev.filter(r => !(r.from === rel.from && r.to === rel.to && r.type === rel.type)));
     toast({ title: `Relacionamento adicionado`, description: `${rel.from} ↔ ${rel.to} (${rel.type})` });
   }, [currentStory, updateStory]);
@@ -687,7 +899,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
   const handleAcceptEvolution = useCallback((ev: SuggestedEvolution) => {
     if (!currentStory) return;
     const rels = [...(currentStory.character_relationships || [])];
-    const idx = rels.findIndex((r: any) =>
+    const idx = rels.findIndex((r) =>
       ((r.from === ev.from && r.to === ev.to) || (r.from === ev.to && r.to === ev.from)) &&
       r.type === ev.currentType
     );
@@ -705,7 +917,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
       description: ev.reason || rel.description,
       history: [...(rel.history || []), entry],
     };
-    updateStory(currentStory.id, { character_relationships: rels } as any);
+    updateStory(currentStory.id, { character_relationships: rels });
     setSuggestedEvolutions(prev => prev.filter((_, i) => !(prev[i].from === ev.from && prev[i].to === ev.to)));
     toast({ title: "Relacionamento evoluiu!", description: `${ev.from} ↔ ${ev.to}: ${ev.currentType} → ${ev.newType}` });
   }, [currentStory, updateStory]);
@@ -714,14 +926,14 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
     setSuggestedEvolutions(prev => prev.filter((_, i) => i !== index));
   }, []);
 
-  const handleAcceptPowerEvolution = useCallback((pe: any) => {
+  const handleAcceptPowerEvolution = useCallback((pe: SuggestedPowerEvolution) => {
     if (!currentStory) return;
     const profiles = [...(currentStory.character_profiles || [])];
-    const profileIdx = profiles.findIndex((p: any) => p.name === pe.characterName);
+    const profileIdx = profiles.findIndex((p) => p.name === pe.characterName);
     if (profileIdx === -1) return;
-    const profile = { ...profiles[profileIdx] } as any;
+    const profile = { ...profiles[profileIdx] };
     const powers = [...(profile.powers || [])];
-    const powerIdx = powers.findIndex((p: any) => p.name === pe.powerName);
+    const powerIdx = powers.findIndex((p) => p.name === pe.powerName);
     if (powerIdx === -1) return;
     const power = { ...powers[powerIdx] };
     const currentLevel = power.level || 1;
@@ -745,8 +957,8 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
     powers[powerIdx] = power;
     profile.powers = powers;
     profiles[profileIdx] = profile;
-    updateStory(currentStory.id, { character_profiles: profiles } as any);
-    setSuggestedPowerEvolutions(prev => prev.filter((p: any) => !(p.characterName === pe.characterName && p.powerName === pe.powerName)));
+    updateStory(currentStory.id, { character_profiles: profiles });
+    setSuggestedPowerEvolutions(prev => prev.filter((p) => !(p.characterName === pe.characterName && p.powerName === pe.powerName)));
     toast({ title: "Poder evoluído!", description: `${pe.characterName}: ${pe.powerName} → ${pe.change}` });
   }, [currentStory, updateStory]);
 
@@ -867,8 +1079,10 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
             onOpenWorldDirector={() => setWorldDirectorOpen(true)}
             typingSpeed={settings.typingSpeed} maxTokens={settings.maxTokens} displayMode={settings.displayMode}
             autoApprovePlan={settings.autoApprovePlan} tokensPerBlock={settings.tokensPerBlock}
+            lyricism={settings.lyricism} pacing={settings.pacing}
             onTypingSpeedChange={setTypingSpeed} onMaxTokensChange={setMaxTokens} onDisplayModeChange={setDisplayMode}
             onAutoApprovePlanChange={setAutoApprovePlan} onTokensPerBlockChange={setTokensPerBlock}
+            onLyricismChange={setLyricism} onPacingChange={setPacing}
           />
         )}
         <div className="flex-1 flex flex-col min-w-0">
@@ -948,12 +1162,12 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
                         key={index} 
                         message={message}
                         messageIndex={index}
-                        isStreaming={isLoading && index === messages.length - 1 && message.role === "assistant"}
+                        isStreaming={chatIsLoading && index === messages.length - 1 && message.role === "assistant"}
                         onRequestEdit={handleRequestEdit}
                         onRequestPipelineEdit={handleRequestPipelineEdit}
                         onToggleApproval={handleToggleApproval}
                         onRejectMessage={handleRejectMessage}
-                        showActions={!isLoading && !pipeline.isRunning && isLastAssistant}
+                        showActions={!chatIsLoading && !pipeline.isRunning && isLastAssistant}
                         isEditingViaoPipeline={isEditingMessage && editTargetIndexRef.current === index}
                         canUndo={isLastAssistant && previousMessageContent !== null}
                         onUndo={handleUndoEdit}
@@ -990,6 +1204,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
                 suggestedEvolutions={suggestedEvolutions}
                 suggestedPowerEvolutions={suggestedPowerEvolutions}
                 pendingProfile={pendingProfile}
+                isMobile={mobileMode}
                 onDismiss={() => { setDetectedCharacters([]); setSuggestedRelationships([]); setSuggestedEvolutions([]); setSuggestedPowerEvolutions([]); setPendingProfile(null); }}
                 onGenerateArchetype={handleGenerateArchetypeForDetected}
                 onDismissCharacter={handleDismissDetectedCharacter}
@@ -1019,7 +1234,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
               {/* Regular streaming status */}
               {!pipeline.isRunning && !mobileMode && (
                 <GenerationStatusBar
-                  active={isLoading && settings.displayMode === "buffered"}
+                  active={chatIsLoading && settings.displayMode === "buffered"}
                   progress={stream.progress}
                   label="Montando o trecho completo…"
                   details={`Atualizando contexto: ${storyContext.characters.length} personagens, ${storyContext.locations.length} locais, ${storyContext.cities.length} cidades, ${storyContext.abilities.length} habilidades, ${storyContext.creatures.length} monstros`}
@@ -1029,7 +1244,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
               {/* Pipeline toggle & Scene Director - hide on mobile */}
               {!mobileMode && (
                 <div className="flex items-center justify-end gap-3 text-xs">
-                  {currentStory && !isLoading && !pipeline.isRunning && (
+                  {currentStory && !chatIsLoading && !pipeline.isRunning && (
                     <Button
                       variant="outline"
                       size="sm"
@@ -1045,7 +1260,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
                       id="pipeline-mode"
                       checked={usePipeline}
                       onCheckedChange={setUsePipeline}
-                      disabled={isLoading || pipeline.isRunning}
+                      disabled={chatIsLoading || pipeline.isRunning}
                     />
                     <Label htmlFor="pipeline-mode" className="text-muted-foreground flex items-center gap-1 cursor-pointer">
                       <Sparkles className="w-3 h-3" />
@@ -1060,14 +1275,14 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
                   {mobileMode ? (
                     <MobileVoiceInput
                       onSend={handleSendMessage}
-                      isLoading={isLoading || pipeline.isRunning}
+                      isLoading={chatIsLoading || pipeline.isRunning}
                       placeholder={messages.length === 0 ? "Descreva o início..." : "Continue..."}
                     />
                   ) : (
-                    <ChatInput onSend={handleSendMessage} isLoading={isLoading || pipeline.isRunning} placeholder={messages.length === 0 ? "Descreva o início da sua história..." : "Continue a narrativa..."} />
+                    <ChatInput onSend={handleSendMessage} isLoading={chatIsLoading || pipeline.isRunning} placeholder={messages.length === 0 ? "Descreva o início da sua história..." : "Continue a narrativa..."} />
                   )}
                 </div>
-                {!mobileMode && messages.length > 0 && !isLoading && !pipeline.isRunning && (
+                {!mobileMode && messages.length > 0 && !chatIsLoading && !pipeline.isRunning && (
                   <Button
                     variant="outline"
                     size="icon"
@@ -1097,7 +1312,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
               onOpenSceneDirector={() => setSceneDirectorOpen(true)}
               onOpenWorldDirector={() => setWorldDirectorOpen(true)}
               hasMessages={messages.length > 0}
-              disabled={isLoading || pipeline.isRunning}
+              disabled={chatIsLoading || pipeline.isRunning}
             />
           )}
 
@@ -1125,6 +1340,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
         open={reviseOpen}
         onOpenChange={setReviseOpen}
         initialText={getLastChapterText()}
+        voice={{ lyricism: settings.lyricism, pacing: settings.pacing }}
         storyContext={{
           characters: storyContext.characters.map((c) => c.name),
           locations: storyContext.locations.map((l) => l.name),
@@ -1146,7 +1362,7 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
         open={profilesOpen}
         onOpenChange={setProfilesOpen}
         profiles={currentStory?.character_profiles || []}
-        onChange={(profiles) => currentStory && updateStory(currentStory.id, { character_profiles: profiles } as any)}
+        onChange={(profiles) => currentStory && updateStory(currentStory.id, { character_profiles: profiles })}
       />
       <PipelineAnalysisDialog
         open={pipelineAnalysisOpen}
@@ -1240,11 +1456,15 @@ ${contextSummary ? `[Contexto do mundo para referência:\n${contextSummary}]` : 
         displayMode={settings.displayMode}
         autoApprovePlan={settings.autoApprovePlan}
         tokensPerBlock={settings.tokensPerBlock}
+        lyricism={settings.lyricism}
+        pacing={settings.pacing}
         onTypingSpeedChange={setTypingSpeed}
         onMaxTokensChange={setMaxTokens}
         onDisplayModeChange={setDisplayMode}
         onAutoApprovePlanChange={setAutoApprovePlan}
         onTokensPerBlockChange={setTokensPerBlock}
+        onLyricismChange={setLyricism}
+        onPacingChange={setPacing}
       />
     </SidebarProvider>
   );

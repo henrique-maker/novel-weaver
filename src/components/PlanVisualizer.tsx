@@ -83,7 +83,7 @@ function parsePlan(planText: string): ParsedPlan {
   }
 
   // Parse beats
-  const beatRegex = /\*\*Beat\s*(\d+)\s*[-–]\s*(.+?)\*\*\s*([\s\S]*?)(?=\*\*Beat|\#\#\#|\*\*PERSONAGENS|\*\*ATMOSFERA|\*\*FORESHADOWING|\*\*GANCHO|$)/gi;
+  const beatRegex = /\*\*Beat\s*(\d+)\s*[-–]\s*(.+?)\*\*\s*([\s\S]*?)(?=\*\*Beat|###|\*\*PERSONAGENS|\*\*ATMOSFERA|\*\*FORESHADOWING|\*\*GANCHO|$)/gi;
   let beatMatch;
   while ((beatMatch = beatRegex.exec(planText)) !== null) {
     const beatContent = beatMatch[3];
@@ -107,7 +107,7 @@ function parsePlan(planText: string): ParsedPlan {
     if (densidadeEmocionalMatch) beat.densidadeEmocional = densidadeEmocionalMatch[1];
     if (densidadeSensorialMatch) beat.densidadeSensorial = densidadeSensorialMatch[1];
     if (sentidosMatch) {
-      beat.sentidos = sentidosMatch[1].split(/[,\/]/).map(s => s.trim()).filter(Boolean);
+      beat.sentidos = sentidosMatch[1].split(/[,/]/).map(s => s.trim()).filter(Boolean);
     }
 
     result.beats.push(beat);

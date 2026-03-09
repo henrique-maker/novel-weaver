@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { toast } from "@/hooks/use-toast";
+import { fetchEdgeFunction, sseJsonStream } from "@/utils/edge";
 
 export type Message = {
   role: "user" | "assistant";
@@ -20,13 +21,15 @@ export interface StoryContext {
   creatures?: any[];
 }
 
-const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/light-novel-chat`;
-
 interface UseChatOptions {
   initialMessages?: Message[];
   storyContext?: StoryContext;
   characterProfiles?: any[];
   characterRelationships?: any[];
+  voice?: {
+    lyricism: number;
+    pacing: number;
+  };
   onMessagesChange?: (messages: Message[]) => void;
   updateInterval?: number;
   maxTokens?: number;
@@ -42,6 +45,7 @@ export function useChat({
   storyContext,
   characterProfiles,
   characterRelationships,
+  voice,
   onMessagesChange,
   updateInterval = 60,
   maxTokens = 4000,
@@ -168,82 +172,29 @@ export function useChat({
     };
 
     try {
-      const resp = await fetch(CHAT_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-        },
-        body: JSON.stringify({ 
+      const resp = await fetchEdgeFunction("light-novel-chat", {
+        body: {
           messages: currentMessages,
           storyContext: storyContextRef.current,
           maxTokens: maxTokensRef.current,
           characterProfiles: characterProfilesRef.current,
           characterRelationships: characterRelationshipsRef.current,
-        }),
+          voice,
+        },
       });
 
       if (!resp.ok) {
         const errorData = await resp.json().catch(() => ({}));
         throw new Error(errorData.error || "Erro ao enviar mensagem");
       }
-
-      if (!resp.body) throw new Error("Sem resposta do servidor");
-
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder();
-      let textBuffer = "";
       let streamDone = false;
 
-      while (!streamDone) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        textBuffer += decoder.decode(value, { stream: true });
-
-        let newlineIndex: number;
-        while ((newlineIndex = textBuffer.indexOf("\n")) !== -1) {
-          let line = textBuffer.slice(0, newlineIndex);
-          textBuffer = textBuffer.slice(newlineIndex + 1);
-
-          if (line.endsWith("\r")) line = line.slice(0, -1);
-          if (line.startsWith(":") || line.trim() === "") continue;
-          if (!line.startsWith("data: ")) continue;
-
-          const jsonStr = line.slice(6).trim();
-          if (jsonStr === "[DONE]") {
-            streamDone = true;
-            break;
-          }
-
-          try {
-            const parsed = JSON.parse(jsonStr);
-            const content = parsed.choices?.[0]?.delta?.content as string | undefined;
-            if (content) upsertAssistant(content);
-          } catch {
-            textBuffer = line + "\n" + textBuffer;
-            break;
-          }
-        }
+      for await (const parsed of sseJsonStream<any>(resp)) {
+        const content = parsed.choices?.[0]?.delta?.content as string | undefined;
+        if (content) upsertAssistant(content);
       }
+      streamDone = true;
 
-      // Final flush
-      if (textBuffer.trim()) {
-        for (let raw of textBuffer.split("\n")) {
-          if (!raw) continue;
-          if (raw.endsWith("\r")) raw = raw.slice(0, -1);
-          if (raw.startsWith(":") || raw.trim() === "") continue;
-          if (!raw.startsWith("data: ")) continue;
-          const jsonStr = raw.slice(6).trim();
-          if (jsonStr === "[DONE]") continue;
-          try {
-            const parsed = JSON.parse(jsonStr);
-            const content = parsed.choices?.[0]?.delta?.content as string | undefined;
-            if (content) upsertAssistant(content);
-          } catch {
-            /* ignore */
-          }
-        }
-      }
       // Final flush of any pending chunks
       if (updateTimeoutId) clearTimeout(updateTimeoutId);
       flushUpdate();

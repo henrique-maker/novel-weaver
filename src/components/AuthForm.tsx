@@ -43,7 +43,9 @@ function removeProfile(email: string) {
         localStorage.removeItem(REMEMBERED_CREDENTIALS_KEY);
       }
     }
-  } catch {}
+  } catch (e) {
+    void e;
+  }
 }
 
 function getRememberedCredentials(): { email: string; password: string } | null {

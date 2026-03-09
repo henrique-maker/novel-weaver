@@ -9,6 +9,8 @@ interface Settings {
   displayMode: DisplayMode;
   autoApprovePlan: boolean; // Skip plan preview
   tokensPerBlock: number; // 2000-5000
+  lyricism: number; // 0-100
+  pacing: number; // 0-100
 }
 
 const STORAGE_KEY = "light-novel-settings";
@@ -25,6 +27,8 @@ const DEFAULT_SETTINGS: Settings = {
   displayMode: "buffered", // Default to buffered to avoid mobile jitter
   autoApprovePlan: false, // Default to showing plan preview
   tokensPerBlock: 3000, // Default block size
+  lyricism: 55,
+  pacing: 50,
 };
 
 export function useSettings() {
@@ -62,6 +66,14 @@ export function useSettings() {
     setSettingsState((prev) => ({ ...prev, tokensPerBlock: Math.min(5000, Math.max(2000, tokens)) }));
   }, []);
 
+  const setLyricism = useCallback((value: number) => {
+    setSettingsState((prev) => ({ ...prev, lyricism: Math.min(100, Math.max(0, value)) }));
+  }, []);
+
+  const setPacing = useCallback((value: number) => {
+    setSettingsState((prev) => ({ ...prev, pacing: Math.min(100, Math.max(0, value)) }));
+  }, []);
+
   const getUpdateInterval = useCallback(() => {
     return SPEED_INTERVALS[settings.typingSpeed];
   }, [settings.typingSpeed]);
@@ -73,6 +85,8 @@ export function useSettings() {
     setDisplayMode,
     setAutoApprovePlan,
     setTokensPerBlock,
+    setLyricism,
+    setPacing,
     getUpdateInterval,
   };
 }

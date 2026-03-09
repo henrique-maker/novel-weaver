@@ -4,8 +4,8 @@ import { toast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { Message, StoryContext } from "@/hooks/useChat";
 import { PipelineStage } from "@/components/GenerationPipeline";
+import { fetchEdgeFunction, sseJsonStream } from "@/utils/edge";
 
-const PIPELINE_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-pipeline`;
 const STAGE_TIMEOUT_MS = 60_000;
 const STALL_DETECT_MS = 60_000; // detect stall after 60s without progress
 const HARD_TIMEOUT_MS = 8 * 60_000; // safety net: never let a run hang forever
@@ -16,6 +16,10 @@ interface UsePipelineOptions {
   maxTokens?: number;
   tokensPerBlock?: number;
   autoApprove?: boolean;
+  voice?: {
+    lyricism: number;
+    pacing: number;
+  };
   characterProfiles?: any[];
   characterRelationships?: any[];
   onStageChange?: (stage: PipelineStage, log: string) => void;
@@ -290,24 +294,20 @@ export function useGenerationPipeline() {
       scheduleHardTimeout(getStage());
 
       try {
-        const resp = await fetch(PIPELINE_URL, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-          },
-          body: JSON.stringify({
+        const resp = await fetchEdgeFunction("generate-pipeline", {
+          body: {
             userMessage,
             storyContext: options.storyContext,
             previousMessages: options.previousMessages,
             maxTokens: options.maxTokens || 4000,
             tokensPerBlock: options.tokensPerBlock || 3000,
+            voice: options.voice,
             approvedPlan,
             skipPlanning,
             autoApprove: options.autoApprove || false,
             characterProfiles: options.characterProfiles,
             characterRelationships: options.characterRelationships,
-          }),
+          },
           signal: abortRef.current.signal,
         });
 
@@ -329,165 +329,125 @@ export function useGenerationPipeline() {
         scheduleStageTimeout(getStage());
         scheduleHardTimeout(getStage());
 
-        const reader = resp.body.getReader();
-        const decoder = new TextDecoder();
-        let textBuffer = "";
         let localPlan = "";
         let localDraft = "";
         let localFinalText = "";
 
-        let streamDone = false;
-        while (!streamDone) {
-          const { done, value } = await reader.read();
-          if (done) break;
+        for await (const event of sseJsonStream<any>(resp)) {
+          markProgress();
+          const currentStageNow = currentStageRef.current === "idle" ? "planning" : currentStageRef.current;
+          scheduleStageTimeout(currentStageNow);
+          scheduleHardTimeout(currentStageNow);
+          scheduleStallDetector(currentStageNow);
 
-          textBuffer += decoder.decode(value, { stream: true });
+          const stage = event.stage as PipelineStage | "error" | "done" | undefined;
 
-          let newlineIndex: number;
-          while ((newlineIndex = textBuffer.indexOf("\n")) !== -1) {
-            let line = textBuffer.slice(0, newlineIndex);
-            textBuffer = textBuffer.slice(newlineIndex + 1);
+          // Handle block progress events
+          if (event.status === "block_started" || event.status === "block_completed" || event.status === "block_failed") {
+            setBlockProgress({
+              currentBlock: event.currentBlock,
+              totalBlocks: event.totalBlocks,
+              blockElapsedSeconds: event.blockElapsedSeconds,
+              status: event.status === "block_started" ? "running" :
+                      event.status === "block_completed" ? "completed" : "failed",
+              error: event.error,
+            });
 
-            if (line.endsWith("\r")) line = line.slice(0, -1);
-            if (line.startsWith(":")) continue;
-            if (line.trim() === "") continue;
-            if (!line.startsWith("data: ")) continue;
+            if (event.message) addLog(event.message);
 
-            const payload = line.slice(6).trim();
-            if (payload === "[DONE]") {
-              streamDone = true;
-              break;
-            }
-
-            markProgress();
-            const currentStageNow = currentStageRef.current === "idle" ? "planning" : currentStageRef.current;
-            scheduleStageTimeout(currentStageNow);
-            scheduleHardTimeout(currentStageNow);
-            scheduleStallDetector(currentStageNow);
-
-            let event: any;
-            try {
-              event = JSON.parse(payload);
-            } catch {
-              textBuffer = line + "\n" + textBuffer;
-              break;
-            }
-
-            const stage = event.stage as PipelineStage | "error" | "done" | undefined;
-
-            // Handle block progress events
-            if (event.status === "block_started" || event.status === "block_completed" || event.status === "block_failed") {
-              setBlockProgress({
-                currentBlock: event.currentBlock,
-                totalBlocks: event.totalBlocks,
-                blockElapsedSeconds: event.blockElapsedSeconds,
-                status: event.status === "block_started" ? "running" : 
-                        event.status === "block_completed" ? "completed" : "failed",
-                error: event.error,
-              });
-              
-              if (event.message) addLog(event.message);
-              
-              if (event.status === "block_failed") {
-                handleFailureRef.current?.({
-                  stage: stage as PipelineStage || currentStageRef.current,
-                  message: event.error || "Falha no bloco",
-                  canRetry: event.canRetry ?? true,
-                  failedBlock: event.currentBlock,
-                  totalBlocks: event.totalBlocks,
-                });
-                streamDone = true;
-                break;
-              }
-              continue;
-            }
-
-            if (stage === "planning") {
-              setStage("planning");
-              setBlockProgress(null);
-              if (event.status === "started") addLog(event.message || "Planejando...");
-              if (event.status === "awaiting_approval" && event.result) {
-                localPlan = event.result;
-                setPlan(event.result);
-                setAwaitingApproval(true);
-                // CRITICAL: Clear all timeouts while awaiting user approval
-                clearStageTimeout();
-                clearHardTimeout();
-                clearStallTimeout();
-                addLog("✓ Plano criado - aguardando aprovação");
-                options.onPlanReady?.(event.result);
-              }
-              if (event.status === "completed" && event.result) {
-                localPlan = event.result;
-                setPlan(event.result);
-                addLog("✓ Plano aprovado (GPT-5)");
-                options.onStageChange?.("planning", event.result);
-              }
-            } else if (stage === "writing") {
-              setStage("writing");
-              if (event.status === "started") {
-                addLog(event.message || "Escrevendo...");
-                if (event.totalBlocks) {
-                  setBlockProgress({
-                    currentBlock: 0,
-                    totalBlocks: event.totalBlocks,
-                    status: "pending",
-                  });
-                }
-              }
-              if (event.status === "completed" && event.result) {
-                localDraft = event.result;
-                setDraft(event.result);
-                setBlockProgress(null);
-                addLog(event.message || "✓ Rascunho criativo (Gemini Pro)");
-                options.onStageChange?.("writing", event.result);
-              }
-            } else if (stage === "reviewing") {
-              setStage("reviewing");
-              setBlockProgress(null);
-              if (event.status === "started") addLog(event.message || "Revisando...");
-              if (event.status === "progress" && event.message) {
-                addLog(event.message);
-              }
-              if (event.status === "completed" && event.result) {
-                localFinalText = event.result;
-                setFinalText(event.result);
-                addLog("✓ Polimento final (GPT-5-Mini)");
-                options.onStageChange?.("reviewing", event.result);
-              }
-            } else if (stage === "finalizing") {
-              setStage("finalizing");
-              setBlockProgress(null);
-              addLog(event.message || "Finalizando...");
-            } else if (stage === "done") {
-              clearStageTimeout();
-              clearHardTimeout();
-              setStage("done");
-              setBlockProgress(null);
-              addLog(event.message || "✅ Pipeline multi-modelo completo!");
-              options.onComplete?.({
-                plan: event.plan || localPlan,
-                draft: event.draft || localDraft,
-                finalText: event.finalText || localFinalText,
-              });
-              setIsRunning(false);
-              setTimeout(() => setCurrentStage("idle"), 2000);
-            } else if (stage === "error") {
-              clearStageTimeout();
-              clearHardTimeout();
+            if (event.status === "block_failed") {
               handleFailureRef.current?.({
-                stage: (event.failedStage as PipelineStage) || (currentStageRef.current === "idle" ? "unknown" : currentStageRef.current),
-                message: event.message || "Erro no pipeline",
-                canRetry: true,
+                stage: stage as PipelineStage || currentStageRef.current,
+                message: event.error || "Falha no bloco",
+                canRetry: event.canRetry ?? true,
+                failedBlock: event.currentBlock,
+                totalBlocks: event.totalBlocks,
               });
-              streamDone = true;
               break;
             }
+            continue;
           }
-        }
 
-        if (textBuffer.trim()) {
-          clearStageTimeout();
+          if (stage === "planning") {
+            setStage("planning");
+            setBlockProgress(null);
+            if (event.status === "started") addLog(event.message || "Planejando...");
+            if (event.status === "awaiting_approval" && event.result) {
+              localPlan = event.result;
+              setPlan(event.result);
+              setAwaitingApproval(true);
+              // CRITICAL: Clear all timeouts while awaiting user approval
+              clearStageTimeout();
+              clearHardTimeout();
+              clearStallTimeout();
+              addLog("✓ Plano criado - aguardando aprovação");
+              options.onPlanReady?.(event.result);
+            }
+            if (event.status === "completed" && event.result) {
+              localPlan = event.result;
+              setPlan(event.result);
+              addLog("✓ Plano aprovado (GPT-5)");
+              options.onStageChange?.("planning", event.result);
+            }
+          } else if (stage === "writing") {
+            setStage("writing");
+            if (event.status === "started") {
+              addLog(event.message || "Escrevendo...");
+              if (event.totalBlocks) {
+                setBlockProgress({
+                  currentBlock: 0,
+                  totalBlocks: event.totalBlocks,
+                  status: "pending",
+                });
+              }
+            }
+            if (event.status === "completed" && event.result) {
+              localDraft = event.result;
+              setDraft(event.result);
+              setBlockProgress(null);
+              addLog(event.message || "✓ Rascunho criativo (Gemini Pro)");
+              options.onStageChange?.("writing", event.result);
+            }
+          } else if (stage === "reviewing") {
+            setStage("reviewing");
+            setBlockProgress(null);
+            if (event.status === "started") addLog(event.message || "Revisando...");
+            if (event.status === "progress" && event.message) {
+              addLog(event.message);
+            }
+            if (event.status === "completed" && event.result) {
+              localFinalText = event.result;
+              setFinalText(event.result);
+              addLog("✓ Polimento final (GPT-5-Mini)");
+              options.onStageChange?.("reviewing", event.result);
+            }
+          } else if (stage === "finalizing") {
+            setStage("finalizing");
+            setBlockProgress(null);
+            addLog(event.message || "Finalizando...");
+          } else if (stage === "done") {
+            clearStageTimeout();
+            clearHardTimeout();
+            setStage("done");
+            setBlockProgress(null);
+            addLog(event.message || "✅ Pipeline multi-modelo completo!");
+            options.onComplete?.({
+              plan: event.plan || localPlan,
+              draft: event.draft || localDraft,
+              finalText: event.finalText || localFinalText,
+            });
+            setIsRunning(false);
+            setTimeout(() => setCurrentStage("idle"), 2000);
+          } else if (stage === "error") {
+            clearStageTimeout();
+            clearHardTimeout();
+            handleFailureRef.current?.({
+              stage: (event.failedStage as PipelineStage) || (currentStageRef.current === "idle" ? "unknown" : currentStageRef.current),
+              message: event.message || "Erro no pipeline",
+              canRetry: true,
+            });
+            break;
+          }
         }
       } catch (e) {
         clearStageTimeout();
@@ -555,67 +515,25 @@ export function useGenerationPipeline() {
     setAnalysisResult("");
 
     try {
-      const resp = await fetch(PIPELINE_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-        },
-        body: JSON.stringify({
+      const resp = await fetchEdgeFunction("generate-pipeline", {
+        body: {
           analysisOnly: true,
           textToAnalyze,
-        }),
+        },
       });
 
       if (!resp.ok) {
         const data = await resp.json().catch(() => ({}));
-        throw new Error(data.error || `Erro na análise (HTTP ${resp.status})`);
+        throw new Error((data as { error?: string }).error || `HTTP ${resp.status}`);
       }
 
-      if (!resp.body) throw new Error("Sem resposta do servidor");
-
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder();
-      let textBuffer = "";
-      let streamDone = false;
-
-      while (!streamDone) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        textBuffer += decoder.decode(value, { stream: true });
-
-        let newlineIndex: number;
-        while ((newlineIndex = textBuffer.indexOf("\n")) !== -1) {
-          let line = textBuffer.slice(0, newlineIndex);
-          textBuffer = textBuffer.slice(newlineIndex + 1);
-
-          if (line.endsWith("\r")) line = line.slice(0, -1);
-          if (line.startsWith(":")) continue;
-          if (line.trim() === "") continue;
-          if (!line.startsWith("data: ")) continue;
-
-          const payload = line.slice(6).trim();
-          if (payload === "[DONE]") {
-            streamDone = true;
-            break;
-          }
-
-          let event: any;
-          try {
-            event = JSON.parse(payload);
-          } catch {
-            textBuffer = line + "\n" + textBuffer;
-            break;
-          }
-
-          if (event.stage === "analyzing" && event.status === "completed") {
-            setAnalysisResult(event.result || "");
-          } else if (event.stage === "done" && event.analysis) {
-            setAnalysisResult(event.analysis);
-          } else if (event.stage === "error") {
-            throw new Error(event.message || "Erro na análise");
-          }
+      for await (const event of sseJsonStream<any>(resp)) {
+        if (event.stage === "analyzing" && event.status === "completed") {
+          setAnalysisResult(event.result || "");
+        } else if (event.stage === "done" && event.analysis) {
+          setAnalysisResult(event.analysis);
+        } else if (event.stage === "error") {
+          throw new Error(event.message || "Erro na análise");
         }
       }
     } catch (e) {
@@ -623,7 +541,7 @@ export function useGenerationPipeline() {
       toast({
         variant: "destructive",
         title: "Erro na análise",
-        description: (e as Error).message,
+        description: e instanceof Error ? e.message : "Erro desconhecido",
       });
     } finally {
       setIsAnalyzing(false);

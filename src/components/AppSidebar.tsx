@@ -78,11 +78,15 @@ interface AppSidebarProps {
   displayMode: DisplayMode;
   autoApprovePlan: boolean;
   tokensPerBlock: number;
+  lyricism: number;
+  pacing: number;
   onTypingSpeedChange: (speed: TypingSpeed) => void;
   onMaxTokensChange: (tokens: number) => void;
   onDisplayModeChange: (mode: DisplayMode) => void;
   onAutoApprovePlanChange: (auto: boolean) => void;
   onTokensPerBlockChange: (tokens: number) => void;
+  onLyricismChange: (value: number) => void;
+  onPacingChange: (value: number) => void;
 }
 
 export function AppSidebar({
@@ -107,11 +111,15 @@ export function AppSidebar({
   displayMode,
   autoApprovePlan,
   tokensPerBlock,
+  lyricism,
+  pacing,
   onTypingSpeedChange,
   onMaxTokensChange,
   onDisplayModeChange,
   onAutoApprovePlanChange,
   onTokensPerBlockChange,
+  onLyricismChange,
+  onPacingChange,
 }: AppSidebarProps) {
   const { user, signOut } = useAuth();
   const { state } = useSidebar();
@@ -155,11 +163,15 @@ export function AppSidebar({
                   displayMode={displayMode}
                   autoApprovePlan={autoApprovePlan}
                   tokensPerBlock={tokensPerBlock}
+                  lyricism={lyricism}
+                  pacing={pacing}
                   onTypingSpeedChange={onTypingSpeedChange}
                   onMaxTokensChange={onMaxTokensChange}
                   onDisplayModeChange={onDisplayModeChange}
                   onAutoApprovePlanChange={onAutoApprovePlanChange}
                   onTokensPerBlockChange={onTokensPerBlockChange}
+                  onLyricismChange={onLyricismChange}
+                  onPacingChange={onPacingChange}
                 />
               </PopoverContent>
             </Popover>

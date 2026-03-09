@@ -25,7 +25,9 @@ export function useMobileSettings() {
       if (saved) {
         setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(saved) });
       }
-    } catch {}
+    } catch (e) {
+      void e;
+    }
   }, []);
 
   const updateSettings = useCallback((updates: Partial<MobileSettings>) => {

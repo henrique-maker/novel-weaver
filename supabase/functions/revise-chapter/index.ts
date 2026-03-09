@@ -205,13 +205,55 @@ Analise o texto e apresente um relatório estruturado:
 
 Seja específico e dê exemplos do texto quando possível.`;
 
+function buildVoiceContract(voice?: { lyricism?: number; pacing?: number }): string {
+  if (!voice) return "";
+
+  const lyricism = typeof voice.lyricism === "number" ? Math.min(100, Math.max(0, voice.lyricism)) : 55;
+  const pacing = typeof voice.pacing === "number" ? Math.min(100, Math.max(0, voice.pacing)) : 50;
+
+  const lyricismLabel = lyricism <= 33 ? "mais seco e concreto" : lyricism >= 67 ? "mais poético e imagético" : "equilibrado";
+  const pacingLabel = pacing <= 33 ? "lento e contemplativo" : pacing >= 67 ? "rápido e incisivo" : "equilibrado";
+
+  const lyricismRules =
+    lyricism <= 33
+      ? "- Preferir substantivos e verbos precisos; metáforas raras e sempre originais.\n- Evitar adjetivação em cascata e imagens bonitas sem função."
+      : lyricism >= 67
+        ? "- Usar imagens sensoriais fortes, sem clichês.\n- Priorizar cadência; ainda assim, manter ações e decisões claras."
+        : "- Balancear imagem e clareza: 1 imagem marcante por parágrafo, sem excesso.\n- Variar comprimento de frases para ritmo humano.";
+
+  const pacingRules =
+    pacing <= 33
+      ? "- Desacelerar: alongar momentos importantes; permitir silêncio e subtexto.\n- Parágrafos um pouco mais longos quando a emoção pedir."
+      : pacing >= 67
+        ? "- Acelerar: frases mais curtas em tensão/ação; cortar transições mecânicas.\n- Parágrafos mais curtos; foco em ação, microgestos e decisão."
+        : "- Ritmo orgânico: alternar parágrafos curtos e longos conforme tensão.\n- Evitar montagem rápida demais; deixar a cena respirar.";
+
+  return `\n\nVOICE CONTRACT (OBRIGATÓRIO)\n- Lirismo: ${lyricism}/100 (${lyricismLabel})\n- Ritmo: ${pacing}/100 (${pacingLabel})\n\nRegras:\n${lyricismRules}\n${pacingRules}`;
+}
+
+type RevisionMode = "light_polish" | "grammar_only" | "anti_ai";
+
+function buildModeInstruction(mode?: RevisionMode): string {
+  const m = mode || "light_polish";
+
+  if (m === "grammar_only") {
+    return `\n\nMODO: SÓ GRAMÁTICA\n- Corrija apenas ortografia, pontuação e concordância\n- Não reestruture parágrafos\n- Não altere escolhas estilísticas\n- Não adicione nem remova conteúdo`;
+  }
+
+  if (m === "anti_ai") {
+    return `\n\nMODO: REDUZIR CHEIRO DE IA\n- Remova conectivos repetidos ("além disso", "enquanto isso", "no entanto")\n- Substitua clichês por especificidade concreta\n- Varie estrutura de frases para parecer humano\n- Preserve enredo e falas; alterações devem ser mínimas`;
+  }
+
+  return `\n\nMODO: POLIMENTO LEVE (RECOMENDADO)\n- Polir fluidez e naturalidade com mudanças pequenas\n- Remover repetições óbvias e pequenos trechos artificiais\n- Pode quebrar parágrafos longos se ajudar a leitura\n- Preserve enredo, eventos e informações específicas`;
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { chapterText, storyContext, analysisOnly } = await req.json();
+    const { chapterText, storyContext, analysisOnly, mode, voice } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     
     if (!LOVABLE_API_KEY) {
@@ -240,11 +282,14 @@ serve(async (req) => {
       if (parts.length) contextHint = `\n\nCONTEXTO (para referência de nomes e continuidade):\n${parts.join("\n")}`;
     }
 
+    const voiceContract = buildVoiceContract(voice);
+    const modeInstruction = buildModeInstruction(mode as RevisionMode);
+
     // Choose prompt based on mode
-    const systemPrompt = analysisOnly ? ANALYSIS_PROMPT : SYSTEM_PROMPT;
+    const systemPrompt = analysisOnly ? ANALYSIS_PROMPT : (SYSTEM_PROMPT + voiceContract + modeInstruction);
     const userPrompt = analysisOnly 
       ? `Analise o texto abaixo usando as 3 camadas e retorne um relatório detalhado:${contextHint}\n\n${chapterText}`
-      : `Aplique a revisão em 3 camadas INTERNAMENTE e retorne APENAS o texto narrativo revisado, sem nenhum comentário, análise ou cabeçalho:${contextHint}\n\n${chapterText}`;
+      : `Aplique a revisão INTERNAMENTE e retorne APENAS o texto narrativo revisado, sem nenhum comentário, análise ou cabeçalho:${contextHint}\n\n${chapterText}`;
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",

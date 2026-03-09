@@ -11,11 +11,15 @@ interface SettingsPanelProps {
   displayMode: DisplayMode;
   autoApprovePlan: boolean;
   tokensPerBlock: number;
+  lyricism: number;
+  pacing: number;
   onTypingSpeedChange: (speed: TypingSpeed) => void;
   onMaxTokensChange: (tokens: number) => void;
   onDisplayModeChange: (mode: DisplayMode) => void;
   onAutoApprovePlanChange: (auto: boolean) => void;
   onTokensPerBlockChange: (tokens: number) => void;
+  onLyricismChange: (value: number) => void;
+  onPacingChange: (value: number) => void;
 }
 
 const speeds: { value: TypingSpeed; label: string }[] = [
@@ -30,11 +34,15 @@ export function SettingsPanel({
   displayMode,
   autoApprovePlan,
   tokensPerBlock,
+  lyricism,
+  pacing,
   onTypingSpeedChange,
   onMaxTokensChange,
   onDisplayModeChange,
   onAutoApprovePlanChange,
   onTokensPerBlockChange,
+  onLyricismChange,
+  onPacingChange,
 }: SettingsPanelProps) {
   const approxPages = (maxTokens / 1400).toFixed(1);
   const estimatedBlocks = Math.max(1, Math.ceil(maxTokens / tokensPerBlock));
@@ -155,6 +163,44 @@ export function SettingsPanel({
         <p className="text-xs text-muted-foreground mt-1">
           Blocos menores = mais estável, blocos maiores = menos divisões
         </p>
+      </div>
+
+      <div className="space-y-3">
+        <Label className="text-sm font-medium text-foreground">
+          Lirismo
+        </Label>
+        <Slider
+          value={[lyricism]}
+          min={0}
+          max={100}
+          step={5}
+          onValueChange={([v]) => onLyricismChange(v)}
+          className="w-full"
+        />
+        <div className="flex justify-between text-xs text-muted-foreground">
+          <span>Seco</span>
+          <span>{lyricism}</span>
+          <span>Poético</span>
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <Label className="text-sm font-medium text-foreground">
+          Ritmo
+        </Label>
+        <Slider
+          value={[pacing]}
+          min={0}
+          max={100}
+          step={5}
+          onValueChange={([v]) => onPacingChange(v)}
+          className="w-full"
+        />
+        <div className="flex justify-between text-xs text-muted-foreground">
+          <span>Contemplativo</span>
+          <span>{pacing}</span>
+          <span>Rápido</span>
+        </div>
       </div>
     </div>
   );

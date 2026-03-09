@@ -19,10 +19,16 @@ const Install = () => {
   const [isAndroid, setIsAndroid] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
 
+  const isLocalhost =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,
-  } = useRegisterSW();
+  } = useRegisterSW({
+    immediate: !isLocalhost,
+  });
 
   useEffect(() => {
     // Detect platform

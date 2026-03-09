@@ -3,6 +3,10 @@ import * as pdfjsLib from "pdfjs-dist";
 // Use CDN worker to avoid bundling issues
 pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
 
+type PdfJsTextItem = {
+  str?: string;
+};
+
 export async function extractFileText(file: File): Promise<string> {
   if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
     return extractPdfText(file);
@@ -21,7 +25,7 @@ async function extractPdfText(file: File): Promise<string> {
     const page = await pdf.getPage(i);
     const content = await page.getTextContent();
     const text = content.items
-      .map((item: any) => item.str)
+      .map((item) => (item as PdfJsTextItem).str ?? "")
       .join(" ");
     pages.push(text);
   }
